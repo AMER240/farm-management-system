@@ -51,14 +51,9 @@ README.md
 
 Database design and API contracts are shared responsibilities.
 
-## Roadmap
+## Delivery workflow
 
-| Sprint | Weeks | Goal |
-|---|---|---|
-| 1 | 1–2 | Requirements, architecture, database design and setup |
-| 2 | 3–4 | Authentication, animals, crops and core UI |
-| 3 | 5–6 | Inventory, tasks, dashboard and integration |
-| 4 | 7–8 | Testing, documentation and presentation |
+Task-based development without sprints. See [backend issues](https://github.com/AMER240/farm-management-system/issues). Complete the shared backend foundation first, implement independent modules in parallel, then integrate and test. Each issue contains its responsible developer and acceptance criteria.
 
 ## Git workflow
 
