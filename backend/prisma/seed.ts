@@ -1,22 +1,19 @@
 /**
  * Demo data for local development. Passwords come from SEED_DEMO_PASSWORD;
  * nothing secret is stored in the repository. Idempotent (upserts).
- * NOTE: password hashing / user seeding is owned by BE-02 and may replace the
- * user part below. Until then a scrypt hash is used.
  */
 import { InventoryCategory, InventoryUnit, PrismaClient, Role } from '@prisma/client';
-import { randomBytes, scryptSync } from 'crypto';
+import { hashPassword } from '../src/auth/password';
 
 const prisma = new PrismaClient();
 
-function hashPassword(password: string): string {
-  const salt = randomBytes(16).toString('hex');
-  return `scrypt:${salt}:${scryptSync(password, salt, 64).toString('hex')}`;
-}
-
 async function main(): Promise<void> {
   const password = process.env.SEED_DEMO_PASSWORD;
-  if (!password) throw new Error('SEED_DEMO_PASSWORD is required to seed demo users');
+  if (!password) {
+    console.error('SEED_DEMO_PASSWORD is required to seed demo users');
+    process.exitCode = 1;
+    return;
+  }
 
   const users = [
     { email: 'admin@farm.local', fullName: 'Demo Admin', role: Role.ADMIN },
@@ -27,7 +24,7 @@ async function main(): Promise<void> {
     await prisma.user.upsert({
       where: { email: u.email },
       update: {},
-      create: { ...u, passwordHash: hashPassword(password) },
+      create: { ...u, passwordHash: await hashPassword(password) },
     });
   }
 
@@ -71,9 +68,8 @@ async function main(): Promise<void> {
 }
 
 main()
-  .then(() => prisma.$disconnect())
-  .catch(async (e) => {
-    console.error(e);
-    await prisma.$disconnect();
-    process.exit(1);
-  });
+  .catch(() => {
+    console.error('Unable to seed demo data');
+    process.exitCode = 1;
+  })
+  .finally(() => prisma.$disconnect());
