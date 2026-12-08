@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { AuthModule } from './auth/auth.module';
 import { AuthGuardsModule } from './common/auth/auth-guards.module';
 import { validateEnv } from './config/env.validation';
 import { CropsModule } from './crops/crops.module';
@@ -8,12 +9,15 @@ import { InventoryModule } from './inventory/inventory.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { ReportsModule } from './reports/reports.module';
 import { TasksModule } from './tasks/tasks.module';
+import { UsersModule } from './users/users.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
     PrismaModule,
     AuthGuardsModule,
+    AuthModule,
+    UsersModule,
     CropsModule,
     InventoryModule,
     TasksModule,

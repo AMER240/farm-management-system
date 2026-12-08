@@ -1,4 +1,4 @@
-# API contract (BE-05 … BE-08)
+# API contract
 
 Shared rules for every endpoint:
 
@@ -18,4 +18,4 @@ Shared rules for every endpoint:
 | 404 | Resource (or referenced field / crop type / item / assignee) not found |
 | 409 | Business conflict (duplicate name, active planting exists, insufficient stock, invalid transition) |
 
-Module docs: [crops](crops.md) · [inventory](inventory.md) · [tasks](tasks.md) · [reports](reports.md)
+Module docs: [auth and users](auth-users.md) · [crops](crops.md) · [inventory](inventory.md) · [tasks](tasks.md) · [reports](reports.md)

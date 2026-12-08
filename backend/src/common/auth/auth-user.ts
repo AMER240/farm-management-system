@@ -6,11 +6,10 @@ export interface AuthUser {
   role: Role;
 }
 
-/** JWT payload contract shared with BE-02 (auth). */
+/** JWT payload contract shared by token issuers and consumers. */
 export interface JwtPayload {
   sub: string;
   role: Role;
-  email?: string;
 }
 
 export const isManagerRole = (role: Role): boolean => role === Role.ADMIN || role === Role.MANAGER;

@@ -7,6 +7,7 @@ NestJS + Prisma + PostgreSQL REST API. Module routes use the `/api/v1` prefix.
 
 | Issue | Module | Routes |
 |---|---|---|
+| BE-02 | `src/auth`, `src/users` | `/auth/login`, `/auth/me`, `/users`, `/users/:id`, `/users/assignable` |
 | BE-05 | `src/crops` | `/fields`, `/crop-types`, `/plantings`, `/plantings/:id/harvests` |
 | BE-06 | `src/inventory` | `/inventory/items`, `/inventory/movements`, `/inventory/alerts` |
 | BE-07 | `src/tasks` | `/tasks`, `/tasks/:id/status`, `/tasks/:id/comments` |
@@ -14,9 +15,9 @@ NestJS + Prisma + PostgreSQL REST API. Module routes use the `/api/v1` prefix.
 
 API details and JSON examples for the frontend: [`docs/api`](../docs/api).
 
-> The shared foundation includes JWT verification for protected routes. The payload is
-> `{ sub: <userId>, role: 'ADMIN' | 'MANAGER' | 'WORKER' }` signed with `JWT_SECRET`.
-> Login, token issuing and user management belong to BE-02.
+> Log in with `POST /api/v1/auth/login` and send the returned access token as a bearer token.
+> Protected requests use the user's current role and active status. See the
+> [auth and users API contract](../docs/api/auth-users.md).
 
 ## Setup
 
@@ -56,6 +57,8 @@ Use your configured API port if you changed `PORT`.
 The seed creates `admin@farm.local`, `manager@farm.local`, and `worker@farm.local` with the
 chosen password, plus demo crop types, fields, and inventory items. Reruns preserve existing
 records and passwords. All modules share `prisma/schema.prisma` and `prisma/migrations/`.
+New users, including new seed records, use Argon2id. A successful login upgrades an existing
+demo user's scrypt hash using the same password.
 
 ## Tests
 
