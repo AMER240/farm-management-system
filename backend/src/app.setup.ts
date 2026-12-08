@@ -4,16 +4,12 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 export const API_PREFIX = 'api/v1';
 
 /** Shared HTTP setup used by main.ts and the integration tests. */
-export function configureApp(app: INestApplication, corsOrigin?: string): void {
+export function configureApp(app: INestApplication, corsOrigins: string[] = []): void {
   app.setGlobalPrefix(API_PREFIX, { exclude: ['health'] });
   app.useGlobalPipes(
     new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
   );
-  const allowlist = (corsOrigin ?? '')
-    .split(',')
-    .map((o) => o.trim())
-    .filter(Boolean);
-  app.enableCors({ origin: allowlist.length > 0 ? allowlist : false, credentials: true });
+  app.enableCors({ origin: corsOrigins.length > 0 ? corsOrigins : false, credentials: true });
   app.enableShutdownHooks();
 }
 
