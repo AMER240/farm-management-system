@@ -2,13 +2,14 @@ import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { configureApp, setupSwagger } from './app.setup';
+import { EnvironmentVariables } from './config/env.validation';
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
-  const config = app.get(ConfigService);
-  configureApp(app, config.get<string>('CORS_ORIGIN'));
+  const config = app.get<ConfigService<EnvironmentVariables, true>>(ConfigService);
+  configureApp(app, config.get('CORS_ORIGIN', { infer: true }));
   setupSwagger(app);
-  await app.listen(config.get<number>('PORT') ?? 3000);
+  await app.listen(config.get('PORT', { infer: true }));
 }
 
 void bootstrap();

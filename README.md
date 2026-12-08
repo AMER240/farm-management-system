@@ -3,7 +3,7 @@
 
 A web-based university project for the Software Design and Architecture (Yazılım Tasarımı ve Mimarisi) course. The system aims to manage livestock, agricultural activities, inventory and employee tasks.
 
-**Status:** Planning and initial setup. Features below are planned, not implemented.
+**Status:** Backend foundation and initial modules are in development.
 
 ## Technology stack
 
@@ -12,7 +12,7 @@ A web-based university project for the Software Design and Architecture (Yazıl�
 | Frontend | Next.js, React, TypeScript |
 | Backend | NestJS, TypeScript |
 | Database | PostgreSQL |
-| ORM (planned) | Prisma |
+| ORM | Prisma |
 | API | REST, Swagger |
 | Authentication (planned) | JWT, role-based access control |
 
@@ -72,4 +72,4 @@ cd farm-management-system
 git switch develop
 ```
 
-Application initialization and run commands will be documented after the frontend and backend are scaffolded.
+See the [backend setup guide](backend/README.md#setup) to start PostgreSQL and the API, load demo data, and run the checks.
