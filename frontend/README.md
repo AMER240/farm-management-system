@@ -70,6 +70,9 @@ apart, for example 409. `details` holds the server's English text. Add a Turkish
 server message to `TRANSLATIONS` in `src/lib/api/errors.ts`. In forms and modals, show the error with
 `<FormError>`: toasts appear behind an open modal.
 
+**Forms.** `useForm` holds the values, validation and submit state, and `<ModalForm>` lays out the
+buttons and the server error. `src/components/animals/animal-form.tsx` is a complete example.
+
 **Quantities** are decimal strings. Print them with `formatDecimal`, read user input with
 `parseDecimalInput`, and do not calculate with `Number`.
 
@@ -83,15 +86,20 @@ the same maps into `<Select>` options.
 
 ## Mock data
 
-With `NEXT_PUBLIC_API_MOCKS=true` the client answers GET requests, login and user management from
-`src/mocks`. Other writes return 501 until a module adds a handler to `routes` in
+With `NEXT_PUBLIC_API_MOCKS=true` the client answers GET requests, login and the user and animal
+forms from `src/mocks`. Other writes return 501 until a module adds a handler to `routes` in
 `src/mocks/mock-fetch.ts`. Changes are lost when the page reloads. Sign in as
 `admin@farm.local`, `manager@farm.local` or `worker@farm.local` with any password; the password
 `wrong` triggers the login error. Production builds leave the mocks out, whatever the flag says.
 
 Animal, health and production types follow issues #3 and #4, because that part of the backend does
-not exist yet. Check them against Swagger when it does, starting with the `gender` values and the
-product name: the issue says `EGGS`, while the reports document says `EGG`.
+not exist yet. When it does, check against Swagger:
+
+- the `gender` values, which the issues do not list
+- the product name: the issue says `EGGS`, the reports document says `EGG`
+- the filter names of `GET /animals` (`type`, `status`, `tag`)
+- that new animals start as `ACTIVE` and that records are listed newest first
+- the error messages, to add Turkish texts for a duplicate tag and refused status changes
 
 ## Session and roles
 

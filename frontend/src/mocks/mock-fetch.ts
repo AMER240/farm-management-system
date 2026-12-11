@@ -1,5 +1,6 @@
 import type { LoginRequest, LoginResponse, User, UserInput } from "@/types/users";
 import type { Paginated } from "@/types/common";
+import { createAnimal, healthWrites, productionWrites, updateAnimal } from "./animals";
 import * as data from "./fixtures";
 import { MockError } from "./mock-error";
 import { harvestReport, productionReport, summaryReport } from "./reports";
@@ -147,9 +148,17 @@ const routes: [method: string, path: string, handler: Handler][] = [
       tag: (a, v) => matchesText(a.tagNumber, v),
     }),
   ],
+  ["POST", "/animals", createAnimal],
   ["GET", `/animals/${ID}`, detail(data.animals)],
+  ["PATCH", `/animals/${ID}`, updateAnimal],
   ["GET", `/animals/${ID}/health-records`, children(data.healthRecords, (r) => r.animalId)],
+  ["POST", `/animals/${ID}/health-records`, healthWrites.create],
+  ["PATCH", `/animals/${ID}/health-records/${ID}`, healthWrites.update],
+  ["DELETE", `/animals/${ID}/health-records/${ID}`, healthWrites.remove],
   ["GET", `/animals/${ID}/production-records`, children(data.productionRecords, (r) => r.animalId)],
+  ["POST", `/animals/${ID}/production-records`, productionWrites.create],
+  ["PATCH", `/animals/${ID}/production-records/${ID}`, productionWrites.update],
+  ["DELETE", `/animals/${ID}/production-records/${ID}`, productionWrites.remove],
 
   ["GET", "/fields", list(data.fields, { search: (f, v) => matchesText(f.name, v) })],
   ["GET", `/fields/${ID}`, detail(data.fields)],
@@ -219,6 +228,7 @@ function findUser(init: RequestInit): User | null {
 }
 
 function json(status: number, body: unknown): Response {
+  if (body === undefined) return new Response(null, { status: 204 });
   return new Response(JSON.stringify(body), {
     status,
     headers: { "Content-Type": "application/json" },
