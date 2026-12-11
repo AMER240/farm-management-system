@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { getErrorMessage } from "@/lib/api/errors";
 import { Button } from "./button";
+import { FormError } from "./form-error";
 import { Modal, ModalActions } from "./modal";
 
 interface ConfirmDialogProps {
@@ -30,7 +30,7 @@ function OpenConfirmDialog({
   onClose,
 }: Omit<ConfirmDialogProps, "open">) {
   const [isPending, setIsPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
 
   async function handleConfirm() {
     setIsPending(true);
@@ -38,7 +38,7 @@ function OpenConfirmDialog({
     try {
       await onConfirm();
     } catch (caught) {
-      setError(getErrorMessage(caught));
+      setError(caught);
     } finally {
       setIsPending(false);
     }
@@ -46,11 +46,7 @@ function OpenConfirmDialog({
 
   return (
     <Modal open title={title} description={description} onClose={onClose} isBusy={isPending}>
-      {error && (
-        <p role="alert" className="rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">
-          {error}
-        </p>
-      )}
+      <FormError error={error} />
       <ModalActions>
         <Button variant="secondary" disabled={isPending} onClick={onClose}>
           Vazgeç

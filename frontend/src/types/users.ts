@@ -24,3 +24,11 @@ export interface LoginResponse {
   accessToken: string;
   user: User;
 }
+
+/** Body of POST /users. PATCH /users/:id takes any subset, plus `active`. */
+export interface UserInput {
+  name: string;
+  email: string;
+  role: Role;
+  password: string;
+}

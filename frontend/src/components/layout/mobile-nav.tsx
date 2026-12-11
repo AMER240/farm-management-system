@@ -7,7 +7,7 @@ import { Brand } from "./brand";
 import { NavLinks } from "./nav-links";
 
 /** Menu button and slide-in menu for screens without the fixed sidebar. */
-export function MobileNav({ role }: { role?: Role }) {
+export function MobileNav({ role }: { role: Role }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const close = () => dialogRef.current?.close();
 

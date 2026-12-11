@@ -7,19 +7,32 @@ const MESSAGES: Record<number, string> = {
   409: "İşlem mevcut kayıtlarla çakışıyor.",
 };
 
+/** Exact backend messages that deserve a clearer text than their status alone gives. */
+const TRANSLATIONS: Record<string, string> = {
+  "Invalid email or password": "E-posta veya şifre hatalı ya da hesabınız pasif.",
+  "Email is already in use": "Bu e-posta adresi başka bir kullanıcıda kayıtlı.",
+  "At least one active ADMIN is required": "Sistemde en az bir aktif yönetici kalmalı.",
+};
+
 /**
- * Failed API call. `message` is Turkish and safe to show; `details` holds the
- * server's own (English) messages. `status` is 0 when no response arrived.
+ * Failed API call. `message` is Turkish and safe to show. `details` holds the
+ * server's own (English) messages that have no translation above, so showing
+ * both never says the same thing twice. `status` is 0 when no response arrived.
  */
 export class ApiError extends Error {
   readonly status: number;
   readonly details: string[];
 
-  constructor(status: number, details: string[] = []) {
-    super(MESSAGES[status] ?? "Beklenmeyen bir hata oluştu. Yeniden deneyin.");
+  constructor(status: number, serverMessages: string[] = []) {
+    const translated = serverMessages.map((m) => TRANSLATIONS[m]).filter(Boolean);
+    super(
+      translated.length > 0
+        ? translated.join(" ")
+        : (MESSAGES[status] ?? "Beklenmeyen bir hata oluştu. Yeniden deneyin."),
+    );
     this.name = "ApiError";
     this.status = status;
-    this.details = details;
+    this.details = serverMessages.filter((m) => !TRANSLATIONS[m]);
   }
 }
 
