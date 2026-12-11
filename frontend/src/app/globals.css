@@ -1,0 +1,65 @@
+@import "tailwindcss";
+
+/* Design tokens. Use these names (bg-brand, text-ink-muted, ...) instead of raw colours. */
+@theme {
+  --font-sans: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
+
+  --color-canvas: #f1f4ef;
+  --color-surface: #ffffff;
+  --color-line: #d8dfd6;
+  --color-line-strong: #84938a;
+  --color-ink: #17251d;
+  --color-ink-muted: #526058;
+
+  --color-brand: #1f6b45;
+  --color-brand-strong: #17533a;
+  --color-brand-soft: #e0eee4;
+
+  --color-soil: #16301f;
+  --color-soil-hover: #234430;
+  --color-soil-ink: #dbe7dc;
+  --color-soil-muted: #9db5a3;
+  --color-wheat: #e7b949;
+
+  --color-success: #1c6640;
+  --color-success-soft: #dff0e4;
+  --color-info: #235a86;
+  --color-info-soft: #e0edf7;
+  --color-warning: #7d4e00;
+  --color-warning-soft: #fbeccb;
+  --color-danger: #b3261e;
+  --color-danger-strong: #8f1d17;
+  --color-danger-soft: #fbe6e3;
+}
+
+@layer base {
+  body {
+    @apply bg-canvas text-ink antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  button:not(:disabled),
+  select:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

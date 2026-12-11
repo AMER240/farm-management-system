@@ -1,0 +1,52 @@
+import type { DateOnly, DecimalString, Timestamp } from "./common";
+
+export type PlantingStatus = "PLANTED" | "GROWING" | "HARVESTED" | "CANCELLED";
+
+export interface Field {
+  id: string;
+  name: string;
+  /** Hectares. */
+  area: DecimalString;
+  location: string | null;
+  activePlanting: {
+    id: string;
+    cropTypeName: string;
+    status: PlantingStatus;
+    plantingDate: DateOnly;
+    expectedHarvestDate: DateOnly;
+  } | null;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+}
+
+export interface CropType {
+  id: string;
+  name: string;
+  expectedGrowthDays: number;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+}
+
+export interface Planting {
+  id: string;
+  field: { id: string; name: string };
+  cropType: { id: string; name: string };
+  plantingDate: DateOnly;
+  expectedHarvestDate: DateOnly;
+  status: PlantingStatus;
+  notes: string | null;
+  harvestCount: number;
+  totalHarvestKg: DecimalString;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+}
+
+export interface Harvest {
+  id: string;
+  plantingId: string;
+  quantity: DecimalString;
+  unit: "KG";
+  harvestDate: DateOnly;
+  notes: string | null;
+  createdAt: Timestamp;
+}
