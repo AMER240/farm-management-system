@@ -50,3 +50,46 @@ export interface Harvest {
   notes: string | null;
   createdAt: Timestamp;
 }
+
+export interface CreateFieldInput {
+  name: string;
+  area: DecimalString;
+  location?: string;
+}
+
+export interface UpdateFieldInput {
+  name?: string;
+  area?: DecimalString;
+  location?: string;
+}
+
+export interface CreateCropTypeInput {
+  name: string;
+  expectedGrowthDays: number;
+}
+
+export interface UpdateCropTypeInput {
+  name?: string;
+  expectedGrowthDays?: number;
+}
+
+export interface CreatePlantingInput {
+  fieldId: string;
+  cropTypeId: string;
+  plantingDate: DateOnly;
+  expectedHarvestDate?: DateOnly;
+  notes?: string;
+}
+
+export interface UpdatePlantingInput {
+  plantingDate?: DateOnly;
+  expectedHarvestDate?: DateOnly;
+  status?: PlantingStatus;
+  notes?: string | null;
+}
+
+export interface CreateHarvestInput {
+  quantity: DecimalString;
+  harvestDate: DateOnly;
+  notes?: string;
+}

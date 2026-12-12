@@ -46,6 +46,11 @@ const groups: readonly NavGroup[] = [
   },
 ];
 
+/** True for ADMIN and MANAGER roles that can create and edit records. */
+export function isManager(role?: Role): boolean {
+  return role === "ADMIN" || role === "MANAGER";
+}
+
 /** Menu for a role. Without a role (before FE-02 adds login) everything is listed. */
 export function getNavGroups(role?: Role): NavGroup[] {
   return groups

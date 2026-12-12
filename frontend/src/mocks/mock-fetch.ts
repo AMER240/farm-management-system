@@ -1,6 +1,19 @@
 import { ApiError } from "@/lib/api/errors";
 import type { LoginRequest, LoginResponse, User } from "@/types/users";
 import type { Paginated } from "@/types/common";
+import {
+  createCropType,
+  createField,
+  createHarvest,
+  createPlanting,
+  getMockCropTypes,
+  getMockFields,
+  getMockHarvests,
+  getMockPlantings,
+  updateCropType,
+  updateField,
+  updatePlanting,
+} from "./crops";
 import * as data from "./fixtures";
 import { harvestReport, productionReport, summaryReport } from "./reports";
 
@@ -37,14 +50,20 @@ function paginate<T>(items: T[], query: URLSearchParams): Paginated<T> {
   };
 }
 
+const resolveItems = <T>(source: T[] | (() => T[])): T[] =>
+  typeof source === "function" ? source() : source;
+
 /**
  * List endpoint. Each filter runs only when its query parameter is present;
  * parameters without a filter here are ignored.
  */
-function list<T>(items: T[], filters: Record<string, (item: T, value: string) => boolean> = {}) {
+function list<T>(
+  source: T[] | (() => T[]),
+  filters: Record<string, (item: T, value: string) => boolean> = {},
+) {
   return ({ query }: MockRequest) =>
     paginate(
-      items.filter((item) =>
+      resolveItems(source).filter((item) =>
         Object.entries(filters).every(([name, matches]) => {
           const value = query.get(name);
           return value === null || matches(item, value);
@@ -54,19 +73,19 @@ function list<T>(items: T[], filters: Record<string, (item: T, value: string) =>
     );
 }
 
-function detail<T extends { id: string }>(items: T[]) {
+function detail<T extends { id: string }>(source: T[] | (() => T[])) {
   return ({ params }: MockRequest) => {
-    const item = items.find(({ id }) => id === params[0]);
+    const item = resolveItems(source).find(({ id }) => id === params[0]);
     if (!item) throw new ApiError(404, ["Not found"]);
     return item;
   };
 }
 
 /** Nested list such as /tasks/:id/comments. */
-function children<T>(items: T[], parentId: (item: T) => string) {
+function children<T>(source: T[] | (() => T[]), parentId: (item: T) => string) {
   return ({ params, query }: MockRequest) =>
     paginate(
-      items.filter((item) => parentId(item) === params[0]),
+      resolveItems(source).filter((item) => parentId(item) === params[0]),
       query,
     );
 }
@@ -113,13 +132,17 @@ const routes: [method: string, path: string, handler: Handler][] = [
   ["GET", `/animals/${ID}/health-records`, children(data.healthRecords, (r) => r.animalId)],
   ["GET", `/animals/${ID}/production-records`, children(data.productionRecords, (r) => r.animalId)],
 
-  ["GET", "/fields", list(data.fields, { search: (f, v) => matchesText(f.name, v) })],
-  ["GET", `/fields/${ID}`, detail(data.fields)],
-  ["GET", "/crop-types", list(data.cropTypes, { search: (c, v) => matchesText(c.name, v) })],
+  ["GET", "/fields", list(getMockFields, { search: (f, v) => matchesText(f.name, v) })],
+  ["POST", "/fields", createField],
+  ["GET", `/fields/${ID}`, detail(getMockFields)],
+  ["PATCH", `/fields/${ID}`, updateField],
+  ["GET", "/crop-types", list(getMockCropTypes, { search: (c, v) => matchesText(c.name, v) })],
+  ["POST", "/crop-types", createCropType],
+  ["PATCH", `/crop-types/${ID}`, updateCropType],
   [
     "GET",
     "/plantings",
-    list(data.plantings, {
+    list(getMockPlantings, {
       fieldId: (p, v) => p.field.id === v,
       cropTypeId: (p, v) => p.cropType.id === v,
       status: (p, v) => p.status === v,
@@ -127,8 +150,23 @@ const routes: [method: string, path: string, handler: Handler][] = [
       to: (p, v) => p.plantingDate <= v,
     }),
   ],
-  ["GET", `/plantings/${ID}`, detail(data.plantings)],
-  ["GET", `/plantings/${ID}/harvests`, children(data.harvests, (h) => h.plantingId)],
+  ["POST", "/plantings", createPlanting],
+  ["GET", `/plantings/${ID}`, detail(getMockPlantings)],
+  ["PATCH", `/plantings/${ID}`, updatePlanting],
+  [
+    "GET",
+    `/plantings/${ID}/harvests`,
+    ({ params, query }) => {
+      if (!getMockPlantings().some((p) => p.id === params[0])) {
+        throw new ApiError(404, ["Planting not found"]);
+      }
+      return paginate(
+        getMockHarvests().filter((h) => h.plantingId === params[0]),
+        query,
+      );
+    },
+  ],
+  ["POST", `/plantings/${ID}/harvests`, createHarvest],
 
   [
     "GET",
