@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Figtree } from "next/font/google";
 import { ToastProvider } from "@/components/ui/toast";
+import { SessionProvider } from "@/lib/auth/session";
 import "./globals.css";
 
 // latin-ext carries the Turkish letters ğ, ş, ı and İ.
@@ -15,7 +16,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="tr" className={figtree.variable}>
       <body>
-        <ToastProvider>{children}</ToastProvider>
+        <SessionProvider>
+          <ToastProvider>{children}</ToastProvider>
+        </SessionProvider>
       </body>
     </html>
   );

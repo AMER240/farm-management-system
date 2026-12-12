@@ -30,7 +30,7 @@ const icons: Record<string, LucideIcon> = {
   "/users": Users,
 };
 
-export function NavLinks({ role, onNavigate }: { role?: Role; onNavigate?: () => void }) {
+export function NavLinks({ role, onNavigate }: { role: Role; onNavigate?: () => void }) {
   const pathname = usePathname();
   return (
     <nav aria-label="Ana menü" className="flex flex-col gap-5">

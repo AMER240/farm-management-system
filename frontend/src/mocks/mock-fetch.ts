@@ -1,26 +1,27 @@
-import { ApiError } from "@/lib/api/errors";
-import type { LoginRequest, LoginResponse, User } from "@/types/users";
+import type { LoginRequest, LoginResponse, User, UserInput } from "@/types/users";
 import type { Paginated } from "@/types/common";
 import * as data from "./fixtures";
+import { MockError } from "./mock-error";
 import { harvestReport, productionReport, summaryReport } from "./reports";
 
 /**
  * Development stand-in for the backend, used by the API client when
- * NEXT_PUBLIC_API_MOCKS=true. It answers reads and login only: modules can add
- * their writes to `routes` while they wait for the real endpoints.
+ * NEXT_PUBLIC_API_MOCKS=true. It answers reads, login and the writes of finished
+ * modules. Add a write to `routes` while its real endpoint is missing. Changes
+ * are lost on reload.
  */
 
 interface MockRequest {
   params: string[];
   query: URLSearchParams;
   body: unknown;
-  /** Signed-in user, or null: reads work without login so pages can be built before FE-02. */
+  /** Signed-in user, or null. Only /auth/me requires one. */
   user: User | null;
 }
 
 type Handler = (request: MockRequest) => unknown;
 
-const DELAY_MS = 400;
+const DELAY_MS = process.env.NODE_ENV === "test" ? 0 : 400;
 const TOKEN_PREFIX = "mock-token:";
 
 const matchesText = (text: string, search: string) =>
@@ -57,7 +58,7 @@ function list<T>(items: T[], filters: Record<string, (item: T, value: string) =>
 function detail<T extends { id: string }>(items: T[]) {
   return ({ params }: MockRequest) => {
     const item = items.find(({ id }) => id === params[0]);
-    if (!item) throw new ApiError(404, ["Not found"]);
+    if (!item) throw new MockError(404, "Not found");
     return item;
   };
 }
@@ -75,13 +76,48 @@ function login({ body }: MockRequest): LoginResponse {
   const { email, password } = body as LoginRequest;
   const user = data.users.find((u) => u.email === email.trim().toLowerCase() && u.active);
   // Any password works except "wrong", which lets the error be tried out.
-  if (!user || password === "wrong") throw new ApiError(401, ["Invalid email or password"]);
+  if (!user || password === "wrong") throw new MockError(401, "Invalid email or password");
   return { accessToken: TOKEN_PREFIX + user.id, user };
 }
 
 function me({ user }: MockRequest): User {
-  if (!user) throw new ApiError(401, ["Missing bearer token"]);
+  if (!user) throw new MockError(401, "Missing bearer token");
   return user;
+}
+
+function assertEmailIsFree(email: string, exceptId?: string) {
+  if (data.users.some((user) => user.email === email && user.id !== exceptId)) {
+    throw new MockError(409, "Email is already in use");
+  }
+}
+
+function createUser({ body }: MockRequest): User {
+  const { name, email, role } = body as UserInput;
+  assertEmailIsFree(email);
+  const now = new Date().toISOString();
+  const user = { id: crypto.randomUUID(), name, email, role, active: true, createdAt: now, updatedAt: now };
+  data.users.push(user);
+  return user;
+}
+
+function updateUser(request: MockRequest): User {
+  const user = detail(data.users)(request);
+  const { name, email, role, active } = request.body as Partial<UserInput & { active: boolean }>;
+  if (email) assertEmailIsFree(email, user.id);
+  const updated: User = {
+    ...user,
+    name: name ?? user.name,
+    email: email ?? user.email,
+    role: role ?? user.role,
+    active: active ?? user.active,
+    updatedAt: new Date().toISOString(),
+  };
+  const others = data.users.filter((other) => other.id !== user.id);
+  if (![...others, updated].some((u) => u.active && u.role === "ADMIN")) {
+    throw new MockError(409, "At least one active ADMIN is required");
+  }
+  data.users[data.users.indexOf(user)] = updated;
+  return updated;
 }
 
 const ID = "([^/]+)";
@@ -99,6 +135,8 @@ const routes: [method: string, path: string, handler: Handler][] = [
     ),
   ],
   ["GET", `/users/${ID}`, detail(data.users)],
+  ["POST", "/users", createUser],
+  ["PATCH", `/users/${ID}`, updateUser],
 
   [
     "GET",
@@ -174,7 +212,10 @@ const routes: [method: string, path: string, handler: Handler][] = [
 
 function findUser(init: RequestInit): User | null {
   const token = new Headers(init.headers).get("Authorization")?.replace("Bearer ", "");
-  return data.users.find((user) => token === TOKEN_PREFIX + user.id) ?? null;
+  if (!token) return null;
+  const user = data.users.find((u) => u.active && token === TOKEN_PREFIX + u.id);
+  if (!user) throw new MockError(401, "Invalid or inactive account");
+  return user;
 }
 
 function json(status: number, body: unknown): Response {
@@ -204,8 +245,8 @@ export async function mockFetch(url: string, init: RequestInit = {}): Promise<Re
       });
       return json(200, result);
     } catch (error) {
-      if (!(error instanceof ApiError)) throw error;
-      return json(error.status, { statusCode: error.status, message: error.details });
+      if (!(error instanceof MockError)) throw error;
+      return json(error.status, { statusCode: error.status, message: error.message });
     }
   }
   return json(501, { statusCode: 501, message: `No mock for ${method} ${path}` });

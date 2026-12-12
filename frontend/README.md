@@ -66,8 +66,9 @@ toast.success("Tarla güncellendi.");
 ```
 
 Failed calls throw `ApiError`. `message` is Turkish and can be shown as is. `status` tells cases
-apart, for example 409. `details` holds the server's English text. While a modal is open, show the
-error inside it: toasts appear behind the modal.
+apart, for example 409. `details` holds the server's English text. Add a Turkish text for a specific
+server message to `TRANSLATIONS` in `src/lib/api/errors.ts`. In forms and modals, show the error with
+`<FormError>`: toasts appear behind an open modal.
 
 **Quantities** are decimal strings. Print them with `formatDecimal`, read user input with
 `parseDecimalInput`, and do not calculate with `Number`.
@@ -82,8 +83,9 @@ the same maps into `<Select>` options.
 
 ## Mock data
 
-With `NEXT_PUBLIC_API_MOCKS=true` the client answers GET requests and login from `src/mocks`. Other
-writes return 501 until a module adds a handler to `routes` in `src/mocks/mock-fetch.ts`. Sign in as
+With `NEXT_PUBLIC_API_MOCKS=true` the client answers GET requests, login and user management from
+`src/mocks`. Other writes return 501 until a module adds a handler to `routes` in
+`src/mocks/mock-fetch.ts`. Changes are lost when the page reloads. Sign in as
 `admin@farm.local`, `manager@farm.local` or `worker@farm.local` with any password; the password
 `wrong` triggers the login error. Production builds leave the mocks out, whatever the flag says.
 
@@ -91,10 +93,11 @@ Animal, health and production types follow issues #3 and #4, because that part o
 not exist yet. Check them against Swagger when it does, starting with the `gender` values and the
 product name: the issue says `EGGS`, while the reports document says `EGG`.
 
-## Login (FE-02)
+## Session and roles
 
-These parts are ready to be connected:
+Every page in `src/app/(app)/` requires login. `useCurrentUser()` returns the signed-in user there;
+use its `role` to hide actions the user may not take. `src/lib/navigation.ts` lists the menu and
+the roles that may open each page. These checks are for usability only: the backend decides.
 
-- `setAccessToken(token)` keeps the token in memory and adds it to every request.
-- `setUnauthorizedHandler(fn)` runs when a signed-in session is rejected with 401.
-- `<AppShell role userMenu>` filters the menu by role and shows the user in the header.
+The token is kept in memory, so reloading the page signs the user out. Never put it in browser
+storage or in a log.

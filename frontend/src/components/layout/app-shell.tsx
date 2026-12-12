@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { cx } from "@/lib/cx";
 import type { Role } from "@/types/users";
 import { Brand } from "./brand";
 import { MobileNav } from "./mobile-nav";
@@ -7,10 +6,10 @@ import { NavLinks } from "./nav-links";
 
 interface AppShellProps {
   children: ReactNode;
-  /** Limits the menu to what this role may open. Set by FE-02. */
-  role?: Role;
-  /** Right side of the header: user name and logout. Set by FE-02. */
-  userMenu?: ReactNode;
+  /** Limits the menu to what this role may open. */
+  role: Role;
+  /** Right side of the header: user name and logout. */
+  userMenu: ReactNode;
 }
 
 /** Sidebar, header and content area shared by every page behind login. */
@@ -28,15 +27,9 @@ export function AppShell({ children, role, userMenu }: AppShellProps) {
         <NavLinks role={role} />
       </aside>
       <div className="flex min-w-0 flex-col">
-        <header
-          className={cx(
-            "sticky top-0 z-10 flex h-14 items-center gap-2 border-b border-line bg-surface px-2 sm:px-4 lg:px-8",
-            // Nothing to show beside the sidebar until there is a user menu.
-            !userMenu && "lg:hidden",
-          )}
-        >
+        <header className="sticky top-0 z-10 flex h-14 items-center gap-2 border-b border-line bg-surface px-2 sm:px-4 lg:px-8">
           <MobileNav role={role} />
-          <span className="font-semibold lg:hidden">Çiftlik Yönetimi</span>
+          <span className="hidden font-semibold sm:inline lg:hidden">Çiftlik Yönetimi</span>
           <div className="ml-auto">{userMenu}</div>
         </header>
         <main

@@ -92,3 +92,13 @@ export function toOptions<K extends string>(
     label: typeof entry === "string" ? entry : entry.label,
   }));
 }
+
+/** Names in reports. The reports document calls eggs EGG, issue #4 calls them EGGS. */
+export const reportProductLabels: Record<string, string> = { ...productTypeLabels, EGG: "Yumurta" };
+
+/** Label for a value the API types only as string; unknown values are shown as they are. */
+export function labelOrValue(labels: Record<string, string | StatusLabel>, value: string): string {
+  const entry = labels[value];
+  if (!entry) return value;
+  return typeof entry === "string" ? entry : entry.label;
+}
