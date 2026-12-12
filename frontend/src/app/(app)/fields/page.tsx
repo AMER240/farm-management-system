@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import { ComingSoon } from "@/components/layout/coming-soon";
+import { FieldsView } from "@/components/crops/fields-view";
 
 export const metadata: Metadata = { title: "Tarlalar" };
 
-// Placeholder, replaced in FE-05.
 export default function FieldsPage() {
-  return <ComingSoon title="Tarlalar" />;
+  return <FieldsView />;
 }
