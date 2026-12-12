@@ -39,3 +39,15 @@ export interface ProductionRecord {
   recordDate: DateOnly;
   notes: string | null;
 }
+
+/** Body of POST /animals. New animals start as ACTIVE. PATCH takes any subset, plus `status`. */
+export interface AnimalInput {
+  tagNumber: string;
+  name: string | null;
+  type: AnimalType;
+  birthDate: DateOnly;
+  gender: AnimalGender;
+}
+
+export type HealthRecordInput = Omit<HealthRecord, "id" | "animalId">;
+export type ProductionRecordInput = Omit<ProductionRecord, "id" | "animalId">;
