@@ -1,4 +1,3 @@
-import { ApiError } from "@/lib/api/errors";
 import { todayUtc } from "@/lib/format";
 import type {
   HarvestReport,
@@ -8,6 +7,7 @@ import type {
   SummaryReport,
 } from "@/types/reports";
 import * as data from "./fixtures";
+import { MockError } from "./mock-error";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -18,8 +18,8 @@ function resolveRange(query: URLSearchParams): ReportRange {
   const to = query.get("to") ?? todayUtc();
   const from = query.get("from") ?? toDateOnly(Date.parse(to) - 29 * DAY_MS);
   const days = (Date.parse(to) - Date.parse(from)) / DAY_MS + 1;
-  if (days < 1) throw new ApiError(400, ["from must be on or before to"]);
-  if (days > 366) throw new ApiError(400, ["Date range cannot exceed 366 days"]);
+  if (days < 1) throw new MockError(400, "from must be on or before to");
+  if (days > 366) throw new MockError(400, "Date range cannot exceed 366 days");
   return { from, to, days };
 }
 

@@ -1,4 +1,3 @@
-import { ApiError } from "@/lib/api/errors";
 import {
   allowedPlantingStatusOptions,
   FIELD_AREA_MAX_INTEGER_DIGITS,
@@ -26,6 +25,7 @@ import type {
 } from "@/types/crops";
 import type { User } from "@/types/users";
 import * as fixtures from "./fixtures";
+import { MockError } from "./mock-error";
 
 export interface CropMockRequest {
   params: string[];
@@ -60,10 +60,9 @@ const equalsName = (a: string, b: string) =>
   a.trim().toLocaleLowerCase("tr") === b.trim().toLocaleLowerCase("tr");
 
 function assertCanWrite(user: User | null): void {
-  // Before FE-02 wires login, dev sessions have user === null.
-  // Once a user is signed in, enforce ADMIN/MANAGER write access.
+  // Enforce ADMIN/MANAGER write access whenever a user is signed in.
   if (user && !isManager(user.role)) {
-    throw new ApiError(403, ["Forbidden resource"]);
+    throw new MockError(403, "Forbidden resource");
   }
 }
 
@@ -115,7 +114,7 @@ export function createField({ body, user }: CropMockRequest): Field {
   const input = (body ?? {}) as Partial<CreateFieldInput>;
   const name = typeof input.name === "string" ? input.name.trim() : "";
   if (!name || name.length > 100) {
-    throw new ApiError(400, ["name must be between 1 and 100 characters"]);
+    throw new MockError(400, "name must be between 1 and 100 characters");
   }
   const areaCheck = validatePositiveDecimal(String(input.area ?? ""), {
     maxScale: FIELD_AREA_MAX_SCALE,
@@ -123,15 +122,15 @@ export function createField({ body, user }: CropMockRequest): Field {
     example: "12,5",
   });
   if (areaCheck.error || !areaCheck.value) {
-    throw new ApiError(400, ["area must be a positive decimal string"]);
+    throw new MockError(400, "area must be a positive decimal string");
   }
   const location =
     typeof input.location === "string" && input.location.trim() ? input.location.trim() : null;
   if (location && location.length > 255) {
-    throw new ApiError(400, ["location must be at most 255 characters"]);
+    throw new MockError(400, "location must be at most 255 characters");
   }
   if (mockFields.some((f) => equalsName(f.name, name))) {
-    throw new ApiError(409, [`A field named "${name}" already exists`]);
+    throw new MockError(409, `A field named "${name}" already exists`);
   }
 
   const now = new Date().toISOString();
@@ -151,7 +150,7 @@ export function createField({ body, user }: CropMockRequest): Field {
 export function updateField({ params: [id], body, user }: CropMockRequest): Field {
   assertCanWrite(user);
   const index = mockFields.findIndex((f) => f.id === id);
-  if (index === -1) throw new ApiError(404, ["Field not found"]);
+  if (index === -1) throw new MockError(404, "Field not found");
   const current = mockFields[index];
   const input = (body ?? {}) as Partial<UpdateFieldInput>;
 
@@ -159,10 +158,10 @@ export function updateField({ params: [id], body, user }: CropMockRequest): Fiel
   if (input.name !== undefined) {
     name = input.name.trim();
     if (!name || name.length > 100) {
-      throw new ApiError(400, ["name must be between 1 and 100 characters"]);
+      throw new MockError(400, "name must be between 1 and 100 characters");
     }
     if (mockFields.some((f) => f.id !== id && equalsName(f.name, name))) {
-      throw new ApiError(409, [`A field named "${name}" already exists`]);
+      throw new MockError(409, `A field named "${name}" already exists`);
     }
   }
 
@@ -174,7 +173,7 @@ export function updateField({ params: [id], body, user }: CropMockRequest): Fiel
       example: "12,5",
     });
     if (areaCheck.error || !areaCheck.value) {
-      throw new ApiError(400, ["area must be a positive decimal string"]);
+      throw new MockError(400, "area must be a positive decimal string");
     }
     area = areaCheck.value;
   }
@@ -183,7 +182,7 @@ export function updateField({ params: [id], body, user }: CropMockRequest): Fiel
   if (input.location !== undefined) {
     const trimmed = typeof input.location === "string" ? input.location.trim() : "";
     if (trimmed.length > 255) {
-      throw new ApiError(400, ["location must be at most 255 characters"]);
+      throw new MockError(400, "location must be at most 255 characters");
     }
     location = trimmed || null;
   }
@@ -210,14 +209,14 @@ export function createCropType({ body, user }: CropMockRequest): CropType {
   const input = (body ?? {}) as Partial<CreateCropTypeInput>;
   const name = typeof input.name === "string" ? input.name.trim() : "";
   if (!name || name.length > 100) {
-    throw new ApiError(400, ["name must be between 1 and 100 characters"]);
+    throw new MockError(400, "name must be between 1 and 100 characters");
   }
   const days = input.expectedGrowthDays;
   if (typeof days !== "number" || !Number.isInteger(days) || days < 1 || days > MAX_GROWTH_DAYS) {
-    throw new ApiError(400, ["expectedGrowthDays must be an integer between 1 and 3650"]);
+    throw new MockError(400, "expectedGrowthDays must be an integer between 1 and 3650");
   }
   if (mockCropTypes.some((c) => equalsName(c.name, name))) {
-    throw new ApiError(409, [`A crop type named "${name}" already exists`]);
+    throw new MockError(409, `A crop type named "${name}" already exists`);
   }
 
   const now = new Date().toISOString();
@@ -235,7 +234,7 @@ export function createCropType({ body, user }: CropMockRequest): CropType {
 export function updateCropType({ params: [id], body, user }: CropMockRequest): CropType {
   assertCanWrite(user);
   const index = mockCropTypes.findIndex((c) => c.id === id);
-  if (index === -1) throw new ApiError(404, ["Crop type not found"]);
+  if (index === -1) throw new MockError(404, "Crop type not found");
   const current = mockCropTypes[index];
   const input = (body ?? {}) as Partial<UpdateCropTypeInput>;
 
@@ -243,10 +242,10 @@ export function updateCropType({ params: [id], body, user }: CropMockRequest): C
   if (input.name !== undefined) {
     name = input.name.trim();
     if (!name || name.length > 100) {
-      throw new ApiError(400, ["name must be between 1 and 100 characters"]);
+      throw new MockError(400, "name must be between 1 and 100 characters");
     }
     if (mockCropTypes.some((c) => c.id !== id && equalsName(c.name, name))) {
-      throw new ApiError(409, [`A crop type named "${name}" already exists`]);
+      throw new MockError(409, `A crop type named "${name}" already exists`);
     }
   }
 
@@ -254,7 +253,7 @@ export function updateCropType({ params: [id], body, user }: CropMockRequest): C
   if (input.expectedGrowthDays !== undefined) {
     const days = input.expectedGrowthDays;
     if (typeof days !== "number" || !Number.isInteger(days) || days < 1 || days > MAX_GROWTH_DAYS) {
-      throw new ApiError(400, ["expectedGrowthDays must be an integer between 1 and 3650"]);
+      throw new MockError(400, "expectedGrowthDays must be an integer between 1 and 3650");
     }
     expectedGrowthDays = days;
   }
@@ -282,12 +281,12 @@ export function createPlanting({ body, user }: CropMockRequest): Planting {
   assertCanWrite(user);
   const input = (body ?? {}) as Partial<CreatePlantingInput>;
   const field = mockFields.find((f) => f.id === input.fieldId);
-  if (!field) throw new ApiError(404, ["Field not found"]);
+  if (!field) throw new MockError(404, "Field not found");
   const cropType = mockCropTypes.find((c) => c.id === input.cropTypeId);
-  if (!cropType) throw new ApiError(404, ["Crop type not found"]);
+  if (!cropType) throw new MockError(404, "Crop type not found");
 
   if (!input.plantingDate || !DATE_RE.test(input.plantingDate)) {
-    throw new ApiError(400, ["plantingDate must be a valid YYYY-MM-DD date"]);
+    throw new MockError(400, "plantingDate must be a valid YYYY-MM-DD date");
   }
   const expectedHarvestDate =
     input.expectedHarvestDate && input.expectedHarvestDate.trim()
@@ -295,29 +294,30 @@ export function createPlanting({ body, user }: CropMockRequest): Planting {
       : addDaysUtc(input.plantingDate, cropType.expectedGrowthDays);
 
   if (!DATE_RE.test(expectedHarvestDate)) {
-    throw new ApiError(400, ["expectedHarvestDate must be a valid YYYY-MM-DD date"]);
+    throw new MockError(400, "expectedHarvestDate must be a valid YYYY-MM-DD date");
   }
   if (expectedHarvestDate < input.plantingDate) {
-    throw new ApiError(400, ["expectedHarvestDate must be on or after plantingDate"]);
+    throw new MockError(400, "expectedHarvestDate must be on or after plantingDate");
   }
 
   const activeOnField = mockPlantings.find(
     (p) => p.field.id === field.id && isActivePlantingStatus(p.status),
   );
   if (activeOnField) {
-    throw new ApiError(409, ["This field already has an active planting (PLANTED or GROWING)"]);
+    throw new MockError(409, "This field already has an active planting (PLANTED or GROWING)");
   }
 
   const bound = previousCycleBound(field.id);
   if (bound && input.plantingDate < bound) {
-    throw new ApiError(409, [
+    throw new MockError(
+      409,
       `plantingDate overlaps the previous cycle on this field (must be on or after ${bound})`,
-    ]);
+    );
   }
 
   const notes = typeof input.notes === "string" && input.notes.trim() ? input.notes.trim() : null;
   if (notes && notes.length > 1000) {
-    throw new ApiError(400, ["notes must be at most 1000 characters"]);
+    throw new MockError(400, "notes must be at most 1000 characters");
   }
 
   const now = new Date().toISOString();
@@ -342,7 +342,7 @@ export function createPlanting({ body, user }: CropMockRequest): Planting {
 export function updatePlanting({ params: [id], body, user }: CropMockRequest): Planting {
   assertCanWrite(user);
   const index = mockPlantings.findIndex((p) => p.id === id);
-  if (index === -1) throw new ApiError(404, ["Planting not found"]);
+  if (index === -1) throw new MockError(404, "Planting not found");
   const current = mockPlantings[index];
   const input = (body ?? {}) as Partial<UpdatePlantingInput>;
 
@@ -354,15 +354,18 @@ export function updatePlanting({ params: [id], body, user }: CropMockRequest): P
     input.status === current.status && !input.plantingDate && !input.expectedHarvestDate;
 
   if (!isActivePlantingStatus(current.status) && changesOtherThanNotes && !isNoop) {
-    throw new ApiError(409, [`A ${current.status} planting can only have its notes updated`]);
+    throw new MockError(409, `A ${current.status} planting can only have its notes updated`);
   }
 
   if (input.status !== undefined && input.status !== current.status) {
     if (input.status === "HARVESTED") {
-      throw new ApiError(400, ["Status HARVESTED is set automatically by recording a harvest"]);
+      throw new MockError(400, "Status HARVESTED is set automatically by recording a harvest");
     }
     if (!allowedPlantingStatusOptions(current.status).includes(input.status)) {
-      throw new ApiError(409, [`Cannot change planting status from ${current.status} to ${input.status}`]);
+      throw new MockError(
+        409,
+        `Cannot change planting status from ${current.status} to ${input.status}`,
+      );
     }
   }
 
@@ -370,18 +373,19 @@ export function updatePlanting({ params: [id], body, user }: CropMockRequest): P
   const expectedHarvestDate = input.expectedHarvestDate ?? current.expectedHarvestDate;
 
   if (!DATE_RE.test(plantingDate) || !DATE_RE.test(expectedHarvestDate)) {
-    throw new ApiError(400, ["Dates must use YYYY-MM-DD format"]);
+    throw new MockError(400, "Dates must use YYYY-MM-DD format");
   }
   if (expectedHarvestDate < plantingDate) {
-    throw new ApiError(400, ["expectedHarvestDate must be on or after plantingDate"]);
+    throw new MockError(400, "expectedHarvestDate must be on or after plantingDate");
   }
 
   if (input.plantingDate && isActivePlantingStatus(current.status)) {
     const bound = previousCycleBound(current.field.id, id);
     if (bound && plantingDate < bound) {
-      throw new ApiError(409, [
+      throw new MockError(
+        409,
         `plantingDate overlaps the previous cycle on this field (must be on or after ${bound})`,
-      ]);
+      );
     }
   }
 
@@ -392,7 +396,7 @@ export function updatePlanting({ params: [id], body, user }: CropMockRequest): P
     } else {
       const trimmed = input.notes.trim();
       if (trimmed.length > 1000) {
-        throw new ApiError(400, ["notes must be at most 1000 characters"]);
+        throw new MockError(400, "notes must be at most 1000 characters");
       }
       notes = trimmed || null;
     }
@@ -414,14 +418,14 @@ export function updatePlanting({ params: [id], body, user }: CropMockRequest): P
 export function createHarvest({ params: [plantingId], body, user }: CropMockRequest): Harvest {
   assertCanWrite(user);
   const index = mockPlantings.findIndex((p) => p.id === plantingId);
-  if (index === -1) throw new ApiError(404, ["Planting not found"]);
+  if (index === -1) throw new MockError(404, "Planting not found");
   const planting = mockPlantings[index];
 
   if (planting.status === "CANCELLED") {
-    throw new ApiError(409, ["Cannot record a harvest for a cancelled planting"]);
+    throw new MockError(409, "Cannot record a harvest for a cancelled planting");
   }
   if (planting.status === "HARVESTED" && hasNextPlanting(planting)) {
-    throw new ApiError(409, ["This cycle is closed: a newer planting already exists on the field"]);
+    throw new MockError(409, "This cycle is closed: a newer planting already exists on the field");
   }
 
   const input = (body ?? {}) as Partial<CreateHarvestInput>;
@@ -431,23 +435,23 @@ export function createHarvest({ params: [plantingId], body, user }: CropMockRequ
     example: "1250,5",
   });
   if (qtyCheck.error || !qtyCheck.value) {
-    throw new ApiError(400, ["quantity must be a positive decimal string"]);
+    throw new MockError(400, "quantity must be a positive decimal string");
   }
 
   const harvestDate = input.harvestDate ?? "";
   if (!DATE_RE.test(harvestDate)) {
-    throw new ApiError(400, ["harvestDate must be a valid YYYY-MM-DD date"]);
+    throw new MockError(400, "harvestDate must be a valid YYYY-MM-DD date");
   }
   if (harvestDate < planting.plantingDate) {
-    throw new ApiError(400, ["harvestDate cannot be before plantingDate"]);
+    throw new MockError(400, "harvestDate cannot be before plantingDate");
   }
   if (harvestDate > todayUtc()) {
-    throw new ApiError(400, ["harvestDate cannot be in the future"]);
+    throw new MockError(400, "harvestDate cannot be in the future");
   }
 
   const notes = typeof input.notes === "string" && input.notes.trim() ? input.notes.trim() : null;
   if (notes && notes.length > 1000) {
-    throw new ApiError(400, ["notes must be at most 1000 characters"]);
+    throw new MockError(400, "notes must be at most 1000 characters");
   }
 
   const now = new Date().toISOString();

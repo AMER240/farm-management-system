@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import { ComingSoon } from "@/components/layout/coming-soon";
+import { UsersView } from "@/components/users/users-view";
 
 export const metadata: Metadata = { title: "Kullanıcılar" };
 
-// Placeholder, replaced in FE-02.
 export default function UsersPage() {
-  return <ComingSoon title="Kullanıcılar" />;
+  return <UsersView />;
 }
