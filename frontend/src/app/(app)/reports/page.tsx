@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import { ComingSoon } from "@/components/layout/coming-soon";
+import { ReportsView } from "@/components/reports/reports-view";
 
 export const metadata: Metadata = { title: "Raporlar" };
 
-// Placeholder, replaced in FE-04.
 export default function ReportsPage() {
-  return <ComingSoon title="Raporlar" />;
+  return <ReportsView />;
 }
