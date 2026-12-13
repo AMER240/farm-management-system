@@ -15,7 +15,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: backend-ci-${{ github.ref }}
+  # Description/title edits (skipped below) get their own group so they never cancel a real run.
+  group: backend-ci-${{ github.ref }}-${{ github.event.action == 'edited' && github.event.changes.base == null && 'skip' || 'run' }}
   cancel-in-progress: true
 
 jobs:
