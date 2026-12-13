@@ -2,16 +2,12 @@ import { Global, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { JwtModule, JwtSignOptions } from '@nestjs/jwt';
-
-type JwtExpiresIn = NonNullable<JwtSignOptions['expiresIn']>;
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { RolesGuard } from './roles.guard';
 
-/**
- * Global authentication + RBAC guards.
- * Token issuing (login) belongs to the auth module of BE-02; this module only
- * verifies tokens signed with JWT_SECRET.
- */
+type JwtExpiresIn = NonNullable<JwtSignOptions['expiresIn']>;
+
+/** Configures JWT signing and verification and registers the global authentication and RBAC guards. */
 @Global()
 @Module({
   imports: [

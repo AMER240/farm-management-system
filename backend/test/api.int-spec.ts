@@ -331,12 +331,21 @@ describe('Farm API (integration)', () => {
     });
 
     it('rolls back the balance when the movement insert fails', async () => {
-      const ghost = await jwt.signAsync({ sub: randomUUID(), role: Role.MANAGER });
-      const res = await api()
-        .post('/api/v1/inventory/movements')
-        .set({ Authorization: `Bearer ${ghost}` })
-        .send({ itemId, type: 'IN', quantity: '50', reason: 'Should roll back' });
-      expect(res.status).toBe(500);
+      await prisma.$executeRaw`
+        ALTER TABLE "StockMovement" ADD CONSTRAINT "StockMovement_test_reject_reason"
+        CHECK ("reason" <> 'Should roll back')
+      `;
+      try {
+        await api()
+          .post('/api/v1/inventory/movements')
+          .set(as('manager'))
+          .send({ itemId, type: 'IN', quantity: '50', reason: 'Should roll back' })
+          .expect(500);
+      } finally {
+        await prisma.$executeRaw`
+          ALTER TABLE "StockMovement" DROP CONSTRAINT "StockMovement_test_reject_reason"
+        `;
+      }
       const item = await prisma.inventoryItem.findUniqueOrThrow({ where: { id: itemId } });
       expect(item.currentQuantity.toString()).toBe('10');
     });
