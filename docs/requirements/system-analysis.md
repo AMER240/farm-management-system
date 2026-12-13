@@ -88,6 +88,8 @@ The exact permission matrix must be confirmed against the backend authorization 
 ### FR-04 Animal Health Records
 - Authorized users shall be able to record health events associated with an animal.
 - A health record shall capture its date and the agreed clinical/operational details, such as diagnosis, treatment, and notes.
+- Authorized users may correct/update an existing health record.
+- Health records shall not be permanently deleted through normal application workflows; records may be archived/soft-deleted while preserving historical traceability.
 - Users shall be able to review an animal's health history.
 
 ### FR-05 Animal Production Records
@@ -163,7 +165,29 @@ The exact permission matrix must be confirmed against the backend authorization 
 - Setup instructions, environment variables, API documentation, architecture decisions, and UML diagrams shall be maintained in the repository.
 - Documentation shall reflect the implemented system, not only the original plan.
 
-## 7. Business Rules and Constraints
+## 7. Confirmed Domain Decisions
+
+### 7.1 Animal Types
+The initial supported livestock types are:
+- Cattle
+- Sheep
+- Goats
+- Chickens
+
+The animal type design should allow additional types to be introduced later. Guard dogs and other working animals are not part of the initial livestock-management scope.
+
+### 7.2 Animal Production Types and Units
+The initial animal production records cover:
+- Milk — Liter (L), for cattle, sheep, and goats.
+- Eggs — Piece (pcs), for chickens.
+- Wool — Kilogram (kg), for sheep.
+
+Meat production and slaughter management are out of scope. If an animal is sold to a customer, the system may record the animal's status as SOLD; customer management and sales workflows are not included in this project baseline.
+
+### 7.3 Health Record Lifecycle
+Health records may be corrected/updated by authorized users, but must not be permanently deleted through normal application workflows. Archiving/soft deletion should preserve historical traceability.
+
+## 8. Business Rules and Constraints
 
 1. User roles are ADMIN, MANAGER, and WORKER.
 2. Only active users may authenticate or be assigned new tasks.
@@ -172,25 +196,25 @@ The exact permission matrix must be confirmed against the backend authorization 
 5. Planting and harvest records must be linked to their parent field/crop/planting records.
 6. Quantities must be positive and associated with explicit units.
 7. Task status transitions and worker permissions must be enforced on the server.
-8. The system uses PostgreSQL as its relational database.
-9. The backend is implemented with NestJS; the frontend uses Next.js and React.
-10. The project is delivered by a five-person team within an eight-week academic schedule.
+8. Health records may be updated but not permanently deleted through normal workflows; archiving must preserve history.
+9. Animal production types and units must follow the confirmed list in Section 7.2; incompatible units must not be aggregated.
+10. The system uses PostgreSQL as its relational database.
+11. The backend is implemented with NestJS; the frontend uses Next.js and React.
+12. The project is delivered by a five-person team within an eight-week academic schedule.
 
-## 8. Assumptions and Items Requiring Confirmation
+## 9. Assumptions and Items Requiring Confirmation
 
 The following points are provisional and must be confirmed with the team, instructor, and implemented code:
 
 - Whether a field can have only one active planting at a time, and the exact statuses considered active.
-- The final animal species/type list and required animal attributes.
-- The allowed animal production product types and units.
-- Whether health records may be edited/deleted or are append-only.
+- The final required animal attributes and whether additional livestock types are needed.
 - Whether harvest records support multiple harvests per planting cycle.
 - Exact ADMIN/MANAGER/WORKER permission matrix for each module.
 - Whether the farm has one location and one inventory, or requires multiple storage locations.
 - Exact report metrics and date-range limits.
 - Whether the instructor expects any additional diagrams or report sections beyond the supplied evaluation rubric.
 
-## 9. Acceptance Criteria
+## 10. Acceptance Criteria
 
 The system analysis baseline is acceptable when:
 
@@ -201,7 +225,7 @@ The system analysis baseline is acceptable when:
 - Out-of-scope items are explicit to prevent uncontrolled scope growth.
 - Open assumptions are resolved or clearly marked before final UML and architecture approval.
 
-## 10. Traceability to the Course Evaluation Rubric
+## 11. Traceability to the Course Evaluation Rubric
 
 | Evaluation criterion | Weight | Evidence planned |
 |---|---:|---|
