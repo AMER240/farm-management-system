@@ -413,6 +413,49 @@ describe('BE-04 animal production (integration)', () => {
       },
     );
 
+    it.each([AnimalType.CHICKEN, AnimalType.GOAT, AnimalType.SHEEP])(
+      'fixes a COW with milk history: changing type to %s gets 409',
+      async (type) => {
+        const id = await freshAnimal(AnimalType.COW);
+        await addMilk(id).expect(201);
+        const res = await patchAnimal(id, { type }).expect(409);
+        expect(res.body.message).toMatch(/once production records exist/);
+        const saved = await prisma.animal.findUniqueOrThrow({ where: { id } });
+        expect(saved.type).toBe('COW');
+        await patchAnimal(id, { type: 'COW', name: 'Bella' }).expect(200);
+      },
+    );
+
+    it('allows a type change while the animal has no production (health only)', async () => {
+      const id = await freshAnimal(AnimalType.COW);
+      await api()
+        .post(`/api/v1/animals/${id}/health-records`)
+        .set(as('manager'))
+        .send({ diagnosis: 'Check', recordDate: '2024-06-01' })
+        .expect(201);
+      await patchAnimal(id, { type: 'CHICKEN' }).expect(200);
+    });
+
+    it.each(['production', 'type'])(
+      'keeps species and production consistent with %s first',
+      async (winner) => {
+        const id = await freshAnimal(AnimalType.COW);
+        const productionFirst = winner === 'production';
+        const statuses = await queue(
+          id,
+          ...(productionFirst
+            ? [addMilk(id), patchAnimal(id, { type: 'CHICKEN' })]
+            : [patchAnimal(id, { type: 'CHICKEN' }), addMilk(id)]),
+        );
+        // Production first: the type is then fixed (409). Type first: a chicken
+        // cannot produce milk (400).
+        expect(statuses).toEqual(productionFirst ? [201, 409] : [200, 400]);
+        const saved = await prisma.animal.findUniqueOrThrow({ where: { id } });
+        expect(saved.type).toBe(productionFirst ? 'COW' : 'CHICKEN');
+        expect(await count(id)).toBe(productionFirst ? 1 : 0);
+      },
+    );
+
     it('rejects moving birthDate after an existing production record', async () => {
       const id = await freshAnimal(AnimalType.CHICKEN);
       await api()

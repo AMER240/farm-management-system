@@ -60,7 +60,11 @@ export class UpdateAnimalDto {
   @IsOptional()
   name?: string | null;
 
-  @ApiPropertyOptional({ enum: AnimalType })
+  @ApiPropertyOptional({
+    enum: AnimalType,
+    example: AnimalType.GOAT,
+    description: 'Fixed once the animal has production records (409)',
+  })
   @IsEnum(AnimalType)
   @ValidateIf((_o, value) => value !== undefined)
   type?: AnimalType;

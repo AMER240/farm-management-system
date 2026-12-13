@@ -97,6 +97,10 @@ export class AnimalsService {
           },
           today,
           birthDate ? await this.repo.earliestRecordDate(tx, id) : null,
+          // Checked under the animal row lock, so no production can slip in.
+          dto.type !== undefined && dto.type !== animal.type
+            ? await this.repo.hasProductionRecords(tx, id)
+            : false,
         );
       }
       // Details are applied before the status so that archiving in the same

@@ -63,7 +63,8 @@ export class AnimalsController {
   @ApiNotFoundResponse()
   @ApiBadRequestResponse({ description: 'Invalid birthDate' })
   @ApiConflictResponse({
-    description: 'Duplicate tagNumber, invalid status transition, or animal is archived',
+    description:
+      'Duplicate tagNumber, invalid status transition, animal is archived, or type change after production records exist',
   })
   update(
     @Param('id', ParseUUIDPipe) id: string,

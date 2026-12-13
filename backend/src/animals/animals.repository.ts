@@ -53,6 +53,8 @@ export interface AnimalsRepository {
   ): Promise<AnimalRow | null>;
   /** Oldest record date of the animal (health and production records), or null. */
   earliestRecordDate(tx: AnimalTransaction, animalId: string): Promise<Date | null>;
+  /** True when the animal has at least one production record (BE-04). */
+  hasProductionRecords(tx: AnimalTransaction, animalId: string): Promise<boolean>;
 }
 
 export const ANIMALS_REPOSITORY = Symbol('ANIMALS_REPOSITORY');
@@ -118,6 +120,14 @@ export class PrismaAnimalsRepository implements AnimalsRepository {
       (d): d is Date => d !== null,
     );
     return dates.length ? new Date(Math.min(...dates.map((d) => d.getTime()))) : null;
+  }
+
+  async hasProductionRecords(tx: AnimalTransaction, animalId: string): Promise<boolean> {
+    const found = await tx.productionRecord.findFirst({
+      where: { animalId },
+      select: { id: true },
+    });
+    return found !== null;
   }
 }
 

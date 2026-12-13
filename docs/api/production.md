@@ -29,6 +29,9 @@ Roles: **ADMIN/MANAGER** write, **WORKER** read.
   so they are serialized with archiving and `birthDate` changes: a create queued behind an archive
   gets `409`, and a date that a concurrent `birthDate` change makes invalid gets `400`.
 - An animal's `birthDate` cannot move after its earliest health **or production** record → `400`.
+- An animal's `type` is fixed once it has production records: `PATCH /animals/:id` with a different
+  `type` → `409` (also COW → GOAT/SHEEP). This keeps every MILK/EGGS record valid for its species.
+  The check runs inside the same animal row lock, so it cannot race with a new production record.
 
 ## Examples
 
