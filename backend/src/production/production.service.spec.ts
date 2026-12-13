@@ -8,6 +8,7 @@ import {
   ProductionUnit,
   ProductType,
 } from '@prisma/client';
+import { AnimalTransaction } from '../animals/animals.repository';
 import { AnimalsService } from '../animals/animals.service';
 import { Animal } from '../animals/domain/animal';
 import { ProductionStrategyRegistry } from './domain/production-strategy.registry';
@@ -58,19 +59,26 @@ describe('ProductionService', () => {
       'findMany' | 'findForAnimal' | 'create' | 'update' | 'delete' | 'totals'
     >
   >;
-  let animals: { getDomainAnimal: jest.Mock };
+  let animals: {
+    getDomainAnimal: jest.Mock;
+    withLockedAnimal: AnimalsService['withLockedAnimal'];
+  };
+  const tx = { tx: true } as unknown as AnimalTransaction;
   let service: ProductionService;
 
   beforeEach(() => {
     repo = {
       findMany: jest.fn(),
       findForAnimal: jest.fn(),
-      create: jest.fn(async (data) => record(defined(data))),
-      update: jest.fn(async (_id, data) => record(defined(data))),
+      create: jest.fn(async (_tx, data) => record(defined(data))),
+      update: jest.fn(async (_tx, _id, data) => record(defined(data))),
       delete: jest.fn(),
       totals: jest.fn(),
     };
-    animals = { getDomainAnimal: jest.fn(async () => animal(AnimalType.COW)) };
+    animals = {
+      getDomainAnimal: jest.fn(async () => animal(AnimalType.COW)),
+      withLockedAnimal: jest.fn(async (id, work) => work(await animals.getDomainAnimal(id), tx)),
+    };
     service = new ProductionService(
       repo as unknown as ProductionRepository,
       animals as unknown as AnimalsService,
@@ -87,7 +95,8 @@ describe('ProductionService', () => {
         recordDate: '2026-12-13',
         notes: '  ',
       });
-      expect(repo.create).toHaveBeenCalledWith({
+      expect(animals.withLockedAnimal).toHaveBeenCalledWith(ANIMAL, expect.any(Function));
+      expect(repo.create).toHaveBeenCalledWith(tx, {
         animalId: ANIMAL,
         productType: ProductType.MILK,
         unit: ProductionUnit.LITER,
@@ -168,7 +177,7 @@ describe('ProductionService', () => {
       animals.getDomainAnimal.mockResolvedValue(animal(AnimalType.COW, AnimalStatus.SOLD));
       repo.findForAnimal.mockResolvedValue(record());
       await service.update(ANIMAL, RECORD, { quantity: '9', notes: null });
-      expect(repo.update).toHaveBeenCalledWith(RECORD, {
+      expect(repo.update).toHaveBeenCalledWith(tx, RECORD, {
         productType: ProductType.MILK,
         unit: ProductionUnit.LITER,
         quantity: D(9),
@@ -190,7 +199,8 @@ describe('ProductionService', () => {
     await expect(service.remove(ANIMAL, RECORD)).rejects.toThrow(NotFoundException);
     repo.findForAnimal.mockResolvedValue(record());
     await service.remove(ANIMAL, RECORD);
-    expect(repo.delete).toHaveBeenCalledWith(RECORD);
+    expect(repo.findForAnimal).toHaveBeenLastCalledWith(ANIMAL, RECORD, tx);
+    expect(repo.delete).toHaveBeenCalledWith(tx, RECORD);
   });
 
   it('lists with filters and the shared pagination envelope', async () => {

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma, ProductionRecord, ProductionUnit, ProductType } from '@prisma/client';
+import { AnimalTransaction } from '../animals/animals.repository';
 import { PrismaService } from '../prisma/prisma.service';
 
 export interface ProductionGroup {
@@ -33,20 +34,34 @@ export class ProductionRepository {
     ]);
   }
 
-  findForAnimal(animalId: string, id: string): Promise<ProductionRecord | null> {
-    return this.prisma.productionRecord.findFirst({ where: { id, animalId } });
+  findForAnimal(
+    animalId: string,
+    id: string,
+    db: AnimalTransaction = this.prisma,
+  ): Promise<ProductionRecord | null> {
+    return db.productionRecord.findFirst({ where: { id, animalId } });
   }
 
-  create(data: Prisma.ProductionRecordUncheckedCreateInput): Promise<ProductionRecord> {
-    return this.prisma.productionRecord.create({ data });
+  // Writes take the transaction of AnimalsService.withLockedAnimal, so they are
+  // serialized with animal status and birthDate changes on the parent row.
+
+  create(
+    tx: AnimalTransaction,
+    data: Prisma.ProductionRecordUncheckedCreateInput,
+  ): Promise<ProductionRecord> {
+    return tx.productionRecord.create({ data });
   }
 
-  update(id: string, data: Prisma.ProductionRecordUncheckedUpdateInput): Promise<ProductionRecord> {
-    return this.prisma.productionRecord.update({ where: { id }, data });
+  update(
+    tx: AnimalTransaction,
+    id: string,
+    data: Prisma.ProductionRecordUncheckedUpdateInput,
+  ): Promise<ProductionRecord> {
+    return tx.productionRecord.update({ where: { id }, data });
   }
 
-  async delete(id: string): Promise<void> {
-    await this.prisma.productionRecord.delete({ where: { id } });
+  async delete(tx: AnimalTransaction, id: string): Promise<void> {
+    await tx.productionRecord.delete({ where: { id } });
   }
 
   /** Sums in the database, one row per product AND unit. */

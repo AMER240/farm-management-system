@@ -4,7 +4,7 @@ import { JwtPayload } from '../common/auth/auth-user';
 import { PrismaService } from '../prisma/prisma.service';
 import { UserCredentialsDto } from '../users/dto/user.dto';
 import { toUserResponse, userProfileSelect } from '../users/users.mapper';
-import { hashPassword, isLegacyPasswordHash, verifyPassword } from './password';
+import { hashPassword, isLegacyPasswordHash, verifyAgainstDummy, verifyPassword } from './password';
 
 const credentialsSelect = { ...userProfileSelect, passwordHash: true } as const;
 
@@ -21,7 +21,10 @@ export class AuthService {
         where: { email: dto.email },
         select: credentialsSelect,
       });
-      if (!user?.isActive || !(await verifyPassword(user.passwordHash, dto.password))) {
+      const passwordMatches = user
+        ? await verifyPassword(user.passwordHash, dto.password)
+        : await verifyAgainstDummy(dto.password);
+      if (!user?.isActive || !passwordMatches) {
         throw new UnauthorizedException('Invalid email or password');
       }
 

@@ -25,6 +25,13 @@ Roles: **ADMIN/MANAGER** write, **WORKER** read.
 - Unknown animal, or a record that belongs to another animal → `404`.
 - `notes`: optional, max 1000 characters; `null` or blank clears it.
 - The database also enforces quantity > 0, unit matches product and whole eggs (CHECK constraints).
+- Create, PATCH and DELETE run inside the BE-03 animal row lock (`AnimalsService.withLockedAnimal`),
+  so they are serialized with archiving and `birthDate` changes: a create queued behind an archive
+  gets `409`, and a date that a concurrent `birthDate` change makes invalid gets `400`.
+- An animal's `birthDate` cannot move after its earliest health **or production** record → `400`.
+- An animal's `type` is fixed once it has production records: `PATCH /animals/:id` with a different
+  `type` → `409` (also COW → GOAT/SHEEP). This keeps every MILK/EGGS record valid for its species.
+  The check runs inside the same animal row lock, so it cannot race with a new production record.
 
 ## Examples
 

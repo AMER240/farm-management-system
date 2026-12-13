@@ -49,7 +49,7 @@ export class UpdateAnimalDto {
   @IsString()
   @IsNotEmpty()
   @MaxLength(50)
-  @IsOptional()
+  @ValidateIf((_o, value) => value !== undefined)
   tagNumber?: string;
 
   @ApiPropertyOptional({ example: 'Sarıkız', nullable: true, description: 'null clears the name' })
@@ -60,22 +60,27 @@ export class UpdateAnimalDto {
   @IsOptional()
   name?: string | null;
 
-  @ApiPropertyOptional({ enum: AnimalType })
+  @ApiPropertyOptional({
+    enum: AnimalType,
+    example: AnimalType.GOAT,
+    description: 'Fixed once the animal has production records (409)',
+  })
   @IsEnum(AnimalType)
-  @IsOptional()
+  @ValidateIf((_o, value) => value !== undefined)
   type?: AnimalType;
 
   @ApiPropertyOptional({
     example: '2023-04-15',
-    description: 'YYYY-MM-DD, not in the future and not after the first health record',
+    description:
+      'YYYY-MM-DD, not in the future and not after the first health or production record',
   })
   @IsDateOnly()
-  @IsOptional()
+  @ValidateIf((_o, value) => value !== undefined)
   birthDate?: string;
 
   @ApiPropertyOptional({ enum: AnimalGender })
   @IsEnum(AnimalGender)
-  @IsOptional()
+  @ValidateIf((_o, value) => value !== undefined)
   gender?: AnimalGender;
 
   @ApiPropertyOptional({
@@ -86,7 +91,7 @@ export class UpdateAnimalDto {
       'SOLD and DECEASED are final. Other transitions return 409.',
   })
   @IsEnum(AnimalStatus)
-  @IsOptional()
+  @ValidateIf((_o, value) => value !== undefined)
   status?: AnimalStatus;
 }
 

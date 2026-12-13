@@ -134,10 +134,22 @@ export class Animal {
 
   /**
    * Applies edited details. `earliestRecordDate` is the oldest record of the
-   * animal: the birth date cannot move after it.
+   * animal: the birth date cannot move after it. `hasProduction` tells whether
+   * production records exist: the species is then fixed, so milk/egg history
+   * always matches the animal that produced it (BE-04).
    */
-  updateDetails(patch: AnimalDetailsPatch, today: Date, earliestRecordDate: Date | null): void {
+  updateDetails(
+    patch: AnimalDetailsPatch,
+    today: Date,
+    earliestRecordDate: Date | null,
+    hasProduction = false,
+  ): void {
     this.assertEditable();
+    if (patch.type !== undefined && patch.type !== this.props.type && hasProduction) {
+      throw new ConflictException(
+        `type cannot be changed from ${this.props.type} once production records exist`,
+      );
+    }
     if (patch.birthDate) {
       Animal.assertValidBirthDate(patch.birthDate, today);
       if (earliestRecordDate && patch.birthDate.getTime() > earliestRecordDate.getTime()) {

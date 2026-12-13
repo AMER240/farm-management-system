@@ -27,3 +27,15 @@ export async function verifyPassword(storedHash: string, password: string): Prom
     return false;
   }
 }
+
+let dummyHash: Promise<string> | undefined;
+
+/**
+ * Spends the same Argon2 work as a real check when no account matches, so response
+ * time does not reveal which emails are registered.
+ */
+export async function verifyAgainstDummy(password: string): Promise<false> {
+  dummyHash ??= hashPassword('timing-equalization-placeholder');
+  await verifyPassword(await dummyHash, password);
+  return false;
+}

@@ -36,12 +36,22 @@ export class InventoryRepository {
     return this.prisma.inventoryItem.create({ data });
   }
 
-  updateItem(id: string, data: Prisma.InventoryItemUpdateInput): Promise<InventoryItem> {
-    return this.prisma.inventoryItem.update({ where: { id }, data });
+  async lockItem(tx: Prisma.TransactionClient, id: string): Promise<InventoryItem | null> {
+    const rows = await tx.$queryRaw<{ id: string }[]>`
+      SELECT "id" FROM "InventoryItem" WHERE "id" = ${id}::uuid FOR UPDATE`;
+    return rows.length ? this.findItem(id, tx) : null;
   }
 
-  async hasMovements(itemId: string): Promise<boolean> {
-    return (await this.prisma.stockMovement.count({ where: { itemId } })) > 0;
+  updateItem(
+    tx: Prisma.TransactionClient,
+    id: string,
+    data: Prisma.InventoryItemUpdateInput,
+  ): Promise<InventoryItem> {
+    return tx.inventoryItem.update({ where: { id }, data });
+  }
+
+  async hasMovements(tx: Prisma.TransactionClient, itemId: string): Promise<boolean> {
+    return (await tx.stockMovement.count({ where: { itemId } })) > 0;
   }
 
   /**

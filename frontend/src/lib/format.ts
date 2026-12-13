@@ -1,0 +1,47 @@
+import type { DateOnly, DecimalString, Timestamp } from "@/types/common";
+
+/** "2026-03-15" → "15.03.2026". Works on the text, so time zones cannot shift the day. */
+export function formatDate(date: DateOnly): string {
+  const [year, month, day] = date.split("-");
+  return `${day}.${month}.${year}`;
+}
+
+const dateTimeFormat = new Intl.DateTimeFormat("tr-TR", {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "Europe/Istanbul",
+});
+
+/** ISO timestamp → Turkish local date and time. */
+export function formatDateTime(timestamp: Timestamp): string {
+  return dateTimeFormat.format(new Date(timestamp));
+}
+
+/** Today as YYYY-MM-DD in UTC, the day boundary the backend validates against. */
+export function todayUtc(): DateOnly {
+  return new Date().toISOString().slice(0, 10);
+}
+
+/** "1250.5" → "1.250,5", without going through a floating point number. */
+export function formatDecimal(value: DecimalString): string {
+  const [integer, fraction] = value.split(".");
+  const grouped = integer.replace(/\B(?=(\d{3})+$)/g, ".");
+  return fraction ? `${grouped},${fraction}` : grouped;
+}
+
+/**
+ * Converts what a user typed into the API's decimal format, or null if it is
+ * not a non-negative number. Dots in groups of three are thousands separators,
+ * as formatDecimal prints them: "1.250,5" → "1250.5", "1.250" → "1250".
+ * Otherwise a single comma or dot is the decimal mark: "12,5" and "12.5" → "12.5".
+ */
+export function parseDecimalInput(input: string): DecimalString | null {
+  const text = input.trim();
+  if (/^[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(text)) {
+    return text.replaceAll(".", "").replace(",", ".");
+  }
+  return /^\d+([.,]\d+)?$/.test(text) ? text.replace(",", ".") : null;
+}

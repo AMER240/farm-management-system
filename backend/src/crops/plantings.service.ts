@@ -101,6 +101,16 @@ export class PlantingsService {
     }
   }
 
+  private async lockPlanting(tx: Prisma.TransactionClient, id: string) {
+    const found = await this.plantings.findPlain(id, tx);
+    if (!found) throw new NotFoundException('Planting not found');
+    await this.fields.lockForUpdate(tx, found.fieldId);
+    // The cycle may have closed while waiting for the field lock.
+    const current = await this.plantings.findPlain(id, tx);
+    if (!current) throw new NotFoundException('Planting not found');
+    return current;
+  }
+
   async update(id: string, dto: UpdatePlantingDto): Promise<PlantingResponseDto> {
     const changesOtherThanNotes =
       dto.plantingDate !== undefined ||
@@ -108,9 +118,7 @@ export class PlantingsService {
       dto.status !== undefined;
 
     const updated = await this.prisma.$transaction(async (tx) => {
-      const current = await this.plantings.findPlain(id, tx);
-      if (!current) throw new NotFoundException('Planting not found');
-      await this.fields.lockForUpdate(tx, current.fieldId);
+      const current = await this.lockPlanting(tx, id);
 
       const isNoop = dto.status === current.status && !dto.plantingDate && !dto.expectedHarvestDate;
       PlantingPolicy.assertEditable(current.status, changesOtherThanNotes && !isNoop);
@@ -160,11 +168,7 @@ export class PlantingsService {
   ): Promise<HarvestResponseDto> {
     const harvestDate = parseDateOnly(dto.harvestDate);
     const harvest = await this.prisma.$transaction(async (tx) => {
-      const found = await this.plantings.findPlain(plantingId, tx);
-      if (!found) throw new NotFoundException('Planting not found');
-      await this.fields.lockForUpdate(tx, found.fieldId);
-      // Re-read after acquiring the lock so status reflects concurrent writes.
-      const planting = (await this.plantings.findPlain(plantingId, tx))!;
+      const planting = await this.lockPlanting(tx, plantingId);
 
       PlantingPolicy.assertCanRecordHarvest(
         planting.status,

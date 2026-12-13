@@ -7,7 +7,7 @@ import {
   Prisma,
 } from '@prisma/client';
 import { parseDateOnly } from '../common/validation/date-only';
-import { AnimalsRepository } from './animals.repository';
+import { AnimalsRepository, AnimalTransaction } from './animals.repository';
 import { AnimalsService } from './animals.service';
 
 const ID = '11111111-1111-4111-8111-111111111111';
@@ -36,15 +36,19 @@ const uniqueViolation = () =>
 describe('AnimalsService', () => {
   let repo: jest.Mocked<AnimalsRepository>;
   let service: AnimalsService;
+  const tx = {} as AnimalTransaction;
 
   beforeEach(() => {
     repo = {
+      withAnimalLock: jest.fn(),
       findMany: jest.fn(),
       findById: jest.fn(),
       create: jest.fn(),
       updateIfStatus: jest.fn(),
       earliestRecordDate: jest.fn().mockResolvedValue(null),
+      hasProductionRecords: jest.fn().mockResolvedValue(false),
     };
+    repo.withAnimalLock.mockImplementation((_id, work) => work(tx));
     service = new AnimalsService(repo);
     service.now = () => new Date('2026-12-13T10:00:00Z');
   });
@@ -108,6 +112,7 @@ describe('AnimalsService', () => {
     repo.updateIfStatus.mockResolvedValue(row({ status: AnimalStatus.SICK }));
     const res = await service.update(ID, { status: AnimalStatus.SICK });
     expect(repo.updateIfStatus).toHaveBeenCalledWith(
+      tx,
       ID,
       AnimalStatus.ACTIVE,
       expect.objectContaining({ status: AnimalStatus.SICK }),
@@ -144,6 +149,7 @@ describe('AnimalsService', () => {
     repo.updateIfStatus.mockResolvedValue(row({ name: 'Bella', status: AnimalStatus.SOLD }));
     await service.update(ID, { name: 'Bella', status: AnimalStatus.SOLD });
     expect(repo.updateIfStatus).toHaveBeenCalledWith(
+      tx,
       ID,
       AnimalStatus.ACTIVE,
       expect.objectContaining({ name: 'Bella', status: AnimalStatus.SOLD }),
@@ -156,6 +162,23 @@ describe('AnimalsService', () => {
     await expect(service.update(ID, { birthDate: '2025-02-01' })).rejects.toThrow(
       BadRequestException,
     );
+  });
+
+  it('fixes the type once production exists, checked inside the lock', async () => {
+    repo.findById.mockResolvedValue(row());
+    repo.hasProductionRecords.mockResolvedValue(true);
+    await expect(service.update(ID, { type: AnimalType.GOAT })).rejects.toThrow(
+      /once production records exist/,
+    );
+    expect(repo.hasProductionRecords).toHaveBeenCalledWith(tx, ID);
+    expect(repo.updateIfStatus).not.toHaveBeenCalled();
+  });
+
+  it('does not look up production when the type is unchanged', async () => {
+    repo.findById.mockResolvedValue(row());
+    repo.updateIfStatus.mockResolvedValue(row({ name: 'Bella' }));
+    await service.update(ID, { name: 'Bella', type: AnimalType.COW });
+    expect(repo.hasProductionRecords).not.toHaveBeenCalled();
   });
 
   it('maps a duplicate tag on update to 409', async () => {

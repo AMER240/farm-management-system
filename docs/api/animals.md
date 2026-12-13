@@ -18,6 +18,8 @@
   regardless of case (`tr-0001` and `TR-0001` clash) → `409`.
 - `birthDate` (`YYYY-MM-DD`) cannot be in the future → `400`, and on PATCH cannot move after the
   animal's first health record → `400`.
+- `type` cannot change once the animal has production records → `409` (milk/egg history must match
+  the species; see [production](production.md)). Without production records it can still be corrected.
 - Filters: `type`, `status`, `tag` (case-insensitive partial match). Sorted by `tagNumber`.
 - **Status flow** (PATCH `{ "status": … }`): `ACTIVE ↔ SICK`; `ACTIVE`/`SICK → SOLD` or
   `DECEASED`. `SOLD` and `DECEASED` **archive** the animal and are final. Anything else → `409`.
