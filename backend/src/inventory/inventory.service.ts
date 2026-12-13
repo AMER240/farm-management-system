@@ -73,26 +73,28 @@ export class InventoryService {
   }
 
   async updateItem(id: string, dto: UpdateInventoryItemDto): Promise<InventoryItemResponseDto> {
-    const current = await this.repo.findItem(id);
-    if (!current) throw new NotFoundException('Inventory item not found');
-
-    const unitChanges = dto.unit !== undefined && dto.unit !== current.unit;
-    StockPolicy.assertUnitChangeAllowed(
-      current.unit,
-      dto.unit,
-      unitChanges && (await this.repo.hasMovements(id)),
-    );
-    const unit = dto.unit ?? current.unit;
-    const minQuantity =
-      dto.minQuantity !== undefined ? new Prisma.Decimal(dto.minQuantity) : current.minQuantity;
-    StockPolicy.assertQuantityFitsUnit(unit, minQuantity, 'minQuantity');
-
     try {
-      const item = await this.repo.updateItem(id, {
-        name: dto.name,
-        category: dto.category,
-        unit: dto.unit,
-        minQuantity: dto.minQuantity !== undefined ? minQuantity : undefined,
+      const item = await this.prisma.$transaction(async (tx) => {
+        const current = await this.repo.lockItem(tx, id);
+        if (!current) throw new NotFoundException('Inventory item not found');
+
+        const unitChanges = dto.unit !== undefined && dto.unit !== current.unit;
+        StockPolicy.assertUnitChangeAllowed(
+          current.unit,
+          dto.unit,
+          unitChanges && (await this.repo.hasMovements(tx, id)),
+        );
+        const unit = dto.unit ?? current.unit;
+        const minQuantity =
+          dto.minQuantity !== undefined ? new Prisma.Decimal(dto.minQuantity) : current.minQuantity;
+        StockPolicy.assertQuantityFitsUnit(unit, minQuantity, 'minQuantity');
+
+        return this.repo.updateItem(tx, id, {
+          name: dto.name,
+          category: dto.category,
+          unit: dto.unit,
+          minQuantity: dto.minQuantity !== undefined ? minQuantity : undefined,
+        });
       });
       return toItemResponse(item);
     } catch (e) {
@@ -110,14 +112,13 @@ export class InventoryService {
   ): Promise<StockMovementResponseDto> {
     const quantity = new Prisma.Decimal(dto.quantity);
     const movement = await this.prisma.$transaction(async (tx) => {
-      const item = await this.repo.findItem(dto.itemId, tx);
+      const item = await this.repo.lockItem(tx, dto.itemId);
       if (!item) throw new NotFoundException('Inventory item not found');
       StockPolicy.assertQuantityFitsUnit(item.unit, quantity);
 
       const balanceAfter = await this.repo.applyToBalance(tx, item.id, dto.type, quantity);
       if (balanceAfter === null) {
-        const latest = (await this.repo.findItem(item.id, tx)) ?? item;
-        throw StockPolicy.insufficientStock(latest.currentQuantity, quantity);
+        throw StockPolicy.insufficientStock(item.currentQuantity, quantity);
       }
       return this.repo.createMovement(tx, {
         itemId: item.id,

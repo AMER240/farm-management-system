@@ -68,7 +68,7 @@ describe('InventoryService', () => {
       $transaction: jest.fn((fn: (t: Prisma.TransactionClient) => unknown) => fn(tx)),
     } as unknown as PrismaService;
     repo = {
-      findItem: jest.fn().mockResolvedValue(item()),
+      lockItem: jest.fn().mockResolvedValue(item()),
       applyToBalance: jest.fn(),
       createMovement: jest.fn((_tx, data) =>
         Promise.resolve({
@@ -108,7 +108,7 @@ describe('InventoryService', () => {
   });
 
   it('returns 404 for an unknown item', async () => {
-    repo.findItem.mockResolvedValue(null);
+    repo.lockItem.mockResolvedValue(null);
     await expect(
       service.createMovement(
         { itemId: ITEM, type: StockMovementType.IN, quantity: '1', reason: 'x' },
@@ -118,7 +118,7 @@ describe('InventoryService', () => {
   });
 
   it('rejects fractional quantities for PIECE items before touching the balance', async () => {
-    repo.findItem.mockResolvedValue(item({ unit: InventoryUnit.PIECE }));
+    repo.lockItem.mockResolvedValue(item({ unit: InventoryUnit.PIECE }));
     await expect(
       service.createMovement(
         { itemId: ITEM, type: StockMovementType.IN, quantity: '1.5', reason: 'x' },

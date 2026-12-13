@@ -542,4 +542,109 @@ describe('Farm API (integration)', () => {
       });
     });
   });
+
+  describe('concurrent writes', () => {
+    // Hold the target row until both HTTP requests are queued in order.
+    // Observe actual lock waits instead of guessing request timing with sleeps.
+    async function queueWrites(
+      table: 'Field' | 'InventoryItem',
+      id: string,
+      first: request.Test,
+      second: request.Test,
+    ) {
+      const pending: Promise<request.Response>[] = [];
+      await prisma.$transaction(async (tx) => {
+        if (table === 'Field') {
+          await tx.$queryRaw`SELECT id FROM "Field" WHERE id = ${id}::uuid FOR UPDATE`;
+        } else {
+          await tx.$queryRaw`SELECT id FROM "InventoryItem" WHERE id = ${id}::uuid FOR UPDATE`;
+        }
+        for (const write of [first, second]) {
+          pending.push(write.then((res) => res));
+          const deadline = Date.now() + 2000;
+          while (true) {
+            const waits = await tx.$queryRaw<{ pid: number }[]>`
+              SELECT DISTINCT pid FROM pg_locks
+              WHERE NOT granted AND pid IN (
+                SELECT pid FROM pg_locks WHERE relation = ${'"' + table + '"'}::regclass
+              )`;
+            if (waits.length >= pending.length) break;
+            if (Date.now() >= deadline) throw new Error(`Timed out waiting for ${table} lock`);
+            await new Promise((resolve) => setTimeout(resolve, 10));
+          }
+        }
+      });
+      return Promise.all(pending);
+    }
+
+    it.each([
+      { status: 'CANCELLED' },
+      { status: 'GROWING' },
+      { plantingDate: daysAgo(1) },
+      { expectedHarvestDate: daysAgo(3) },
+    ])('protects harvest history against %j', async (patch) => {
+      const field = await prisma.field.create({ data: { name: randomUUID(), area: 1 } });
+      const crop = await prisma.cropType.create({
+        data: { name: randomUUID(), expectedGrowthDays: 30 },
+      });
+      const planting = await prisma.planting.create({
+        data: {
+          fieldId: field.id,
+          cropTypeId: crop.id,
+          plantingDate: new Date(daysAgo(30)),
+          expectedHarvestDate: new Date(daysAgo(0)),
+        },
+      });
+      const url = `/api/v1/plantings/${planting.id}`;
+      const [harvest, update] = await queueWrites(
+        'Field',
+        field.id,
+        api()
+          .post(url + '/harvests')
+          .set(as('manager'))
+          .send({ quantity: '10', harvestDate: daysAgo(2) }),
+        api().patch(url).set(as('manager')).send(patch),
+      );
+      expect(harvest.status).toBe(201);
+      expect(update.status).toBe(409);
+      const saved = await prisma.planting.findUniqueOrThrow({
+        where: { id: planting.id },
+        include: { harvests: true },
+      });
+      expect(saved).toMatchObject({
+        status: 'HARVESTED',
+        plantingDate: planting.plantingDate,
+        expectedHarvestDate: planting.expectedHarvestDate,
+        harvests: [{ id: harvest.body.id }],
+      });
+    });
+
+    it.each(['movement', 'unit'])('serializes the first movement with %s first', async (winner) => {
+      const item = await prisma.inventoryItem.create({
+        data: { name: randomUUID(), category: 'FEED', unit: 'KG' },
+      });
+      const unit = api()
+        .patch('/api/v1/inventory/items/' + item.id)
+        .set(as('manager'))
+        .send({ unit: 'PIECE' });
+      const movement = api()
+        .post('/api/v1/inventory/movements')
+        .set(as('manager'))
+        .send({ itemId: item.id, type: 'IN', quantity: '1.5', reason: 'Opening balance' });
+      const movementFirst = winner === 'movement';
+      const responses = await queueWrites(
+        'InventoryItem',
+        item.id,
+        movementFirst ? movement : unit,
+        movementFirst ? unit : movement,
+      );
+      expect(responses.map((r) => r.status)).toEqual(movementFirst ? [201, 409] : [200, 400]);
+      const saved = await prisma.inventoryItem.findUniqueOrThrow({ where: { id: item.id } });
+      expect(saved.unit).toBe(movementFirst ? 'KG' : 'PIECE');
+      expect(saved.currentQuantity.toString()).toBe(movementFirst ? '1.5' : '0');
+      expect(await prisma.stockMovement.count({ where: { itemId: item.id } })).toBe(
+        movementFirst ? 1 : 0,
+      );
+    });
+  });
 });
