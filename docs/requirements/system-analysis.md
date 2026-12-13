@@ -108,7 +108,9 @@ The exact permission matrix must be confirmed against the backend authorization 
 - The system shall support multiple harvest events linked to a single planting cycle.
 - Each harvest event shall record its own date and quantity, allowing the system to calculate the total harvested quantity for the planting cycle.
 - The system shall validate positive area/quantity values and valid date relationships.
-- The system shall prevent conflicting active planting cycles on the same field according to the agreed business rule.
+- The system shall allow only one active planting cycle per field at a time.
+- A new planting cycle cannot start until the existing active cycle is completed or otherwise closed.
+- Field subdivision into independently managed plots is out of scope for the initial version.
 
 ### FR-08 Inventory
 - Authorized users shall be able to maintain inventory items with category, unit, current quantity, and minimum quantity.
@@ -191,6 +193,9 @@ Health records may be corrected/updated by authorized users, but must not be per
 ### 7.4 Harvest Lifecycle
 A single planting cycle may have multiple harvest events. Each event is recorded independently with its own date and quantity, and the planting cycle may report the accumulated harvest quantity.
 
+### 7.5 Field Planting Restriction
+Each field may have only one active planting cycle at a time. A new cycle may start only after the existing cycle has been completed or closed. Managing subdivisions/plots within a field is outside the initial project scope.
+
 ## 8. Business Rules and Constraints
 
 1. User roles are ADMIN, MANAGER, and WORKER.
@@ -210,7 +215,6 @@ A single planting cycle may have multiple harvest events. Each event is recorded
 
 The following points are provisional and must be confirmed with the team, instructor, and implemented code:
 
-- Whether a field can have only one active planting at a time, and the exact statuses considered active.
 - The final required animal attributes and whether additional livestock types are needed.
 - Exact ADMIN/MANAGER/WORKER permission matrix for each module.
 - Whether the farm has one location and one inventory, or requires multiple storage locations.
