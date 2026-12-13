@@ -63,6 +63,8 @@ describe('validateEnv', () => {
     ['LOGIN_RATE_LIMIT', 'many'],
     ['TRUST_PROXY', 'true'],
     ['TRUST_PROXY', '0'],
+    ['TRUST_PROXY', '0.0.0.0/0'],
+    ['TRUST_PROXY', '::/0'],
     ['TRUST_PROXY', '6'],
     ['TRUST_PROXY', '10.0.0.0/33'],
     ['TRUST_PROXY', 'loopback, example.com'],

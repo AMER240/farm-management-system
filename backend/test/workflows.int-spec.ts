@@ -15,7 +15,6 @@ import { hashPassword } from '../src/auth/password';
 import { PrismaService } from '../src/prisma/prisma.service';
 
 const PASSWORD = 'Workflow-Pass-1';
-const LOGIN_LIMIT = 5;
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const daysAgo = (n: number) => {
@@ -67,10 +66,7 @@ describe('Critical workflows and security (integration)', () => {
   }
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
-      .overrideProvider(getOptionsToken())
-      .useValue([{ ttl: 60_000, limit: LOGIN_LIMIT }])
-      .compile();
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication();
     configureApp(app, ['http://localhost:3001']);
     setupSwagger(app);
@@ -320,10 +316,14 @@ describe('Critical workflows and security (integration)', () => {
     expect(other.headers['access-control-allow-origin']).toBeUndefined();
   });
 
-  it('documents every route in Swagger under /api/v1 with bearer auth', async () => {
+  it('checks OpenAPI operation prefixes, success responses and bearer metadata', async () => {
     const doc = (await request(app.getHttpServer()).get('/docs-json').expect(200)).body as {
-      paths: Record<string, Record<string, { security?: unknown[]; responses: object }>>;
+      paths: Record<
+        string,
+        Record<string, { security?: Record<string, string[]>[]; responses: object }>
+      >;
     };
+    expect(Object.keys(doc.paths).length).toBeGreaterThan(0);
     const publicOps = new Set(['post /api/v1/auth/login', 'get /health']);
     const problems: string[] = [];
     for (const [path, ops] of Object.entries(doc.paths)) {
@@ -333,7 +333,7 @@ describe('Critical workflows and security (integration)', () => {
         if (!Object.keys(op.responses).some((code) => code.startsWith('2'))) {
           problems.push(`${key}: no 2xx response`);
         }
-        if (!publicOps.has(key) && !(op.security ?? []).length) {
+        if (!publicOps.has(key) && !op.security?.some((rule) => Array.isArray(rule.bearer))) {
           problems.push(`${key}: no bearer security`);
         }
       }
@@ -341,25 +341,18 @@ describe('Critical workflows and security (integration)', () => {
     expect(problems).toEqual([]);
   });
 
-  it('rate-limits login attempts per client and ignores spoofed X-Forwarded-For', async () => {
-    // The 5 logins already made in this suite (4 in beforeAll, 1 wrong password) used the limit.
-    // TRUST_PROXY is off here, so a forged X-Forwarded-For must not open a new bucket.
-    const res = await request(app.getHttpServer())
-      .post('/api/v1/auth/login')
-      .set('X-Forwarded-For', '203.0.113.77')
-      .send({ email: 'admin@flow.test', password: PASSWORD })
-      .then(track);
-    expect(res.status).toBe(429);
-    expect(res.headers['retry-after']).toBeDefined();
-  });
-
-  it('with TRUST_PROXY set, limits by the client IP the proxy forwards', async () => {
+  it.each([
+    { mode: 'direct', trust: false as const, separate: false },
+    { mode: 'untrusted peer', trust: ['192.0.2.10'], separate: false },
+    { mode: 'trusted loopback proxy', trust: ['loopback'], separate: true },
+    { mode: 'one proxy hop', trust: 1, separate: true },
+  ])('applies the login limit per client in $mode mode', async ({ trust, separate }) => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(getOptionsToken())
       .useValue([{ ttl: 60_000, limit: 1 }])
       .compile();
     const proxied = moduleRef.createNestApplication();
-    configureApp(proxied, [], 1); // one trusted hop: the test client plays the proxy
+    configureApp(proxied, [], trust);
     await proxied.init();
     try {
       const login = (clientIp: string) =>
@@ -369,8 +362,10 @@ describe('Critical workflows and security (integration)', () => {
           .send({ email: 'admin@flow.test', password: PASSWORD })
           .then(track);
       expect((await login('198.51.100.1')).status).toBe(200);
-      expect((await login('198.51.100.2')).status).toBe(200);
-      expect((await login('198.51.100.1')).status).toBe(429);
+      expect((await login('198.51.100.2')).status).toBe(separate ? 200 : 429);
+      const limited = await login('198.51.100.1');
+      expect(limited.status).toBe(429);
+      expect(limited.headers['retry-after']).toBeDefined();
     } finally {
       await proxied.close();
     }

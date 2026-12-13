@@ -28,7 +28,7 @@ function isProxyAddress(entry: string): boolean {
   if (!version || rest.length > 0) return false;
   if (prefix === undefined) return true;
   const bits = Number(prefix);
-  return /^\d+$/.test(prefix) && bits >= 0 && bits <= (version === 4 ? 32 : 128);
+  return /^\d+$/.test(prefix) && bits > 0 && bits <= (version === 4 ? 32 : 128);
 }
 
 /** Parses TRUST_PROXY; returns undefined for an invalid value. */

@@ -102,7 +102,10 @@ TEST_DATABASE_URL="$farm_test_url" npm run test:int
 `test/workflows.int-spec.ts` (BE-09) drives the critical workflows across modules with real
 logins: roles, animal health → production → report totals, planting → harvest → report, concurrent
 stock withdrawals, worker task ownership, the 400/401/403/404/409 error shape, security headers,
-CORS, the login rate limit, Swagger coverage, and that no response contains a password or hash.
+CORS, the login rate limit, and sensitive fields in the captured responses.
+The OpenAPI check reads `/docs-json` and checks each documented operation's path prefix,
+2xx response declaration and bearer requirement for protected routes. It does not send a
+request to every documented endpoint.
 
 The other integration suites cover: one active planting per field under 5 concurrent requests,
 harvest date/cycle rules, 10 concurrent stock OUTs (never negative), transaction rollback,
@@ -125,9 +128,10 @@ integration tests.
   is the TCP peer and `X-Forwarded-For` is ignored, so clients cannot spoof it; this is only reliable
   when clients connect to the API directly. Behind a reverse proxy every client would share the
   proxy's IP (one bucket for everyone), so set `TRUST_PROXY` to exactly the proxy in front of the
-  API: its address or CIDR (e.g. `TRUST_PROXY=10.0.0.5` or `uniquelocal` for a private network), or
-  the number of proxy hops (`1` for a single load balancer). Never trust more hops than exist, or a
-  client can pick its own IP.
+  API. Prefer its exact address (e.g. `TRUST_PROXY=10.0.0.5`) or a dedicated proxy subnet.
+  All-address CIDRs (`/0`) are rejected. Use a hop count only if every path has the same
+  trusted proxies and direct access is blocked. Configure the edge proxy to overwrite
+  client-supplied forwarding headers.
 - Global `ValidationPipe` with `whitelist` + `forbidNonWhitelisted`: unknown fields give 400. Ids are
   checked with `ParseUUIDPipe`. Request bodies over 100 kB are rejected (413).
 - Helmet security headers; CORS only for the configured origins.
