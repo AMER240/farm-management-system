@@ -30,6 +30,11 @@ to create a user. `active` defaults to `true`. PATCH accepts any subset of the c
 Set `{ "active": false }` to deactivate a user. A deactivated user's existing token receives
 `401` on the next protected request. A role change takes effect on the next protected request.
 
+New passwords must be 8 to 128 characters. Names are at most 100 characters and emails at most
+254. Login only checks the 128 character upper bound, and it spends the same hashing work for
+unknown emails so response times do not reveal which accounts exist. There is no DELETE route
+and no public registration: ADMIN creates accounts and deactivates them with `active: false`.
+
 Emails are trimmed and lowercased on login and writes. Duplicate emails and deactivation or
 demotion of the last active ADMIN return `409`. Invalid DTOs return `400`, and unknown UUIDs
 return `404`.
