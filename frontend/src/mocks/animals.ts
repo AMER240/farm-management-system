@@ -1,4 +1,9 @@
-import { canProduce, productOf } from "@/lib/animal-rules";
+import {
+  allowedStatusChanges,
+  canReceiveRecords,
+  isArchivedStatus,
+  productOf,
+} from "@/lib/animal-rules";
 import { todayUtc } from "@/lib/format";
 import type {
   Animal,
@@ -10,8 +15,7 @@ import type {
 import { animals, healthRecords, productionRecords } from "./fixtures";
 import { MockError } from "./mock-error";
 
-// Rules of issues #3 and #4. The messages are invented, because BE-03 and BE-04
-// do not exist yet.
+// Rules of BE-03 and BE-04, as in docs/api/animals.md and docs/api/production.md.
 
 interface WriteRequest {
   params: string[];
@@ -28,14 +32,33 @@ function assertNotFuture(field: string, date: string | undefined) {
   if (date && date > todayUtc()) throw new MockError(400, `${field} cannot be in the future`);
 }
 
+/** Tags are trimmed and stored upper-case, so "tr-1" and "TR-1" clash. */
+function normalizeTag(tagNumber: string | undefined): string | undefined {
+  return tagNumber?.trim().toUpperCase();
+}
+
 function assertTagIsFree(tagNumber: string | undefined, exceptId?: string) {
   if (animals.some((a) => a.tagNumber === tagNumber && a.id !== exceptId)) {
     throw new MockError(409, `An animal with tag "${tagNumber}" already exists`);
   }
 }
 
+function assertNotArchived(animal: Animal) {
+  if (animal.isArchived) {
+    throw new MockError(409, `Animal is archived as ${animal.status} and cannot be changed`);
+  }
+}
+
+function assertRecordDate(animal: Animal, date: string | undefined) {
+  assertNotFuture("recordDate", date);
+  if (date && date < animal.birthDate) {
+    throw new MockError(400, "recordDate cannot be before the animal's birthDate");
+  }
+}
+
 export function createAnimal({ body }: WriteRequest): Animal {
-  const input = body as AnimalInput;
+  const input = { ...(body as AnimalInput) };
+  input.tagNumber = normalizeTag(input.tagNumber)!;
   assertTagIsFree(input.tagNumber);
   assertNotFuture("birthDate", input.birthDate);
   const now = new Date().toISOString();
@@ -43,6 +66,7 @@ export function createAnimal({ body }: WriteRequest): Animal {
     ...input,
     id: crypto.randomUUID(),
     status: "ACTIVE",
+    isArchived: false,
     createdAt: now,
     updatedAt: now,
   };
@@ -52,10 +76,23 @@ export function createAnimal({ body }: WriteRequest): Animal {
 
 export function updateAnimal({ params: [id], body }: WriteRequest): Animal {
   const animal = findAnimal(id);
-  const changes = body as Partial<AnimalInput & { status: AnimalStatus }>;
+  const changes = { ...(body as Partial<AnimalInput & { status: AnimalStatus }>) };
+  if (changes.status === animal.status) delete changes.status; // No-op, as in the backend.
+  if (Object.keys(changes).length === 0) return animal;
+  assertNotArchived(animal);
+  if (changes.status && !allowedStatusChanges(animal.status).includes(changes.status)) {
+    throw new MockError(409, `Status cannot change from ${animal.status} to ${changes.status}`);
+  }
+  if (changes.tagNumber !== undefined) changes.tagNumber = normalizeTag(changes.tagNumber);
   assertTagIsFree(changes.tagNumber, id);
   assertNotFuture("birthDate", changes.birthDate);
-  const updated = { ...animal, ...changes, updatedAt: new Date().toISOString() };
+  const status = changes.status ?? animal.status;
+  const updated: Animal = {
+    ...animal,
+    ...changes,
+    isArchived: isArchivedStatus(status),
+    updatedAt: new Date().toISOString(),
+  };
   animals[animals.indexOf(animal)] = updated;
   return updated;
 }
@@ -66,7 +103,10 @@ interface StoredRecord {
   recordDate: string;
 }
 
-/** Create, update and delete for one kind of record. `check` holds rules beyond the date. */
+/**
+ * Create, update and delete for one kind of record. Archived animals get no new
+ * records but their records can still be corrected. `check` holds the other rules.
+ */
 function recordWrites<T extends StoredRecord, I extends { recordDate: string }>(
   records: T[],
   check: (animal: Animal, input: Partial<I>, isNew: boolean) => void = () => {},
@@ -81,8 +121,12 @@ function recordWrites<T extends StoredRecord, I extends { recordDate: string }>(
   return {
     create({ params: [animalId], body }: WriteRequest): T {
       const input = body as I;
-      assertNotFuture("recordDate", input.recordDate);
-      check(findAnimal(animalId), input, true);
+      const animal = findAnimal(animalId);
+      if (!canReceiveRecords(animal)) {
+        throw new MockError(409, `A ${animal.status} animal cannot get new records`);
+      }
+      assertRecordDate(animal, input.recordDate);
+      check(animal, input, true);
       const record = { ...input, id: crypto.randomUUID(), animalId } as unknown as T;
       records.push(record);
       sort();
@@ -91,8 +135,9 @@ function recordWrites<T extends StoredRecord, I extends { recordDate: string }>(
     update({ params: [animalId, recordId], body }: WriteRequest): T {
       const index = findIndex(animalId, recordId);
       const input = body as Partial<I>;
-      assertNotFuture("recordDate", input.recordDate);
-      check(findAnimal(animalId), input, false);
+      const animal = findAnimal(animalId);
+      assertRecordDate(animal, input.recordDate);
+      check(animal, input, false);
       const record = { ...records[index], ...input };
       records[index] = record;
       sort();
@@ -111,10 +156,7 @@ export const healthWrites = recordWrites<(typeof healthRecords)[number], HealthR
 export const productionWrites = recordWrites<
   (typeof productionRecords)[number],
   ProductionRecordInput
->(productionRecords, (animal, input, isNew) => {
-  if (isNew && !canProduce(animal)) {
-    throw new MockError(409, `A ${animal.status} animal cannot have new production records`);
-  }
+>(productionRecords, (animal, input) => {
   if (input.productType && input.productType !== productOf[animal.type].productType) {
     throw new MockError(400, `${animal.type} does not produce ${input.productType}`);
   }

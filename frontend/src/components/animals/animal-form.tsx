@@ -2,7 +2,7 @@
 
 import { Input, Select } from "@/components/ui/form-fields";
 import { ModalForm } from "@/components/ui/modal-form";
-import { getPastDateError } from "@/lib/animal-rules";
+import { getLengthError, getPastDateError, maxLengths } from "@/lib/animal-rules";
 import { api } from "@/lib/api/client";
 import { todayUtc } from "@/lib/format";
 import { animalGenderLabels, animalTypeLabels, toOptions } from "@/lib/labels";
@@ -22,7 +22,10 @@ const genderOptions = toOptions(animalGenderLabels);
 
 function validate(values: Values): FormErrors<Values> {
   return {
-    tagNumber: values.tagNumber.trim() ? undefined : "Küpe numarasını girin.",
+    tagNumber: values.tagNumber.trim()
+      ? getLengthError(values.tagNumber, maxLengths.tagNumber)
+      : "Küpe numarasını girin.",
+    name: getLengthError(values.name, maxLengths.name),
     type: values.type ? undefined : "Tür seçin.",
     gender: values.gender ? undefined : "Cinsiyet seçin.",
     birthDate: getPastDateError(values.birthDate),
@@ -73,10 +76,17 @@ export function AnimalForm({ animal, onSaved, onCancel }: AnimalFormProps) {
           label="Küpe numarası"
           required
           autoComplete="off"
-          hint="Her hayvanda farklı olmalı."
+          maxLength={maxLengths.tagNumber}
+          hint="Her hayvanda farklı olmalı. Büyük harfle kaydedilir."
           {...bind("tagNumber")}
         />
-        <Input label="Ad" autoComplete="off" hint="İsteğe bağlı." {...bind("name")} />
+        <Input
+          label="Ad"
+          autoComplete="off"
+          maxLength={maxLengths.name}
+          hint="İsteğe bağlı."
+          {...bind("name")}
+        />
         <Select label="Tür" required placeholder="Seçin" options={typeOptions} {...bind("type")} />
         <Select
           label="Cinsiyet"

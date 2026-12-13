@@ -3,9 +3,15 @@
 import type { Column } from "@/components/ui/data-table";
 import { Input, Textarea } from "@/components/ui/form-fields";
 import { ModalForm } from "@/components/ui/modal-form";
-import { getPastDateError } from "@/lib/animal-rules";
+import {
+  canReceiveRecords,
+  getLengthError,
+  getRecordDateError,
+  maxLengths,
+} from "@/lib/animal-rules";
 import { api } from "@/lib/api/client";
 import { formatDate, todayUtc } from "@/lib/format";
+import { animalStatusLabels } from "@/lib/labels";
 import { useForm } from "@/lib/use-form";
 import type { Animal, HealthRecord, HealthRecordInput } from "@/types/animals";
 import { RecordList, type RecordFormProps } from "./record-list";
@@ -25,12 +31,23 @@ export function HealthRecords({ animal, canEdit }: { animal: Animal; canEdit: bo
       columns={columns}
       describe={(record) => `${record.diagnosis}, ${formatDate(record.recordDate)}`}
       canEdit={canEdit}
-      renderForm={(props) => <HealthRecordForm {...props} />}
+      addBlockedReason={
+        canReceiveRecords(animal)
+          ? undefined
+          : `Durumu “${animalStatusLabels[animal.status].label}” olan hayvana sağlık kaydı eklenemez.`
+      }
+      renderForm={(props) => <HealthRecordForm animal={animal} {...props} />}
     />
   );
 }
 
-function HealthRecordForm({ record, path, onSaved, onCancel }: RecordFormProps<HealthRecord>) {
+function HealthRecordForm({
+  animal,
+  record,
+  path,
+  onSaved,
+  onCancel,
+}: RecordFormProps<HealthRecord> & { animal: Animal }) {
   const { bind, ...form } = useForm({
     initialValues: {
       recordDate: record?.recordDate ?? todayUtc(),
@@ -38,9 +55,13 @@ function HealthRecordForm({ record, path, onSaved, onCancel }: RecordFormProps<H
       treatment: record?.treatment ?? "",
       notes: record?.notes ?? "",
     },
-    validate: ({ recordDate, diagnosis }) => ({
-      recordDate: getPastDateError(recordDate),
-      diagnosis: diagnosis.trim() ? undefined : "Teşhisi girin.",
+    validate: ({ recordDate, diagnosis, treatment, notes }) => ({
+      recordDate: getRecordDateError(recordDate, animal.birthDate),
+      diagnosis: diagnosis.trim()
+        ? getLengthError(diagnosis, maxLengths.diagnosis)
+        : "Teşhisi girin.",
+      treatment: getLengthError(treatment, maxLengths.treatment),
+      notes: getLengthError(notes, maxLengths.healthNotes),
     }),
     onSubmit: async (values) => {
       const input: HealthRecordInput = {
@@ -56,10 +77,23 @@ function HealthRecordForm({ record, path, onSaved, onCancel }: RecordFormProps<H
 
   return (
     <ModalForm {...form} submitLabel="Kaydet" onCancel={onCancel}>
-      <Input label="Tarih" type="date" required max={todayUtc()} {...bind("recordDate")} />
-      <Input label="Teşhis" required autoComplete="off" {...bind("diagnosis")} />
-      <Textarea label="Tedavi" {...bind("treatment")} />
-      <Textarea label="Not" {...bind("notes")} />
+      <Input
+        label="Tarih"
+        type="date"
+        required
+        min={animal.birthDate}
+        max={todayUtc()}
+        {...bind("recordDate")}
+      />
+      <Input
+        label="Teşhis"
+        required
+        autoComplete="off"
+        maxLength={maxLengths.diagnosis}
+        {...bind("diagnosis")}
+      />
+      <Textarea label="Tedavi" maxLength={maxLengths.treatment} {...bind("treatment")} />
+      <Textarea label="Not" maxLength={maxLengths.healthNotes} {...bind("notes")} />
     </ModalForm>
   );
 }

@@ -51,7 +51,7 @@ describe("animal list", () => {
     await renderAs("MANAGER", <AnimalsView />);
     await click("Hayvan ekle");
     const save = () => userEvent.click(dialog().getByRole("button", { name: "Hayvan ekle" }));
-    await fill(/Küpe numarası/, COW);
+    await fill(/Küpe numarası/, COW.toLowerCase()); // Tags clash regardless of case.
     await userEvent.selectOptions(dialog().getByLabelText(/Tür/), "Koyun");
     await userEvent.selectOptions(dialog().getByLabelText(/Cinsiyet/), "Dişi");
     await fill(/Doğum tarihi/, addDays(todayUtc(), 1));
@@ -121,11 +121,40 @@ describe("animal details", () => {
     );
   });
 
-  it("blocks new production for a sold animal and says why", async () => {
+  it("keeps a sold animal read-only and says why", async () => {
     await renderAs("MANAGER", <AnimalView id={idOf(SOLD_GOAT)} />);
+    expect(await screen.findByText(/“Satıldı” olarak arşivlendi/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Düzenle" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Durumu değiştir" })).not.toBeInTheDocument();
+
+    await openTab("Sağlık");
+    expect(screen.getByRole("button", { name: "Sağlık kaydı ekle" })).toBeDisabled();
+    expect(screen.getByText(/“Satıldı” olan hayvana sağlık kaydı/)).toBeInTheDocument();
+
     await openTab("Üretim");
     expect(screen.getByRole("button", { name: "Üretim kaydı ekle" })).toBeDisabled();
-    expect(screen.getByText(/“Satıldı” olan hayvana/)).toBeInTheDocument();
+    expect(screen.getByText(/“Satıldı” olan hayvana üretim kaydı/)).toBeInTheDocument();
+  });
+
+  it("refuses a record dated before the animal was born", async () => {
+    await renderAs("MANAGER", <AnimalView id={idOf(CHICKEN)} />);
+    await openTab("Sağlık");
+    await click("Sağlık kaydı ekle");
+    await fill(/Teşhis/, "Kontrol");
+    await fill(/Tarih/, "2026-01-01");
+    await userEvent.click(dialog().getByRole("button", { name: "Kaydet" }));
+    expect(dialog().getByLabelText(/Tarih/)).toHaveAccessibleDescription(
+      "Tarih hayvanın doğum tarihinden önce olamaz.",
+    );
+  });
+
+  it("offers only the status changes the backend allows", async () => {
+    await renderAs("ADMIN", <AnimalView id={idOf("TR-0002")} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Durumu değiştir" }));
+    const options = within(dialog().getByLabelText(/Yeni durum/))
+      .getAllByRole("option")
+      .map((option) => option.textContent);
+    expect(options).toEqual(["Seçin", "Aktif", "Satıldı", "Öldü"]);
   });
 
   it("changes the status in its own dialog", async () => {

@@ -74,8 +74,14 @@ export function AnimalView({ id }: { id: string }) {
       {backLink}
       <PageHeader
         title={animal.name ? `${animal.name} (${animal.tagNumber})` : animal.tagNumber}
+        description={
+          animal.isArchived
+            ? `Bu hayvan “${animalStatusLabels[animal.status].label}” olarak arşivlendi. Bilgileri ve durumu artık değiştirilemez.`
+            : undefined
+        }
         actions={
-          canEdit && (
+          canEdit &&
+          !animal.isArchived && (
             <>
               <Button variant="secondary" onClick={() => setDialog("status")}>
                 Durumu değiştir

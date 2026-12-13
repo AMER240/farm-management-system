@@ -3,7 +3,14 @@
 import type { Column } from "@/components/ui/data-table";
 import { Input, Textarea } from "@/components/ui/form-fields";
 import { ModalForm } from "@/components/ui/modal-form";
-import { canProduce, getPastDateError, getQuantityError, productOf } from "@/lib/animal-rules";
+import {
+  canReceiveRecords,
+  getLengthError,
+  getQuantityError,
+  getRecordDateError,
+  maxLengths,
+  productOf,
+} from "@/lib/animal-rules";
 import { api } from "@/lib/api/client";
 import { formatDate, formatDecimal, parseDecimalInput, todayUtc } from "@/lib/format";
 import { animalStatusLabels, productTypeLabels, unitLabels } from "@/lib/labels";
@@ -30,7 +37,7 @@ export function ProductionRecords({ animal, canEdit }: { animal: Animal; canEdit
       describe={(record) => `${formatAmount(record)}, ${formatDate(record.recordDate)}`}
       canEdit={canEdit}
       addBlockedReason={
-        canProduce(animal)
+        canReceiveRecords(animal)
           ? undefined
           : `Durumu “${animalStatusLabels[animal.status].label}” olan hayvana üretim kaydı eklenemez.`
       }
@@ -53,9 +60,10 @@ function ProductionRecordForm({
       quantity: record ? formatDecimal(record.quantity) : "",
       notes: record?.notes ?? "",
     },
-    validate: ({ recordDate, quantity }) => ({
-      recordDate: getPastDateError(recordDate),
+    validate: ({ recordDate, quantity, notes }) => ({
+      recordDate: getRecordDateError(recordDate, animal.birthDate),
       quantity: getQuantityError(quantity, unit),
+      notes: getLengthError(notes, maxLengths.productionNotes),
     }),
     onSubmit: async (values) => {
       const input: ProductionRecordInput = {
@@ -72,7 +80,14 @@ function ProductionRecordForm({
 
   return (
     <ModalForm {...form} submitLabel="Kaydet" onCancel={onCancel}>
-      <Input label="Tarih" type="date" required max={todayUtc()} {...bind("recordDate")} />
+      <Input
+        label="Tarih"
+        type="date"
+        required
+        min={animal.birthDate}
+        max={todayUtc()}
+        {...bind("recordDate")}
+      />
       <Input
         label={`${productTypeLabels[productType]} miktarı (${unitLabels[unit]})`}
         required
@@ -80,7 +95,7 @@ function ProductionRecordForm({
         autoComplete="off"
         {...bind("quantity")}
       />
-      <Textarea label="Not" {...bind("notes")} />
+      <Textarea label="Not" maxLength={maxLengths.productionNotes} {...bind("notes")} />
     </ModalForm>
   );
 }

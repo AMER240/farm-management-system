@@ -2,6 +2,7 @@
 
 import { Select } from "@/components/ui/form-fields";
 import { ModalForm } from "@/components/ui/modal-form";
+import { allowedStatusChanges } from "@/lib/animal-rules";
 import { api } from "@/lib/api/client";
 import { animalStatusLabels, toOptions } from "@/lib/labels";
 import { useForm } from "@/lib/use-form";
@@ -31,8 +32,10 @@ export function StatusForm({ animal, onSaved, onCancel }: StatusFormProps) {
         label="Yeni durum"
         required
         placeholder="Seçin"
-        hint="Satılan veya ölen hayvana üretim kaydı eklenemez."
-        options={toOptions(animalStatusLabels).filter(({ value }) => value !== animal.status)}
+        hint="“Satıldı” ve “Öldü” kalıcıdır: hayvan arşivlenir, sonra değiştirilemez ve yeni kayıt eklenemez."
+        options={toOptions(animalStatusLabels).filter(({ value }) =>
+          allowedStatusChanges(animal.status).includes(value),
+        )}
         {...bind("status")}
       />
     </ModalForm>

@@ -134,10 +134,10 @@ export const taskComments: TaskComment[] = [
 ];
 
 export const animals: Animal[] = [
-  { id: uuid(10, 1), tagNumber: "TR-0001", name: "Sarıkız", type: "COW", birthDate: "2022-04-11", gender: "FEMALE", status: "ACTIVE", ...stamps },
-  { id: uuid(10, 2), tagNumber: "TR-0002", name: "Benekli", type: "COW", birthDate: "2021-09-30", gender: "FEMALE", status: "SICK", ...stamps },
-  { id: uuid(10, 3), tagNumber: "TR-0103", name: null, type: "CHICKEN", birthDate: "2026-02-14", gender: "FEMALE", status: "ACTIVE", ...stamps },
-  { id: uuid(10, 4), tagNumber: "TR-0210", name: "Duman", type: "GOAT", birthDate: "2023-03-02", gender: "MALE", status: "SOLD", ...stamps },
+  { id: uuid(10, 1), tagNumber: "TR-0001", name: "Sarıkız", type: "COW", birthDate: "2022-04-11", gender: "FEMALE", status: "ACTIVE", isArchived: false, ...stamps },
+  { id: uuid(10, 2), tagNumber: "TR-0002", name: "Benekli", type: "COW", birthDate: "2021-09-30", gender: "FEMALE", status: "SICK", isArchived: false, ...stamps },
+  { id: uuid(10, 3), tagNumber: "TR-0103", name: null, type: "CHICKEN", birthDate: "2026-02-14", gender: "FEMALE", status: "ACTIVE", isArchived: false, ...stamps },
+  { id: uuid(10, 4), tagNumber: "TR-0210", name: "Duman", type: "GOAT", birthDate: "2023-03-02", gender: "MALE", status: "SOLD", isArchived: true, ...stamps },
 ];
 
 export const healthRecords: HealthRecord[] = [
