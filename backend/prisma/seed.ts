@@ -2,7 +2,14 @@
  * Demo data for local development. Passwords come from SEED_DEMO_PASSWORD;
  * nothing secret is stored in the repository. Idempotent (upserts).
  */
-import { InventoryCategory, InventoryUnit, PrismaClient, Role } from '@prisma/client';
+import {
+  AnimalGender,
+  AnimalType,
+  InventoryCategory,
+  InventoryUnit,
+  PrismaClient,
+  Role,
+} from '@prisma/client';
 import { hashPassword } from '../src/auth/password';
 
 const prisma = new PrismaClient();
@@ -64,6 +71,36 @@ async function main(): Promise<void> {
     },
   ]) {
     await prisma.inventoryItem.upsert({ where: { name: i.name }, update: {}, create: i });
+  }
+
+  for (const a of [
+    {
+      tagNumber: 'TR-0001',
+      name: 'Sarıkız',
+      type: AnimalType.COW,
+      gender: AnimalGender.FEMALE,
+      birthDate: '2022-03-14',
+    },
+    {
+      tagNumber: 'TR-0002',
+      name: null,
+      type: AnimalType.SHEEP,
+      gender: AnimalGender.FEMALE,
+      birthDate: '2023-05-02',
+    },
+    {
+      tagNumber: 'TR-0100',
+      name: null,
+      type: AnimalType.CHICKEN,
+      gender: AnimalGender.FEMALE,
+      birthDate: '2025-08-20',
+    },
+  ]) {
+    await prisma.animal.upsert({
+      where: { tagNumber: a.tagNumber },
+      update: {},
+      create: { ...a, birthDate: new Date(`${a.birthDate}T00:00:00.000Z`) },
+    });
   }
 }
 

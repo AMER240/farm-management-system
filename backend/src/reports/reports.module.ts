@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
-import { ANIMAL_REPORT_SOURCE, EmptyAnimalReportSource } from './ports/animal-report.source';
+import { PrismaAnimalReportSource } from '../animals/animal-report.source';
+import { AnimalsModule } from '../animals/animals.module';
+import { ANIMAL_REPORT_SOURCE } from './ports/animal-report.source';
 import {
   EmptyProductionReportSource,
   PRODUCTION_REPORT_SOURCE,
@@ -10,16 +12,17 @@ import { ReportsService } from './reports.service';
 
 /**
  * BE-08: dashboard and reports.
- * BE-03/BE-04 integration: replace the Empty* providers below with the
- * animals/production implementations of AnimalReportSource /
- * ProductionReportSource (see docs/api/reports.md).
+ * Animal counts come from BE-03 (AnimalsModule). BE-04 integration: replace
+ * the EmptyProductionReportSource provider with the production implementation
+ * of ProductionReportSource (see docs/api/reports.md).
  */
 @Module({
+  imports: [AnimalsModule],
   controllers: [ReportsController],
   providers: [
     ReportsRepository,
     ReportsService,
-    { provide: ANIMAL_REPORT_SOURCE, useClass: EmptyAnimalReportSource },
+    { provide: ANIMAL_REPORT_SOURCE, useExisting: PrismaAnimalReportSource },
     { provide: PRODUCTION_REPORT_SOURCE, useClass: EmptyProductionReportSource },
   ],
 })
