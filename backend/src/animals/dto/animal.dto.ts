@@ -67,7 +67,8 @@ export class UpdateAnimalDto {
 
   @ApiPropertyOptional({
     example: '2023-04-15',
-    description: 'YYYY-MM-DD, not in the future and not after the first health record',
+    description:
+      'YYYY-MM-DD, not in the future and not after the first health or production record',
   })
   @IsDateOnly()
   @ValidateIf((_o, value) => value !== undefined)
