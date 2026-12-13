@@ -339,12 +339,20 @@ describe('BE-03 animals and health records (integration)', () => {
     it.each(['tagNumber', 'type', 'birthDate', 'gender', 'status'])(
       'rejects null animal %s',
       async (field) => {
-        await api().patch(animalUrl).set(as('manager')).send({ [field]: null }).expect(400);
+        await api()
+          .patch(animalUrl)
+          .set(as('manager'))
+          .send({ [field]: null })
+          .expect(400);
       },
     );
 
     it.each(['diagnosis', 'recordDate'])('rejects null health record %s', async (field) => {
-      await api().patch(recordUrl).set(as('manager')).send({ [field]: null }).expect(400);
+      await api()
+        .patch(recordUrl)
+        .set(as('manager'))
+        .send({ [field]: null })
+        .expect(400);
     });
 
     it('clears the animal name with null', async () => {

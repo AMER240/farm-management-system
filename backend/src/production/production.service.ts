@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { paginated, Paginated, toSkipTake } from '../common/pagination/pagination-query.dto';
 import { parseDateOnly, todayUtc } from '../common/validation/date-only';
 import { decimalToString } from '../common/validation/decimal';
+import { AnimalTransaction } from '../animals/animals.repository';
 import { AnimalsService } from '../animals/animals.service';
 import { ProducingAnimal, ProductionPolicy } from './domain/production-policy';
 import { ProductionStrategyRegistry } from './domain/production-strategy.registry';
@@ -82,28 +83,33 @@ export class ProductionService {
     };
   }
 
+  /**
+   * All writes run inside AnimalsService.withLockedAnimal: the parent animal
+   * row is locked (SELECT ... FOR UPDATE) for the whole transaction, so a write
+   * cannot interleave with an archive or a birthDate change in BE-03.
+   */
   async create(
     animalId: string,
     dto: CreateProductionRecordDto,
   ): Promise<ProductionRecordResponseDto> {
-    const animal = await this.getAnimal(animalId);
-    ProductionPolicy.assertCanProduce(animal);
-
     const recordDate = parseDateOnly(dto.recordDate);
     const quantity = new Prisma.Decimal(dto.quantity);
-    animal.assertValidRecordDate(recordDate, todayUtc(this.now()));
     const strategy = this.strategies.forProduct(dto.productType);
-    strategy.validate(animal.type, quantity, dto.unit);
+    return this.animals.withLockedAnimal(animalId, async (animal, tx) => {
+      ProductionPolicy.assertCanProduce(animal);
+      animal.assertValidRecordDate(recordDate, todayUtc(this.now()));
+      strategy.validate(animal.type, quantity, dto.unit);
 
-    const record = await this.repo.create({
-      animalId,
-      productType: strategy.productType,
-      unit: strategy.unit,
-      quantity,
-      recordDate,
-      notes: normaliseNotes(dto.notes) ?? null,
+      const record = await this.repo.create(tx, {
+        animalId,
+        productType: strategy.productType,
+        unit: strategy.unit,
+        quantity,
+        recordDate,
+        notes: normaliseNotes(dto.notes) ?? null,
+      });
+      return toProductionResponse(record);
     });
-    return toProductionResponse(record);
   }
 
   /**
@@ -115,38 +121,40 @@ export class ProductionService {
     recordId: string,
     dto: UpdateProductionRecordDto,
   ): Promise<ProductionRecordResponseDto> {
-    const animal = await this.getAnimal(animalId);
-    const current = await this.findRecord(animalId, recordId);
+    return this.animals.withLockedAnimal(animalId, async (animal, tx) => {
+      const current = await this.findRecord(animalId, recordId, tx);
 
-    const recordDate = dto.recordDate ? parseDateOnly(dto.recordDate) : current.recordDate;
-    const quantity = dto.quantity ? new Prisma.Decimal(dto.quantity) : current.quantity;
-    animal.assertValidRecordDate(recordDate, todayUtc(this.now()));
-    const strategy = this.strategies.forProduct(dto.productType ?? current.productType);
-    // A product change without a unit gets the new product's unit.
-    strategy.validate(animal.type, quantity, dto.unit);
+      const recordDate = dto.recordDate ? parseDateOnly(dto.recordDate) : current.recordDate;
+      const quantity = dto.quantity ? new Prisma.Decimal(dto.quantity) : current.quantity;
+      animal.assertValidRecordDate(recordDate, todayUtc(this.now()));
+      const strategy = this.strategies.forProduct(dto.productType ?? current.productType);
+      // A product change without a unit gets the new product's unit.
+      strategy.validate(animal.type, quantity, dto.unit);
 
-    const record = await this.repo.update(current.id, {
-      productType: strategy.productType,
-      unit: strategy.unit,
-      quantity: dto.quantity ? quantity : undefined,
-      recordDate: dto.recordDate ? recordDate : undefined,
-      notes: normaliseNotes(dto.notes),
+      const record = await this.repo.update(tx, current.id, {
+        productType: strategy.productType,
+        unit: strategy.unit,
+        quantity: dto.quantity ? quantity : undefined,
+        recordDate: dto.recordDate ? recordDate : undefined,
+        notes: normaliseNotes(dto.notes),
+      });
+      return toProductionResponse(record);
     });
-    return toProductionResponse(record);
   }
 
   async remove(animalId: string, recordId: string): Promise<void> {
-    await this.getAnimal(animalId);
-    const record = await this.findRecord(animalId, recordId);
-    await this.repo.delete(record.id);
+    return this.animals.withLockedAnimal(animalId, async (_, tx) => {
+      const record = await this.findRecord(animalId, recordId, tx);
+      await this.repo.delete(tx, record.id);
+    });
   }
 
   private getAnimal(animalId: string): Promise<ProducingAnimal> {
     return this.animals.getDomainAnimal(animalId);
   }
 
-  private async findRecord(animalId: string, recordId: string) {
-    const record = await this.repo.findForAnimal(animalId, recordId);
+  private async findRecord(animalId: string, recordId: string, db?: AnimalTransaction) {
+    const record = await this.repo.findForAnimal(animalId, recordId, db);
     if (!record) throw new NotFoundException(RECORD_NOT_FOUND);
     return record;
   }

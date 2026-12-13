@@ -268,4 +268,115 @@ describe('BE-04 animal production (integration)', () => {
     expect(milk).toMatchObject({ unit: 'LITER', total: '23.5' });
     expect(milk.points).toContainEqual({ date: daysAgo(3), quantity: '7.75' });
   });
+  describe('concurrent writes on the parent animal (BE-03 row lock)', () => {
+    let seq = 0;
+    async function freshAnimal(type: AnimalType = AnimalType.COW): Promise<string> {
+      const a = await prisma.animal.create({
+        data: {
+          tagNumber: `RACE-${++seq}`,
+          type,
+          gender: 'FEMALE',
+          birthDate: new Date('2024-01-01T00:00:00.000Z'),
+        },
+      });
+      return a.id;
+    }
+
+    // Holds the animal row lock, queues real HTTP requests in a known order
+    // (each one is seen waiting on the lock), then releases them.
+    async function queue(id: string, ...writes: request.Test[]): Promise<number[]> {
+      const pending: Promise<request.Response>[] = [];
+      await prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM "Animal" WHERE id = ${id}::uuid FOR UPDATE`;
+        for (const write of writes) {
+          pending.push(write.then((response) => response));
+          const deadline = Date.now() + 2000;
+          while (true) {
+            const waits = await tx.$queryRaw<{ pid: number }[]>`
+              SELECT DISTINCT pid FROM pg_locks WHERE NOT granted AND pid IN (
+                SELECT pid FROM pg_locks WHERE relation = '"Animal"'::regclass
+              )`;
+            if (waits.length === pending.length) break;
+            if (Date.now() >= deadline) throw new Error('Writes did not wait on the animal lock');
+            await new Promise((resolve) => setTimeout(resolve, 10));
+          }
+        }
+      });
+      return (await Promise.all(pending)).map((r) => r.status);
+    }
+
+    const patchAnimal = (id: string, data: object) =>
+      api().patch(`/api/v1/animals/${id}`).set(as('manager')).send(data);
+    const addMilk = (id: string, recordDate = '2024-06-01') =>
+      api()
+        .post(`/api/v1/animals/${id}/production-records`)
+        .set(as('manager'))
+        .send({ productType: 'MILK', quantity: '5', recordDate });
+    const count = (animalId: string) => prisma.productionRecord.count({ where: { animalId } });
+
+    it.each(['SOLD', 'DECEASED'])('rejects a create queued behind a %s archive', async (status) => {
+      const id = await freshAnimal();
+      expect(await queue(id, patchAnimal(id, { status }), addMilk(id))).toEqual([200, 409]);
+      expect(await count(id)).toBe(0);
+    });
+
+    it('keeps a create that wins, and it stays correctable after archiving', async () => {
+      const id = await freshAnimal();
+      expect(await queue(id, addMilk(id), patchAnimal(id, { status: 'SOLD' }))).toEqual([201, 200]);
+      const [rec] = await prisma.productionRecord.findMany({ where: { animalId: id } });
+      const one = `/api/v1/animals/${id}/production-records/${rec.id}`;
+      await api().patch(one).set(as('manager')).send({ quantity: '4.5' }).expect(200);
+      await api().delete(one).set(as('manager')).expect(204);
+      expect(await count(id)).toBe(0);
+    });
+
+    it.each(['record', 'birth'])(
+      'keeps birthDate on or before the first production with %s first',
+      async (winner) => {
+        const id = await freshAnimal();
+        const birth = patchAnimal(id, { birthDate: '2025-01-01' });
+        const record = addMilk(id, '2024-06-01');
+        const recordFirst = winner === 'record';
+        const statuses = await queue(id, ...(recordFirst ? [record, birth] : [birth, record]));
+        expect(statuses).toEqual(recordFirst ? [201, 400] : [200, 400]);
+        const saved = await prisma.animal.findUniqueOrThrow({ where: { id } });
+        expect(iso(saved.birthDate)).toBe(recordFirst ? '2024-01-01' : '2025-01-01');
+        expect(await count(id)).toBe(recordFirst ? 1 : 0);
+      },
+    );
+
+    it('validates a production correction against a birthDate change that wins', async () => {
+      const id = await freshAnimal();
+      const rec = await prisma.productionRecord.create({
+        data: {
+          animalId: id,
+          productType: 'MILK',
+          unit: 'LITER',
+          quantity: '3',
+          recordDate: new Date('2025-02-01T00:00:00.000Z'),
+        },
+      });
+      const correction = api()
+        .patch(`/api/v1/animals/${id}/production-records/${rec.id}`)
+        .set(as('manager'))
+        .send({ recordDate: '2024-06-01' });
+      expect(await queue(id, patchAnimal(id, { birthDate: '2025-01-01' }), correction)).toEqual([
+        200, 400,
+      ]);
+      const saved = await prisma.productionRecord.findUniqueOrThrow({ where: { id: rec.id } });
+      expect(saved.recordDate).toEqual(rec.recordDate);
+    });
+
+    it('rejects moving birthDate after an existing production record', async () => {
+      const id = await freshAnimal(AnimalType.CHICKEN);
+      await api()
+        .post(`/api/v1/animals/${id}/production-records`)
+        .set(as('manager'))
+        .send({ productType: 'EGGS', quantity: '3', recordDate: '2024-03-01' })
+        .expect(201);
+      const res = await patchAnimal(id, { birthDate: '2024-03-02' }).expect(400);
+      expect(res.body.message).toMatch(/first record \(2024-03-01\)/);
+      await patchAnimal(id, { birthDate: '2024-03-01' }).expect(200);
+    });
+  });
 });
