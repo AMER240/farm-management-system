@@ -118,13 +118,12 @@ export function PlantingDetailView({ id, role }: PlantingDetailViewProps) {
                 <Pencil aria-hidden className="size-4" />
                 Ekimi düzenle
               </Button>
-              <Button
-                variant={planting.status === "CANCELLED" ? "secondary" : "primary"}
-                onClick={() => setModalMode("harvest")}
-              >
-                <Plus aria-hidden className="size-4" />
-                Hasat ekle
-              </Button>
+              {planting.status !== "CANCELLED" && (
+                <Button onClick={() => setModalMode("harvest")}>
+                  <Plus aria-hidden className="size-4" />
+                  Hasat ekle
+                </Button>
+              )}
             </>
           )
         }
@@ -257,7 +256,7 @@ export function PlantingDetailView({ id, role }: PlantingDetailViewProps) {
       </Modal>
 
       <Modal
-        open={modalMode === "harvest"}
+        open={modalMode === "harvest" && planting.status !== "CANCELLED"}
         onClose={closeModal}
         isBusy={isSaving}
         title="Hasat ekle"

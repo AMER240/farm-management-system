@@ -1,20 +1,22 @@
 "use client";
 
 import { useApiQuery } from "@/lib/api/use-api-query";
+import { useOptionalSession } from "@/lib/auth/session";
 import { isManager } from "@/lib/navigation";
 import type { Role, User } from "@/types/users";
 
 /**
  * Determines whether the current user can create or edit crop resources
- * (ADMIN or MANAGER). When `roleOverride` is supplied, it is used directly.
- * Otherwise `/auth/me` is checked: while loading it stays read-only so a WORKER
- * never sees write actions flash; if `/auth/me` returns 401 (before FE-02 login
- * is wired into the layout), writes remain enabled for local development.
+ * (ADMIN or MANAGER). Strictly fail-closed: returns `false` while loading,
+ * when unauthenticated (e.g. 401 or signed-out session), on errors, or for WORKER.
  */
 export function useCanManage(roleOverride?: Role): boolean {
-  const { data, error, isLoading } = useApiQuery<User>(roleOverride ? null : "/auth/me");
-  if (roleOverride) return isManager(roleOverride);
-  if (isLoading) return false;
-  if (data) return isManager(data.role);
-  return error?.status === 401;
+  const session = useOptionalSession();
+  const shouldFetchMe = roleOverride === undefined && session === null;
+  const { data, isLoading } = useApiQuery<User>(shouldFetchMe ? "/auth/me" : null);
+
+  if (roleOverride !== undefined) return isManager(roleOverride);
+  if (session !== null) return session.user !== null && isManager(session.user.role);
+  if (isLoading || !data) return false;
+  return isManager(data.role);
 }

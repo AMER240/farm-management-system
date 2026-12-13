@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ToastProvider } from "@/components/ui/toast";
 import { setAccessToken } from "@/lib/api/client";
+import { enableMockBackend, renderAs, renderWithProviders } from "@/test/render-app";
 import type { CropType, Field, Harvest, Planting } from "@/types/crops";
 import { CropTypeForm } from "./crop-type-form";
 import { CropTypesView } from "./crop-types-view";
@@ -387,6 +388,83 @@ describe("role-based UI visibility", () => {
     renderWithToast(<CropTypesView />);
     await screen.findByText("Buğday");
     expect(screen.queryByRole("button", { name: /Ürün türü ekle/ })).not.toBeInTheDocument();
+  });
+
+  it("stays fail-closed (read-only) when /auth/me returns 401 or when SessionProvider has no user", async () => {
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/auth/me")) {
+        return jsonResponse({ statusCode: 401, message: "Missing bearer token" }, 401);
+      }
+      if (url.includes("/fields")) {
+        return jsonResponse({ items: [sampleField], total: 1, page: 1, limit: 10 });
+      }
+      return jsonResponse({ items: [sampleCropType], total: 1, page: 1, limit: 10 });
+    });
+
+    const { unmount } = renderWithToast(<FieldsView />);
+    await screen.findByRole("link", { name: "Kuzey Tarla" });
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.some(([url]) => String(url).includes("/auth/me")),
+      ).toBe(true),
+    );
+    expect(screen.queryByRole("button", { name: /Tarla ekle/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /düzenle/i })).not.toBeInTheDocument();
+    unmount();
+
+    // Inside SessionProvider without a signed-in user: also strictly read-only
+    renderWithProviders(<FieldsView />);
+    await screen.findByRole("link", { name: "Kuzey Tarla" });
+    expect(screen.queryByRole("button", { name: /Tarla ekle/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /düzenle/i })).not.toBeInTheDocument();
+  });
+
+  it("uses FE-02 session role: ADMIN and MANAGER see write controls while WORKER is read-only", async () => {
+    enableMockBackend();
+
+    const adminView = await renderAs("ADMIN", <FieldsView />);
+    await screen.findByRole("link", { name: "Değirmen Altı" });
+    expect(screen.getByRole("button", { name: /Tarla ekle/ })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Değirmen Altı tarlasını düzenle" }),
+    ).toBeInTheDocument();
+    adminView.unmount();
+
+    const managerView = await renderAs("MANAGER", <FieldsView />);
+    await screen.findByRole("link", { name: "Değirmen Altı" });
+    expect(screen.getByRole("button", { name: /Tarla ekle/ })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Değirmen Altı tarlasını düzenle" }),
+    ).toBeInTheDocument();
+    managerView.unmount();
+
+    await renderAs("WORKER", <FieldsView />);
+    await screen.findByRole("link", { name: "Değirmen Altı" });
+    expect(screen.queryByRole("button", { name: /Tarla ekle/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /düzenle/i })).not.toBeInTheDocument();
+  });
+});
+
+describe("cancelled planting detail view", () => {
+  it("hides all harvest-add actions on a CANCELLED planting even for ADMIN", async () => {
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/plantings/planting-cancelled/harvests")) {
+        return jsonResponse({ items: [], total: 0, page: 1, limit: 10 });
+      }
+      if (url.includes("/plantings/planting-cancelled")) {
+        return jsonResponse(cancelledPlanting);
+      }
+      return jsonResponse({});
+    });
+
+    renderWithToast(<PlantingDetailView id="planting-cancelled" role="ADMIN" />);
+    expect(
+      await screen.findByText(/Bu ekim iptal edilmiştir/),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Ekimi düzenle/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Hasat ekle/ })).not.toBeInTheDocument();
   });
 });
 
