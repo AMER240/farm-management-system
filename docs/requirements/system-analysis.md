@@ -51,7 +51,7 @@ The following are not baseline requirements unless the instructor or team explic
 - IoT sensors, automatic irrigation, GPS tracking, and hardware integration.
 - AI-based animal disease diagnosis or crop prediction.
 - Native Android/iOS applications.
-- Multi-farm tenancy and cross-farm data isolation.
+- Multi-farm tenancy and cross-farm data isolation. Each farm uses its own deployment/installation; one system instance manages one farm only.
 - Public user registration or public-facing marketplace.
 
 ## 4. Stakeholders and Actors
@@ -163,6 +163,7 @@ The exact permission matrix must be confirmed against the backend authorization 
 - Core workflows shall have clear validation and feedback.
 - The interface shall provide loading, empty, success, and error states.
 - The interface shall be usable on common desktop and mobile viewport sizes.
+- Turkish shall be the primary interface language; English may be provided as an additional language if time permits.
 
 ### NFR-05 Reliability and Testability
 - Core business rules and authorization behavior shall have automated tests.
@@ -215,7 +216,15 @@ The initial reports are:
 
 Financial, sales, and profitability reports are outside the initial scope.
 
-### 7.8 Role Permission Baseline
+### 7.8 Deployment and Localization Scope
+Each deployed/installed instance is intended for one farm only. The system does not manage multiple farms or provide multi-tenant farm switching. A different farm may deploy its own independent instance.
+
+Turkish is the primary user-interface language. English may be added as a secondary language if schedule and implementation capacity allow; multilingual support is not a release blocker for the initial version.
+
+### 7.9 Media and Image Handling
+Uploading or managing animal, field, crop, or inventory images is not required for the initial version. The core workflows rely on structured records and text data. Image support may be considered later if a clear operational need emerges.
+
+### 7.10 Role Permission Baseline
 The initial role permission matrix is:
 
 | Capability | ADMIN | MANAGER | WORKER |
@@ -245,7 +254,7 @@ This is the confirmed project permission baseline. Backend guards and authorizat
 10. The system uses PostgreSQL as its relational database.
 11. The backend is implemented with NestJS; the frontend uses Next.js and React.
 12. The project is delivered by a five-person team within an eight-week academic schedule.
-13. Role permissions must follow the confirmed baseline in Section 7.8 and be enforced by the backend.
+13. Role permissions must follow the confirmed baseline in Section 7.10 and be enforced by the backend.
 
 ## 9. Assumptions and Items Requiring Confirmation
 
