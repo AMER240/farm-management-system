@@ -72,6 +72,9 @@ The exact permission matrix must be confirmed against the backend authorization 
 - The system shall restrict protected operations according to role permissions.
 - The system shall reject invalid credentials and unauthorized requests.
 - The system shall not provide public self-registration in the project baseline.
+- Administrators shall create user accounts and assign their roles.
+- Users shall sign in using their email address and password.
+- Administrators shall be able to deactivate user accounts; deactivated accounts shall not be able to sign in.
 
 ### FR-02 User Management
 - Authorized administrators shall be able to create, view, update, and deactivate user accounts.
@@ -224,7 +227,10 @@ Turkish is the primary user-interface language. English may be added as a second
 ### 7.9 Media and Image Handling
 Uploading or managing animal, field, crop, or inventory images is not required for the initial version. The core workflows rely on structured records and text data. Image support may be considered later if a clear operational need emerges.
 
-### 7.10 Role Permission Baseline
+### 7.10 Account Provisioning and Authentication
+User accounts are provisioned by an administrator; public self-registration is not supported. Users authenticate using email and password. Administrators can deactivate accounts, and deactivated users cannot sign in.
+
+### 7.11 Role Permission Baseline
 The initial role permission matrix is:
 
 | Capability | ADMIN | MANAGER | WORKER |
@@ -254,7 +260,7 @@ This is the confirmed project permission baseline. Backend guards and authorizat
 10. The system uses PostgreSQL as its relational database.
 11. The backend is implemented with NestJS; the frontend uses Next.js and React.
 12. The project is delivered by a five-person team within an eight-week academic schedule.
-13. Role permissions must follow the confirmed baseline in Section 7.10 and be enforced by the backend.
+13. Role permissions must follow the confirmed baseline in Section 7.11 and be enforced by the backend.
 
 ## 9. Assumptions and Items Requiring Confirmation
 
