@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import { ComingSoon } from "@/components/layout/coming-soon";
+import { PlantingsView } from "@/components/crops/plantings-view";
 
 export const metadata: Metadata = { title: "Ekimler" };
 
-// Placeholder, replaced in FE-05.
 export default function PlantingsPage() {
-  return <ComingSoon title="Ekimler" />;
+  return <PlantingsView />;
 }

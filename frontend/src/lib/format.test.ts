@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { formatDate, formatDateTime, formatDecimal, parseDecimalInput } from "./format";
+import {
+  addDaysUtc,
+  addDecimalStrings,
+  formatDate,
+  formatDateTime,
+  formatDecimal,
+  normalizeDecimalString,
+  parseDecimalInput,
+} from "./format";
 
 describe("formatDecimal", () => {
   it.each([
@@ -37,4 +45,22 @@ describe("dates", () => {
   it("formats a calendar day", () => expect(formatDate("2026-03-05")).toBe("05.03.2026"));
   it("formats timestamps in Turkish time", () =>
     expect(formatDateTime("2026-12-04T22:30:00.000Z")).toBe("05.12.2026 01:30"));
+  it("adds days in UTC without timezone drift", () => {
+    expect(addDaysUtc("2026-03-15", 120)).toBe("2026-07-13");
+    expect(addDaysUtc("2026-10-20", 240)).toBe("2027-06-17");
+  });
+});
+
+describe("exact decimal string helpers", () => {
+  it("sums decimal strings without floating-point errors", () => {
+    expect(addDecimalStrings("0.1", "0.2", 3)).toBe("0.3");
+    expect(addDecimalStrings("12000", "6250.5", 3)).toBe("18250.5");
+    expect(addDecimalStrings("999999999.125", "0.875", 3)).toBe("1000000000");
+  });
+
+  it("normalizes redundant zeroes", () => {
+    expect(normalizeDecimalString("0012.500")).toBe("12.5");
+    expect(normalizeDecimalString("12.00")).toBe("12");
+    expect(normalizeDecimalString("0.050")).toBe("0.05");
+  });
 });

@@ -81,6 +81,18 @@ export const plantings: Planting[] = [
     totalHarvestKg: "18250.5",
     ...stamps,
   },
+  {
+    id: uuid(4, 4),
+    field: { id: uuid(2, 4), name: "Harman Yeri" },
+    cropType: { id: uuid(3, 3), name: "Ayçiçeği" },
+    plantingDate: "2026-04-10",
+    expectedHarvestDate: "2026-07-29",
+    status: "CANCELLED",
+    notes: "Don zararı nedeniyle iptal edildi",
+    harvestCount: 0,
+    totalHarvestKg: "0",
+    ...stamps,
+  },
 ];
 
 export const harvests: Harvest[] = [

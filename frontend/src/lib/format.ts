@@ -25,6 +25,40 @@ export function todayUtc(): DateOnly {
   return new Date().toISOString().slice(0, 10);
 }
 
+/** Adds integer days to a YYYY-MM-DD calendar date in UTC without timezone drift. */
+export function addDaysUtc(date: DateOnly, days: number): DateOnly {
+  const [year, month, day] = date.split("-").map(Number);
+  const utc = new Date(Date.UTC(year, month - 1, day + days));
+  return utc.toISOString().slice(0, 10);
+}
+
+/** Sums two non-negative decimal strings using scaled BigInt arithmetic (never floating-point Number). */
+export function addDecimalStrings(
+  a: DecimalString,
+  b: DecimalString,
+  scale = 3,
+): DecimalString {
+  const toScaled = (value: DecimalString): bigint => {
+    const [integer = "0", fraction = ""] = value.split(".");
+    const normalizedInt = integer.replace(/^0+(?=\d)/, "") || "0";
+    const paddedFraction = fraction.padEnd(scale, "0").slice(0, scale);
+    return BigInt(`${normalizedInt}${paddedFraction}`);
+  };
+  const total = toScaled(a) + toScaled(b);
+  const factor = BigInt(10) ** BigInt(scale);
+  const whole = total / factor;
+  const fraction = (total % factor).toString().padStart(scale, "0").replace(/0+$/, "");
+  return fraction ? `${whole}.${fraction}` : whole.toString();
+}
+
+/** Removes redundant leading/trailing zeroes from a validated decimal string without Number. */
+export function normalizeDecimalString(value: DecimalString): DecimalString {
+  const [rawInt = "0", rawFrac = ""] = value.split(".");
+  const integer = rawInt.replace(/^0+(?=\d)/, "") || "0";
+  const fraction = rawFrac.replace(/0+$/, "");
+  return fraction ? `${integer}.${fraction}` : integer;
+}
+
 /** "1250.5" → "1.250,5", without going through a floating point number. */
 export function formatDecimal(value: DecimalString): string {
   const [integer, fraction] = value.split(".");

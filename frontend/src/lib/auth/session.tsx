@@ -34,6 +34,11 @@ export function useSession(): Session {
   return context;
 }
 
+/** Returns the active session when inside <SessionProvider>, or null otherwise. */
+export function useOptionalSession(): Session | null {
+  return useContext(SessionContext);
+}
+
 /** The signed-in user. Only for components inside the protected layout. */
 export function useCurrentUser(): User {
   const { user } = useSession();
