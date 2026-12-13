@@ -86,6 +86,7 @@ The exact permission matrix must be confirmed against the backend authorization 
 - Authorized users shall be able to register and view animal records.
 - Animal records shall support the agreed identification and classification fields, such as tag/identifier, name, species/type, birth date, gender, and status.
 - Authorized users shall be able to update animal information and status.
+- Animals that are no longer active or were entered incorrectly shall be archived rather than permanently deleted through normal application workflows.
 - The system shall preserve the animal's related health and production history.
 
 ### FR-04 Animal Health Records
@@ -102,8 +103,10 @@ The exact permission matrix must be confirmed against the backend authorization 
 
 ### FR-06 Field and Crop Catalogue
 - Authorized users shall be able to create, view, and update field records.
+- Fields that are no longer in use shall be archived rather than permanently deleted through normal application workflows.
 - A field shall have a name and area; location may be recorded when available.
 - Authorized users shall be able to maintain crop types and their expected growth duration.
+- Crop types that are no longer used shall be archived rather than permanently deleted through normal application workflows.
 
 ### FR-07 Planting and Harvest
 - Authorized users shall be able to create and update planting cycles linked to a field and crop type.
@@ -117,6 +120,7 @@ The exact permission matrix must be confirmed against the backend authorization 
 
 ### FR-08 Inventory
 - Authorized users shall be able to maintain inventory items with category, unit, current quantity, and minimum quantity.
+- Inventory items that are discontinued shall be archived rather than permanently deleted through normal application workflows.
 - The initial system shall use one shared inventory for the farm; separate warehouses and inter-warehouse transfers are out of scope.
 - The system shall record stock-in and stock-out movements with quantity, reason, actor, and resulting balance.
 - The system shall prevent stock from becoming negative.
@@ -230,7 +234,10 @@ Uploading or managing animal, field, crop, or inventory images is not required f
 ### 7.10 Account Provisioning and Authentication
 User accounts are provisioned by an administrator; public self-registration is not supported. Users authenticate using email and password. Administrators can deactivate accounts, and deactivated users cannot sign in.
 
-### 7.11 Role Permission Baseline
+### 7.11 Core Record Lifecycle
+Animals, fields, crop types, and inventory items should be archived/soft-deleted rather than permanently deleted through normal application workflows. Archiving must preserve historical relationships and operational records. Records referenced by historical transactions must not be physically removed in a way that breaks data integrity.
+
+### 7.12 Role Permission Baseline
 The initial role permission matrix is:
 
 | Capability | ADMIN | MANAGER | WORKER |
@@ -260,7 +267,7 @@ This is the confirmed project permission baseline. Backend guards and authorizat
 10. The system uses PostgreSQL as its relational database.
 11. The backend is implemented with NestJS; the frontend uses Next.js and React.
 12. The project is delivered by a five-person team within an eight-week academic schedule.
-13. Role permissions must follow the confirmed baseline in Section 7.11 and be enforced by the backend.
+13. Role permissions must follow the confirmed baseline in Section 7.12 and be enforced by the backend.
 
 ## 9. Assumptions and Items Requiring Confirmation
 
