@@ -62,7 +62,7 @@ The following are not baseline requirements unless the instructor or team explic
 | Manager | Farm manager | Manage farm records, operations, inventory, employee tasks, and reports. |
 | Worker | Farm employee | View permitted operational information, access assigned tasks, update allowed task status, and comment on tasks. |
 
-The exact permission matrix must be confirmed against the backend authorization implementation before finalizing the UML and user manual.
+The permission matrix is defined in Section 7.12 as the project baseline. Before finalizing the UML and user manual, verify that the backend authorization implementation matches it and document any discrepancies.
 
 ## 5. Functional Requirements
 
