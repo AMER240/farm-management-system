@@ -56,9 +56,14 @@ export function getNavGroups(role: Role): NavGroup[] {
     .filter((group) => group.items.length > 0);
 }
 
+/** Admins and managers may create, edit and delete; workers read. */
+export function isManager(role: Role): boolean {
+  return MANAGERS.includes(role);
+}
+
 /** First page after login. */
 export function homePath(role: Role): string {
-  return MANAGERS.includes(role) ? "/dashboard" : "/tasks";
+  return isManager(role) ? "/dashboard" : "/tasks";
 }
 
 /** Pages that send a worker to their tasks instead of showing "no permission". */

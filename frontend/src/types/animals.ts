@@ -1,7 +1,6 @@
 import type { DateOnly, DecimalString, Timestamp } from "./common";
 
-// Based on issues #3 (BE-03) and #4 (BE-04). The backend modules do not exist
-// yet, and the issues do not list the gender values: check against Swagger.
+// Matches docs/api/animals.md (BE-03) and docs/api/production.md (BE-04).
 
 export type AnimalType = "COW" | "CHICKEN" | "SHEEP" | "GOAT";
 export type AnimalStatus = "ACTIVE" | "SICK" | "SOLD" | "DECEASED";
@@ -17,6 +16,8 @@ export interface Animal {
   birthDate: DateOnly;
   gender: AnimalGender;
   status: AnimalStatus;
+  /** True for SOLD and DECEASED: the animal is read-only and gets no new records. */
+  isArchived: boolean;
   createdAt: Timestamp;
   updatedAt: Timestamp;
 }
@@ -39,3 +40,15 @@ export interface ProductionRecord {
   recordDate: DateOnly;
   notes: string | null;
 }
+
+/** Body of POST /animals. New animals start as ACTIVE. PATCH takes any subset, plus `status`. */
+export interface AnimalInput {
+  tagNumber: string;
+  name: string | null;
+  type: AnimalType;
+  birthDate: DateOnly;
+  gender: AnimalGender;
+}
+
+export type HealthRecordInput = Omit<HealthRecord, "id" | "animalId">;
+export type ProductionRecordInput = Omit<ProductionRecord, "id" | "animalId">;

@@ -12,7 +12,7 @@ Farm Management System (Çiftlik Yönetim ve Otomasyon Sistemi): a university So
 - `feature/backend-be01-foundation`: the above plus backend foundation
 - `feature/backend-be02-auth-users`: the above plus auth, users and RBAC (the most complete)
 
-The animals and production modules (BE-03/BE-04) have not been started. The frontend foundation (FE-01) is on `feature/frontend-setup`. The backend sections below describe `feature/backend-be02-auth-users`; update this section as branches merge.
+The animals and production modules (BE-03/BE-04) have not been started. The frontend is also stacked: `feature/frontend-setup` (FE-01), `feature/frontend-fe02-auth-users`, `feature/frontend-fe04-dashboard-reports`, then `feature/frontend-fe03-animals` (the most complete). The animal pages follow issues #3 and #4 and have only run against mocks. The backend sections below describe `feature/backend-be02-auth-users`; update this section as branches merge.
 
 ## Git workflow
 
@@ -32,6 +32,7 @@ npm test -- src/lib/format.test.ts    # one test file
 
 - UI text is Turkish, code is English. Enum labels and badge colours live in `src/lib/labels.ts`.
 - Data is fetched in the browser through `src/lib/api` (`api`, `useApiQuery`). The bearer token is kept in memory only, so never fetch protected data in Server Components or store the token.
+- Everything in `src/app/(app)/` is behind `AuthGate`. Menu entries and the roles that may open a page are in `src/lib/navigation.ts`.
 - Reuse `src/components/ui`; `/ui-kit` on the dev server shows every component in use.
 - `NEXT_PUBLIC_API_MOCKS=true` serves `src/mocks` instead of the backend, in development only. The client must keep its inline `process.env.NODE_ENV` check, which is what removes the mocks from production builds.
 - `cacheComponents` is off on purpose; the reason is in `next.config.ts`.
