@@ -426,6 +426,22 @@ describe('BE-04 animal production (integration)', () => {
       },
     );
 
+    it('rejects a chicken-to-cow change atomically when eggs exist', async () => {
+      const id = await freshAnimal(AnimalType.CHICKEN);
+      await api()
+        .post(`/api/v1/animals/${id}/production-records`)
+        .set(as('manager'))
+        .send({ productType: 'EGGS', quantity: '3', recordDate: '2024-03-01' })
+        .expect(201);
+
+      await patchAnimal(id, { name: 'Poppy' }).expect(200);
+      await patchAnimal(id, { type: 'COW', name: 'Rejected' }).expect(409);
+      const saved = await prisma.animal.findUniqueOrThrow({ where: { id } });
+      expect(saved).toMatchObject({ type: 'CHICKEN', name: 'Poppy' });
+      const records = await prisma.productionRecord.findMany({ where: { animalId: id } });
+      expect(records).toMatchObject([{ productType: 'EGGS' }]);
+    });
+
     it('allows a type change while the animal has no production (health only)', async () => {
       const id = await freshAnimal(AnimalType.COW);
       await api()
@@ -434,6 +450,9 @@ describe('BE-04 animal production (integration)', () => {
         .send({ diagnosis: 'Check', recordDate: '2024-06-01' })
         .expect(201);
       await patchAnimal(id, { type: 'CHICKEN' }).expect(200);
+      const saved = await prisma.animal.findUniqueOrThrow({ where: { id } });
+      expect(saved.type).toBe('CHICKEN');
+      expect(await prisma.healthRecord.count({ where: { animalId: id } })).toBe(1);
     });
 
     it.each(['production', 'type'])(
