@@ -341,14 +341,39 @@ describe('Critical workflows and security (integration)', () => {
     expect(problems).toEqual([]);
   });
 
-  it('rate-limits login attempts per client', async () => {
-    // LOGIN_LIMIT minus the 5 logins already made in this suite (4 in beforeAll, 1 wrong password).
-    const res = await call('post', '/api/v1/auth/login', undefined, {
-      email: 'admin@flow.test',
-      password: PASSWORD,
-    });
+  it('rate-limits login attempts per client and ignores spoofed X-Forwarded-For', async () => {
+    // The 5 logins already made in this suite (4 in beforeAll, 1 wrong password) used the limit.
+    // TRUST_PROXY is off here, so a forged X-Forwarded-For must not open a new bucket.
+    const res = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .set('X-Forwarded-For', '203.0.113.77')
+      .send({ email: 'admin@flow.test', password: PASSWORD })
+      .then(track);
     expect(res.status).toBe(429);
     expect(res.headers['retry-after']).toBeDefined();
+  });
+
+  it('with TRUST_PROXY set, limits by the client IP the proxy forwards', async () => {
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(getOptionsToken())
+      .useValue([{ ttl: 60_000, limit: 1 }])
+      .compile();
+    const proxied = moduleRef.createNestApplication();
+    configureApp(proxied, [], 1); // one trusted hop: the test client plays the proxy
+    await proxied.init();
+    try {
+      const login = (clientIp: string) =>
+        request(proxied.getHttpServer())
+          .post('/api/v1/auth/login')
+          .set('X-Forwarded-For', clientIp)
+          .send({ email: 'admin@flow.test', password: PASSWORD })
+          .then(track);
+      expect((await login('198.51.100.1')).status).toBe(200);
+      expect((await login('198.51.100.2')).status).toBe(200);
+      expect((await login('198.51.100.1')).status).toBe(429);
+    } finally {
+      await proxied.close();
+    }
   });
 
   it('never returns password hashes and keeps one error shape (all responses above)', () => {

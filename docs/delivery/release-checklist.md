@@ -5,20 +5,9 @@ How the backend moves from feature branches to `main`. Nothing is merged without
 
 ## 1. Merge order into `develop`
 
-The backend PRs are stacked; merge them bottom-up, each after review and a green **Backend CI** run.
-After each merge, GitHub retargets the next PR to `develop`.
-
-| Order | PR | Branch | Issue |
-|---|---|---|---|
-| 1 | #19 | `feature/backend-be05-be08` | BE-05..BE-08 crops, inventory, tasks, reports |
-| 2 | #20 | `feature/backend-be01-foundation` | BE-01 foundation |
-| 3 | #21 | `feature/backend-be02-auth-users` | BE-02 auth, users, RBAC |
-| 4 | #28 | `feature/backend-be03-animals-health` | BE-03 animals and health |
-| 5 | #29 | `feature/backend-be04-animal-production` | BE-04 production |
-| 6 | BE-09 PR | `claude/project-thread-iot5ne` | BE-09 integration, security, delivery |
-
-Use **merge commits or rebase-merge** for the stack (not squash), or rebase each next branch on
-`develop` after a squash, so later PRs do not show earlier commits again.
+The backend PRs were stacked and merged bottom-up into `develop` after review:
+#19 (BE-05..BE-08) → #20 (BE-01) → #21 (BE-02) → #28 (BE-03) → #29 (BE-04). PR #30 (BE-09) targets
+`develop` directly. Each PR needs a green **Backend CI** run and AMER240's review before merging.
 
 ## 2. Verify `develop` from a clean clone
 
@@ -57,6 +46,14 @@ Manual smoke test in Swagger (`/docs`, use **Authorize** with the login token):
 1. Open a PR from `develop` to `main` titled `release: vX.Y.Z`, listing the merged PRs.
 2. Wait for **Backend CI** and a review from AMER240.
 3. Merge, then tag: `git tag vX.Y.Z && git push origin vX.Y.Z`.
+
+## Known risks
+
+| Risk | Details | Decision |
+|---|---|---|
+| `npm audit`: 4 high advisories | `deepmerge-ts` < 8.0.0 ([GHSA-ggr8-5vv4-36mx](https://github.com/advisories/GHSA-ggr8-5vv4-36mx), stack exhaustion on recursive merges) and `effect` ≤ 3.22.0 ([GHSA-7589-6fvf-x4pw](https://github.com/advisories/GHSA-7589-6fvf-x4pw), ReDoS in `Schema.TemplateLiteral`), pulled in through `@prisma/config` by the Prisma 6 CLI (`prisma`). They run in tooling (generate, migrate, seed), not in request handling, and get no untrusted input | Deferred. The only fix is Prisma 7, a major upgrade (new config file, client generator and driver adapter changes) that touches every module and needs its own PR and full regression run. Re-check `npm audit` before each release |
+| Login rate limit behind a proxy | The limit is per client IP. With the default `TRUST_PROXY=false` it is only reliable when clients connect directly; behind a reverse proxy all clients share one bucket until `TRUST_PROXY` names that proxy | Set `TRUST_PROXY` for any deployment behind a proxy (see backend README, Security) |
+| In-memory rate-limit store | Counters live in the API process; they reset on restart and are not shared between instances | Fine for the single-instance course deployment |
 
 ## Secrets
 

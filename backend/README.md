@@ -48,6 +48,7 @@ The API validates these variables at startup and refuses to start with an invali
 | `PORT` | no | `3000` | API port |
 | `CORS_ORIGIN` | no | none | Comma-separated frontend origins, e.g. `http://localhost:3001,https://farm.example`. Blank disables CORS |
 | `LOGIN_RATE_LIMIT` | no | `10` | Login attempts per client IP per minute before `429` |
+| `TRUST_PROXY` | no | `false` | Reverse proxies allowed to set the client IP via `X-Forwarded-For`: `false`, a hop count `1`–`5`, or comma-separated proxy IPs/CIDRs (`loopback`, `linklocal`, `uniquelocal` presets). `true` is rejected |
 | `SEED_DEMO_PASSWORD` | for the seed | – | Password of the three demo users |
 
 Run the setup commands from `backend/`.
@@ -120,8 +121,13 @@ integration tests.
 - Passwords: Argon2id; responses are built by mappers that never include `passwordHash`.
 - Every route needs a bearer JWT except `POST /api/v1/auth/login`, `GET /health` and `/docs`; roles
   are checked per route and re-read from the database on every request (deactivated users lose access).
-- Login is rate-limited per client IP (`LOGIN_RATE_LIMIT`). Behind a reverse proxy, configure Express
-  `trust proxy` so the real client IP is used.
+- Login is rate-limited per client IP (`LOGIN_RATE_LIMIT`). By default (`TRUST_PROXY=false`) the IP
+  is the TCP peer and `X-Forwarded-For` is ignored, so clients cannot spoof it; this is only reliable
+  when clients connect to the API directly. Behind a reverse proxy every client would share the
+  proxy's IP (one bucket for everyone), so set `TRUST_PROXY` to exactly the proxy in front of the
+  API: its address or CIDR (e.g. `TRUST_PROXY=10.0.0.5` or `uniquelocal` for a private network), or
+  the number of proxy hops (`1` for a single load balancer). Never trust more hops than exist, or a
+  client can pick its own IP.
 - Global `ValidationPipe` with `whitelist` + `forbidNonWhitelisted`: unknown fields give 400. Ids are
   checked with `ParseUUIDPipe`. Request bodies over 100 kB are rejected (413).
 - Helmet security headers; CORS only for the configured origins.
