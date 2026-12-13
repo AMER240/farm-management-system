@@ -237,6 +237,27 @@ describe("form validations and in-modal 409 conflict handling", () => {
 });
 
 describe("filters and pagination", () => {
+  it("includes fields and crop types beyond the first page in planting filters", async () => {
+    fetchMock.mockImplementation(async (input) => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith("/plantings")) {
+        return jsonResponse({ items: [], total: 0, page: 1, limit: 10 });
+      }
+      const page = Number(url.searchParams.get("page") ?? 1);
+      const field = url.pathname.endsWith("/fields");
+      const items = Array.from({ length: page === 1 ? 100 : 1 }, (_, index) => {
+        const id = String((page - 1) * 100 + index + 1);
+        return { ...(field ? sampleField : sampleCropType), id, name: (field ? "Tarla " : "Ürün ") + id };
+      });
+      return jsonResponse({ items, page, total: 101, limit: 100 });
+    });
+
+    renderWithToast(<PlantingsView role="WORKER" />);
+    expect(await screen.findByRole("option", { name: "Tarla 101" })).toBeInTheDocument();
+    expect(await screen.findByRole("option", { name: "Ürün 101" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Tarla 1" })).toBeInTheDocument();
+  });
+
   it("filters plantings by field, status, and date range and sends query parameters", async () => {
     const user = userEvent.setup();
     fetchMock.mockImplementation(async (input) => {

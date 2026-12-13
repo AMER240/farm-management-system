@@ -6,7 +6,7 @@ import { FormError } from "@/components/ui/form-error";
 import { Input, Select, Textarea } from "@/components/ui/form-fields";
 import { ModalActions } from "@/components/ui/modal";
 import { api } from "@/lib/api/client";
-import { useApiQuery } from "@/lib/api/use-api-query";
+import { usePlantingOptions } from "./use-planting-options";
 import {
   allowedPlantingStatusOptions,
   isActivePlantingStatus,
@@ -14,7 +14,6 @@ import {
 } from "@/lib/crop-rules";
 import { addDaysUtc, formatDate, todayUtc } from "@/lib/format";
 import { plantingStatusLabels } from "@/lib/labels";
-import type { Paginated } from "@/types/common";
 import type {
   CreatePlantingInput,
   CropType,
@@ -46,8 +45,8 @@ export function PlantingCreateForm({
   onCancel,
   onPendingChange,
 }: PlantingCreateFormProps) {
-  const fieldsQuery = useApiQuery<Paginated<Field>>(lockedField ? null : "/fields", { limit: 100 });
-  const cropTypesQuery = useApiQuery<Paginated<CropType>>("/crop-types", { limit: 100 });
+  const fieldsQuery = usePlantingOptions<Field>(lockedField ? null : "/fields");
+  const cropTypesQuery = usePlantingOptions<CropType>("/crop-types");
 
   const [fieldId, setFieldId] = useState(lockedField?.id ?? "");
   const [cropTypeId, setCropTypeId] = useState("");
@@ -58,8 +57,8 @@ export function PlantingCreateForm({
   const [submitError, setSubmitError] = useState<unknown>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const cropTypes = cropTypesQuery.data?.items ?? [];
-  const fields = fieldsQuery.data?.items ?? [];
+  const cropTypes = cropTypesQuery.items;
+  const fields = fieldsQuery.items;
   const selectedCropType = cropTypes.find((c) => c.id === cropTypeId);
 
   const computedExpectedDate =
@@ -113,6 +112,7 @@ export function PlantingCreateForm({
 
   return (
     <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
+      <FormError error={fieldsQuery.error ?? cropTypesQuery.error} />
       {lockedField ? (
         <Input label="Tarla" value={lockedField.name} disabled />
       ) : (

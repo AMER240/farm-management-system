@@ -19,6 +19,8 @@ import { useCanManage } from "@/lib/use-can-manage";
 import type { Paginated } from "@/types/common";
 import type { CropType, Field, Planting } from "@/types/crops";
 import type { Role } from "@/types/users";
+import { FormError } from "@/components/ui/form-error";
+import { usePlantingOptions } from "./use-planting-options";
 import { PlantingCreateForm } from "./planting-form";
 
 const PAGE_SIZE = 10;
@@ -90,8 +92,8 @@ export function PlantingsView({ role }: PlantingsViewProps) {
   const [isCreating, setIsCreating] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
-  const fieldsQuery = useApiQuery<Paginated<Field>>("/fields", { limit: 100 });
-  const cropTypesQuery = useApiQuery<Paginated<CropType>>("/crop-types", { limit: 100 });
+  const fieldsQuery = usePlantingOptions<Field>("/fields");
+  const cropTypesQuery = usePlantingOptions<CropType>("/crop-types");
 
   const dateRangeError =
     filters.from && filters.to && filters.from > filters.to
@@ -141,11 +143,12 @@ export function PlantingsView({ role }: PlantingsViewProps) {
       />
 
       <div className="rounded-lg border border-line bg-surface p-4">
+        <FormError error={fieldsQuery.error ?? cropTypesQuery.error} />
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           <Select
             label="Tarla"
             placeholder="Tümü"
-            options={(fieldsQuery.data?.items ?? []).map((f) => ({
+            options={fieldsQuery.items.map((f) => ({
               value: f.id,
               label: f.name,
             }))}
@@ -154,7 +157,7 @@ export function PlantingsView({ role }: PlantingsViewProps) {
           <Select
             label="Ürün türü"
             placeholder="Tümü"
-            options={(cropTypesQuery.data?.items ?? []).map((c) => ({
+            options={cropTypesQuery.items.map((c) => ({
               value: c.id,
               label: c.name,
             }))}
