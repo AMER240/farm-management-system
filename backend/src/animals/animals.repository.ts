@@ -9,6 +9,8 @@ import {
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
+export type AnimalTransaction = Pick<Prisma.TransactionClient, 'animal' | 'healthRecord'>;
+
 export interface AnimalFilter {
   type?: AnimalType;
   status?: AnimalStatus;
@@ -30,17 +32,23 @@ export interface AnimalData {
  * ANIMALS_REPOSITORY token; PrismaAnimalsRepository is the adapter.
  */
 export interface AnimalsRepository {
+  withAnimalLock<T>(id: string, work: (tx: AnimalTransaction) => Promise<T>): Promise<T>;
   findMany(filter: AnimalFilter, skip: number, take: number): Promise<[AnimalRow[], number]>;
-  findById(id: string): Promise<AnimalRow | null>;
+  findById(id: string, db?: AnimalTransaction): Promise<AnimalRow | null>;
   /** Throws a Prisma P2002 error when tagNumber is taken. */
   create(data: Omit<AnimalData, 'status'>): Promise<AnimalRow>;
   /**
    * Compare-and-set update: applies only if the status is still `expected`
    * (protects transitions against concurrent changes). Null when it changed.
    */
-  updateIfStatus(id: string, expected: AnimalStatus, data: AnimalData): Promise<AnimalRow | null>;
+  updateIfStatus(
+    tx: AnimalTransaction,
+    id: string,
+    expected: AnimalStatus,
+    data: AnimalData,
+  ): Promise<AnimalRow | null>;
   /** Oldest record date of the animal (health records), or null. */
-  earliestRecordDate(animalId: string): Promise<Date | null>;
+  earliestRecordDate(tx: AnimalTransaction, animalId: string): Promise<Date | null>;
 }
 
 export const ANIMALS_REPOSITORY = Symbol('ANIMALS_REPOSITORY');
@@ -66,8 +74,19 @@ export class PrismaAnimalsRepository implements AnimalsRepository {
     ]);
   }
 
-  findById(id: string): Promise<AnimalRow | null> {
-    return this.prisma.animal.findUnique({ where: { id } });
+  withAnimalLock<T>(id: string, work: (tx: AnimalTransaction) => Promise<T>): Promise<T> {
+    return this.prisma.$transaction(
+      async (tx) => {
+        // Serialize lifecycle and timeline changes before reading either table.
+        await tx.$queryRaw`SELECT id FROM "Animal" WHERE id = ${id}::uuid FOR UPDATE`;
+        return work(tx);
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+    );
+  }
+
+  findById(id: string, db: AnimalTransaction = this.prisma): Promise<AnimalRow | null> {
+    return db.animal.findUnique({ where: { id } });
   }
 
   create(data: Omit<AnimalData, 'status'>): Promise<AnimalRow> {
@@ -75,16 +94,17 @@ export class PrismaAnimalsRepository implements AnimalsRepository {
   }
 
   async updateIfStatus(
+    tx: AnimalTransaction,
     id: string,
     expected: AnimalStatus,
     data: AnimalData,
   ): Promise<AnimalRow | null> {
-    const res = await this.prisma.animal.updateMany({ where: { id, status: expected }, data });
-    return res.count === 1 ? this.findById(id) : null;
+    const res = await tx.animal.updateMany({ where: { id, status: expected }, data });
+    return res.count === 1 ? this.findById(id, tx) : null;
   }
 
-  async earliestRecordDate(animalId: string): Promise<Date | null> {
-    const agg = await this.prisma.healthRecord.aggregate({
+  async earliestRecordDate(tx: AnimalTransaction, animalId: string): Promise<Date | null> {
+    const agg = await tx.healthRecord.aggregate({
       where: { animalId },
       _min: { recordDate: true },
     });
@@ -114,10 +134,18 @@ export interface HealthRecordsRepository {
     take: number,
   ): Promise<[HealthRecord[], number]>;
   /** Null when the record does not exist or belongs to another animal. */
-  findForAnimal(animalId: string, recordId: string): Promise<HealthRecord | null>;
-  create(animalId: string, data: HealthRecordData): Promise<HealthRecord>;
-  update(recordId: string, data: Partial<HealthRecordData>): Promise<HealthRecord>;
-  delete(recordId: string): Promise<void>;
+  findForAnimal(
+    tx: AnimalTransaction,
+    animalId: string,
+    recordId: string,
+  ): Promise<HealthRecord | null>;
+  create(tx: AnimalTransaction, animalId: string, data: HealthRecordData): Promise<HealthRecord>;
+  update(
+    tx: AnimalTransaction,
+    recordId: string,
+    data: Partial<HealthRecordData>,
+  ): Promise<HealthRecord>;
+  delete(tx: AnimalTransaction, recordId: string): Promise<void>;
 }
 
 export const HEALTH_RECORDS_REPOSITORY = Symbol('HEALTH_RECORDS_REPOSITORY');
@@ -147,19 +175,27 @@ export class PrismaHealthRecordsRepository implements HealthRecordsRepository {
     ]);
   }
 
-  findForAnimal(animalId: string, recordId: string): Promise<HealthRecord | null> {
-    return this.prisma.healthRecord.findFirst({ where: { id: recordId, animalId } });
+  findForAnimal(
+    tx: AnimalTransaction,
+    animalId: string,
+    recordId: string,
+  ): Promise<HealthRecord | null> {
+    return tx.healthRecord.findFirst({ where: { id: recordId, animalId } });
   }
 
-  create(animalId: string, data: HealthRecordData): Promise<HealthRecord> {
-    return this.prisma.healthRecord.create({ data: { ...data, animalId } });
+  create(tx: AnimalTransaction, animalId: string, data: HealthRecordData): Promise<HealthRecord> {
+    return tx.healthRecord.create({ data: { ...data, animalId } });
   }
 
-  update(recordId: string, data: Partial<HealthRecordData>): Promise<HealthRecord> {
-    return this.prisma.healthRecord.update({ where: { id: recordId }, data });
+  update(
+    tx: AnimalTransaction,
+    recordId: string,
+    data: Partial<HealthRecordData>,
+  ): Promise<HealthRecord> {
+    return tx.healthRecord.update({ where: { id: recordId }, data });
   }
 
-  async delete(recordId: string): Promise<void> {
-    await this.prisma.healthRecord.delete({ where: { id: recordId } });
+  async delete(tx: AnimalTransaction, recordId: string): Promise<void> {
+    await tx.healthRecord.delete({ where: { id: recordId } });
   }
 }

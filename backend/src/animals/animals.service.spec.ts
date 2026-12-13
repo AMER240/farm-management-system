@@ -7,7 +7,7 @@ import {
   Prisma,
 } from '@prisma/client';
 import { parseDateOnly } from '../common/validation/date-only';
-import { AnimalsRepository } from './animals.repository';
+import { AnimalsRepository, AnimalTransaction } from './animals.repository';
 import { AnimalsService } from './animals.service';
 
 const ID = '11111111-1111-4111-8111-111111111111';
@@ -36,15 +36,18 @@ const uniqueViolation = () =>
 describe('AnimalsService', () => {
   let repo: jest.Mocked<AnimalsRepository>;
   let service: AnimalsService;
+  const tx = {} as AnimalTransaction;
 
   beforeEach(() => {
     repo = {
+      withAnimalLock: jest.fn(),
       findMany: jest.fn(),
       findById: jest.fn(),
       create: jest.fn(),
       updateIfStatus: jest.fn(),
       earliestRecordDate: jest.fn().mockResolvedValue(null),
     };
+    repo.withAnimalLock.mockImplementation((_id, work) => work(tx));
     service = new AnimalsService(repo);
     service.now = () => new Date('2026-12-13T10:00:00Z');
   });
@@ -108,6 +111,7 @@ describe('AnimalsService', () => {
     repo.updateIfStatus.mockResolvedValue(row({ status: AnimalStatus.SICK }));
     const res = await service.update(ID, { status: AnimalStatus.SICK });
     expect(repo.updateIfStatus).toHaveBeenCalledWith(
+      tx,
       ID,
       AnimalStatus.ACTIVE,
       expect.objectContaining({ status: AnimalStatus.SICK }),
@@ -144,6 +148,7 @@ describe('AnimalsService', () => {
     repo.updateIfStatus.mockResolvedValue(row({ name: 'Bella', status: AnimalStatus.SOLD }));
     await service.update(ID, { name: 'Bella', status: AnimalStatus.SOLD });
     expect(repo.updateIfStatus).toHaveBeenCalledWith(
+      tx,
       ID,
       AnimalStatus.ACTIVE,
       expect.objectContaining({ name: 'Bella', status: AnimalStatus.SOLD }),
