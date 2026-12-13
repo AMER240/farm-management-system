@@ -138,7 +138,7 @@ The permission matrix is defined in Section 7.12 as the project baseline. Before
 ### FR-10 Dashboard and Reports
 - Authorized users shall be able to view a summary of relevant farm operations.
 - The dashboard shall show total animals, animal counts by type, active planting cycles, low-stock items, pending tasks, and recent activities.
-- The system shall provide date-filtered animal production reports covering milk, eggs, and wool.
+- The system shall provide date-filtered animal production reports covering milk and eggs.
 - The system shall provide date-filtered harvest reports showing harvested crop quantities.
 - The system shall provide inventory reports showing current quantities and low-stock items.
 - The system shall provide employee task reports showing completed and overdue tasks by employee.
@@ -196,7 +196,8 @@ The animal type design should allow additional types to be introduced later. Gua
 The initial animal production records cover:
 - Milk — Liter (L), for cattle, sheep, and goats.
 - Eggs — Piece (pcs), for chickens.
-- Wool — Kilogram (kg), for sheep.
+
+Wool production is not included in the initial version. It may be considered as a future enhancement.
 
 Meat production and slaughter management are out of scope. If an animal is sold to a customer, the system may record the animal's status as SOLD; customer management and sales workflows are not included in this project baseline.
 
@@ -216,7 +217,7 @@ The initial system uses one shared inventory for the farm. Inventory items and s
 The initial dashboard indicators are total animals, animals by type, active planting cycles, low-stock items, pending tasks, and recent activities.
 
 The initial reports are:
-- Animal production by date range (milk, eggs, wool).
+- Animal production by date range (milk and eggs).
 - Harvest quantities by date range and crop.
 - Current inventory quantities and low-stock items.
 - Employee task completion and overdue tasks by employee.
