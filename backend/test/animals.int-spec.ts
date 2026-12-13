@@ -320,4 +320,103 @@ describe('BE-03 animals and health records (integration)', () => {
       ]),
     );
   });
+
+  describe('concurrent animal writes', () => {
+    // Queue real HTTP requests in a known order before releasing the parent row.
+    async function queue(id: string, first: request.Test, second: request.Test) {
+      const pending: Promise<request.Response>[] = [];
+      await prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM "Animal" WHERE id = ${id}::uuid FOR UPDATE`;
+        await tx.$queryRaw`SELECT id FROM "HealthRecord" WHERE "animalId" = ${id}::uuid FOR UPDATE`;
+        for (const write of [first, second]) {
+          pending.push(write.then((response) => response));
+          const deadline = Date.now() + 2000;
+          while (true) {
+            const waits = await tx.$queryRaw<{ pid: number }[]>`
+              SELECT DISTINCT pid FROM pg_locks WHERE NOT granted AND pid IN (
+                SELECT pid FROM pg_locks WHERE relation IN ('"Animal"'::regclass, '"HealthRecord"'::regclass)
+              )`;
+            if (waits.length === pending.length) break;
+            if (Date.now() >= deadline) throw new Error('Animal writes did not overlap');
+            await new Promise((resolve) => setTimeout(resolve, 10));
+          }
+        }
+      });
+      return (await Promise.all(pending)).map((r) => r.status);
+    }
+
+    const patch = (id: string, data: object) =>
+      api()
+        .patch('/api/v1/animals/' + id)
+        .set(as('manager'))
+        .send(data);
+    const add = (id: string) =>
+      api()
+        .post('/api/v1/animals/' + id + '/health-records')
+        .set(as('manager'))
+        .send({ diagnosis: 'Check', recordDate: '2024-01-01' });
+
+    it.each(['SOLD', 'DECEASED'])('rejects new records when %s wins', async (status) => {
+      const { id } = await createAnimal({ tagNumber: 'ARCH-' + status });
+      expect(await queue(id, patch(id, { status }), add(id))).toEqual([200, 409]);
+      expect(await prisma.healthRecord.count({ where: { animalId: id } })).toBe(0);
+    });
+
+    it('preserves the first record when archiving second', async () => {
+      const { id } = await createAnimal({ tagNumber: 'HISTORY' });
+      expect(await queue(id, add(id), patch(id, { status: 'SOLD' }))).toEqual([201, 200]);
+      const saved = await prisma.animal.findUniqueOrThrow({ where: { id } });
+      expect(saved.status).toBe('SOLD');
+      expect(await prisma.healthRecord.count({ where: { animalId: id } })).toBe(1);
+    });
+
+    it.each(['record', 'birth'])(
+      'keeps birth before the first record with %s first',
+      async (winner) => {
+        const { id } = await createAnimal({ tagNumber: 'DATE-' + winner });
+        const birth = patch(id, { birthDate: '2025-01-01' });
+        const record = add(id);
+        const recordFirst = winner === 'record';
+        const statuses = await queue(
+          id,
+          recordFirst ? record : birth,
+          recordFirst ? birth : record,
+        );
+        expect(statuses).toEqual(recordFirst ? [201, 400] : [200, 400]);
+        const saved = await prisma.animal.findUniqueOrThrow({ where: { id } });
+        expect(iso(saved.birthDate)).toBe(recordFirst ? '2023-04-15' : '2025-01-01');
+        expect(await prisma.healthRecord.count({ where: { animalId: id } })).toBe(
+          recordFirst ? 1 : 0,
+        );
+      },
+    );
+
+    it('validates a record correction against the updated birth date', async () => {
+      const { id } = await createAnimal({ tagNumber: 'CORRECT' });
+      const record = await prisma.healthRecord.create({
+        data: { animalId: id, diagnosis: 'Check', recordDate: new Date('2025-02-01') },
+      });
+      const correction = api()
+        .patch('/api/v1/animals/' + id + '/health-records/' + record.id)
+        .set(as('manager'))
+        .send({ recordDate: '2024-01-01' });
+      expect(await queue(id, patch(id, { birthDate: '2025-01-01' }), correction)).toEqual([
+        200, 400,
+      ]);
+      expect(
+        (await prisma.healthRecord.findUniqueOrThrow({ where: { id: record.id } })).recordDate,
+      ).toEqual(record.recordDate);
+    });
+
+    it('preserves an earlier detail edit when another field changes', async () => {
+      const { id } = await createAnimal({ tagNumber: 'DETAILS' });
+      expect(
+        await queue(id, patch(id, { name: 'Bella' }), patch(id, { tagNumber: 'NEW-TAG' })),
+      ).toEqual([200, 200]);
+      expect(await prisma.animal.findUniqueOrThrow({ where: { id } })).toMatchObject({
+        name: 'Bella',
+        tagNumber: 'NEW-TAG',
+      });
+    });
+  });
 });

@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { AnimalGender, AnimalStatus, AnimalType, HealthRecord } from '@prisma/client';
 import { parseDateOnly } from '../common/validation/date-only';
-import { HealthRecordsRepository } from './animals.repository';
+import { HealthRecordsRepository, AnimalTransaction } from './animals.repository';
 import { AnimalsService } from './animals.service';
 import { Animal } from './domain/animal';
 import { HealthRecordsService } from './health-records.service';
@@ -36,12 +36,16 @@ const record = (overrides: Partial<HealthRecord> = {}): HealthRecord => ({
 });
 
 describe('HealthRecordsService', () => {
-  let animals: { getDomainAnimal: jest.Mock };
+  const tx = {} as AnimalTransaction;
+  let animals: { getDomainAnimal: jest.Mock; withLockedAnimal: AnimalsService['withLockedAnimal'] };
   let repo: jest.Mocked<HealthRecordsRepository>;
   let service: HealthRecordsService;
 
   beforeEach(() => {
-    animals = { getDomainAnimal: jest.fn().mockResolvedValue(animal()) };
+    animals = {
+      getDomainAnimal: jest.fn().mockResolvedValue(animal()),
+      withLockedAnimal: async (id, work) => work(await animals.getDomainAnimal(id), tx),
+    };
     repo = {
       findMany: jest.fn().mockResolvedValue([[record()], 1]),
       findForAnimal: jest.fn().mockResolvedValue(record()),
@@ -76,7 +80,7 @@ describe('HealthRecordsService', () => {
       treatment: '',
       recordDate: '2026-12-13',
     });
-    expect(repo.create).toHaveBeenCalledWith(ANIMAL, {
+    expect(repo.create).toHaveBeenCalledWith(tx, ANIMAL, {
       diagnosis: 'Foot rot',
       treatment: null,
       recordDate: parseDateOnly('2026-12-13'),
@@ -102,7 +106,7 @@ describe('HealthRecordsService', () => {
       await service.update(ANIMAL, RECORD, { notes: 'x' });
       await service.remove(ANIMAL, RECORD);
       expect(repo.update).toHaveBeenCalled();
-      expect(repo.delete).toHaveBeenCalledWith(RECORD);
+      expect(repo.delete).toHaveBeenCalledWith(tx, RECORD);
     },
   );
 
@@ -112,7 +116,7 @@ describe('HealthRecordsService', () => {
       'Health record not found for this animal',
     );
     await expect(service.remove(OTHER_ANIMAL, RECORD)).rejects.toThrow(NotFoundException);
-    expect(repo.findForAnimal).toHaveBeenCalledWith(OTHER_ANIMAL, RECORD);
+    expect(repo.findForAnimal).toHaveBeenCalledWith(tx, OTHER_ANIMAL, RECORD);
     expect(repo.update).not.toHaveBeenCalled();
     expect(repo.delete).not.toHaveBeenCalled();
   });
@@ -122,7 +126,7 @@ describe('HealthRecordsService', () => {
       BadRequestException,
     );
     await service.update(ANIMAL, RECORD, { treatment: null });
-    expect(repo.update).toHaveBeenCalledWith(RECORD, {
+    expect(repo.update).toHaveBeenCalledWith(tx, RECORD, {
       diagnosis: undefined,
       treatment: null,
       recordDate: undefined,
@@ -132,6 +136,6 @@ describe('HealthRecordsService', () => {
 
   it('deletes a record of an active animal', async () => {
     await service.remove(ANIMAL, RECORD);
-    expect(repo.delete).toHaveBeenCalledWith(RECORD);
+    expect(repo.delete).toHaveBeenCalledWith(tx, RECORD);
   });
 });
