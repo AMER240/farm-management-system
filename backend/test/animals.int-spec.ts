@@ -321,6 +321,47 @@ describe('BE-03 animals and health records (integration)', () => {
     );
   });
 
+  describe('PATCH null validation', () => {
+    let animalUrl: string;
+    let recordUrl: string;
+
+    beforeAll(async () => {
+      const animal = await createAnimal({ tagNumber: 'PATCH-NULL', name: 'Bella' });
+      animalUrl = `/api/v1/animals/${animal.id}`;
+      const record = await api()
+        .post(`${animalUrl}/health-records`)
+        .set(as('manager'))
+        .send({ diagnosis: 'Check', recordDate: '2024-01-01', treatment: 'Rest', notes: 'Review' })
+        .expect(201);
+      recordUrl = `${animalUrl}/health-records/${record.body.id}`;
+    });
+
+    it.each(['tagNumber', 'type', 'birthDate', 'gender', 'status'])(
+      'rejects null animal %s',
+      async (field) => {
+        await api().patch(animalUrl).set(as('manager')).send({ [field]: null }).expect(400);
+      },
+    );
+
+    it.each(['diagnosis', 'recordDate'])('rejects null health record %s', async (field) => {
+      await api().patch(recordUrl).set(as('manager')).send({ [field]: null }).expect(400);
+    });
+
+    it('clears the animal name with null', async () => {
+      const res = await api().patch(animalUrl).set(as('manager')).send({ name: null }).expect(200);
+      expect(res.body.name).toBeNull();
+    });
+
+    it('clears treatment and notes with null', async () => {
+      const res = await api()
+        .patch(recordUrl)
+        .set(as('manager'))
+        .send({ treatment: null, notes: null })
+        .expect(200);
+      expect(res.body).toMatchObject({ treatment: null, notes: null });
+    });
+  });
+
   describe('concurrent animal writes', () => {
     // Queue real HTTP requests in a known order before releasing the parent row.
     async function queue(id: string, first: request.Test, second: request.Test) {

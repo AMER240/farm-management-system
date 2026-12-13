@@ -42,7 +42,7 @@ export class UpdateHealthRecordDto {
   @IsString()
   @IsNotEmpty()
   @MaxLength(200)
-  @IsOptional()
+  @ValidateIf((_o, value) => value !== undefined)
   diagnosis?: string;
 
   @ApiPropertyOptional({ nullable: true, maxLength: 1000, description: 'null clears it' })
@@ -55,7 +55,7 @@ export class UpdateHealthRecordDto {
 
   @ApiPropertyOptional({ example: '2026-12-11' })
   @IsDateOnly()
-  @IsOptional()
+  @ValidateIf((_o, value) => value !== undefined)
   recordDate?: string;
 
   @ApiPropertyOptional({ nullable: true, maxLength: 2000, description: 'null clears it' })
