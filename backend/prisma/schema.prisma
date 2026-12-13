@@ -260,7 +260,8 @@ model Animal {
   createdAt DateTime     @default(now())
   updatedAt DateTime     @updatedAt
 
-  healthRecords HealthRecord[]
+  healthRecords     HealthRecord[]
+  productionRecords ProductionRecord[]
 
   @@index([type])
   @@index([status])
@@ -279,4 +280,39 @@ model HealthRecord {
   animal Animal @relation(fields: [animalId], references: [id], onDelete: Restrict)
 
   @@index([animalId, recordDate])
+}
+
+// ---------------------------------------------------------------------------
+// BE-04 Animal production
+// ---------------------------------------------------------------------------
+
+enum ProductType {
+  MILK
+  EGGS
+}
+
+enum ProductionUnit {
+  LITER
+  PIECE
+}
+
+/// One production entry for one animal. The unit is fixed by the product
+/// (MILK -> LITER, EGGS -> PIECE) and EGGS are whole numbers; both rules are
+/// also enforced by CHECK constraints in the migration.
+model ProductionRecord {
+  id          String         @id @default(uuid()) @db.Uuid
+  animalId    String         @db.Uuid
+  productType ProductType
+  /// Always > 0 (CHECK constraint in migration)
+  quantity    Decimal        @db.Decimal(12, 3)
+  unit        ProductionUnit
+  recordDate  DateTime       @db.Date
+  notes       String?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  animal Animal @relation(fields: [animalId], references: [id], onDelete: Restrict)
+
+  @@index([animalId, recordDate])
+  @@index([recordDate])
 }

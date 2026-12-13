@@ -34,7 +34,7 @@ describe('Farm API (integration)', () => {
 
   async function truncateAll(): Promise<void> {
     await prisma.$executeRawUnsafe(
-      'TRUNCATE "HealthRecord","Animal","TaskComment","Task","StockMovement","InventoryItem","Harvest","Planting","CropType","Field","User" CASCADE',
+      'TRUNCATE "ProductionRecord","HealthRecord","Animal","TaskComment","Task","StockMovement","InventoryItem","Harvest","Planting","CropType","Field","User" CASCADE',
     );
   }
 

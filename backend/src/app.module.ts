@@ -7,6 +7,7 @@ import { validateEnv } from './config/env.validation';
 import { CropsModule } from './crops/crops.module';
 import { HealthController } from './health/health.controller';
 import { InventoryModule } from './inventory/inventory.module';
+import { ProductionModule } from './production/production.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { ReportsModule } from './reports/reports.module';
 import { TasksModule } from './tasks/tasks.module';
@@ -20,6 +21,7 @@ import { UsersModule } from './users/users.module';
     AuthModule,
     UsersModule,
     AnimalsModule,
+    ProductionModule,
     CropsModule,
     InventoryModule,
     TasksModule,

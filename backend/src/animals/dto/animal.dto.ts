@@ -60,14 +60,19 @@ export class UpdateAnimalDto {
   @IsOptional()
   name?: string | null;
 
-  @ApiPropertyOptional({ enum: AnimalType })
+  @ApiPropertyOptional({
+    enum: AnimalType,
+    example: AnimalType.GOAT,
+    description: 'Fixed once the animal has production records (409)',
+  })
   @IsEnum(AnimalType)
   @ValidateIf((_o, value) => value !== undefined)
   type?: AnimalType;
 
   @ApiPropertyOptional({
     example: '2023-04-15',
-    description: 'YYYY-MM-DD, not in the future and not after the first health record',
+    description:
+      'YYYY-MM-DD, not in the future and not after the first health or production record',
   })
   @IsDateOnly()
   @ValidateIf((_o, value) => value !== undefined)

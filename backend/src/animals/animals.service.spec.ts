@@ -46,6 +46,7 @@ describe('AnimalsService', () => {
       create: jest.fn(),
       updateIfStatus: jest.fn(),
       earliestRecordDate: jest.fn().mockResolvedValue(null),
+      hasProductionRecords: jest.fn().mockResolvedValue(false),
     };
     repo.withAnimalLock.mockImplementation((_id, work) => work(tx));
     service = new AnimalsService(repo);
@@ -161,6 +162,23 @@ describe('AnimalsService', () => {
     await expect(service.update(ID, { birthDate: '2025-02-01' })).rejects.toThrow(
       BadRequestException,
     );
+  });
+
+  it('fixes the type once production exists, checked inside the lock', async () => {
+    repo.findById.mockResolvedValue(row());
+    repo.hasProductionRecords.mockResolvedValue(true);
+    await expect(service.update(ID, { type: AnimalType.GOAT })).rejects.toThrow(
+      /once production records exist/,
+    );
+    expect(repo.hasProductionRecords).toHaveBeenCalledWith(tx, ID);
+    expect(repo.updateIfStatus).not.toHaveBeenCalled();
+  });
+
+  it('does not look up production when the type is unchanged', async () => {
+    repo.findById.mockResolvedValue(row());
+    repo.updateIfStatus.mockResolvedValue(row({ name: 'Bella' }));
+    await service.update(ID, { name: 'Bella', type: AnimalType.COW });
+    expect(repo.hasProductionRecords).not.toHaveBeenCalled();
   });
 
   it('maps a duplicate tag on update to 409', async () => {

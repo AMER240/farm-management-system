@@ -29,7 +29,7 @@ describe('BE-03 animals and health records (integration)', () => {
   const api = () => request(app.getHttpServer());
   const as = (who: Who) => ({ Authorization: `Bearer ${tokens[who]}` });
   const truncateAll = () =>
-    prisma.$executeRawUnsafe('TRUNCATE "HealthRecord","Animal","User" CASCADE');
+    prisma.$executeRawUnsafe('TRUNCATE "ProductionRecord","HealthRecord","Animal","User" CASCADE');
 
   const createAnimal = async (body: Record<string, unknown>): Promise<AnimalBody> => {
     const res = await api()
@@ -339,12 +339,20 @@ describe('BE-03 animals and health records (integration)', () => {
     it.each(['tagNumber', 'type', 'birthDate', 'gender', 'status'])(
       'rejects null animal %s',
       async (field) => {
-        await api().patch(animalUrl).set(as('manager')).send({ [field]: null }).expect(400);
+        await api()
+          .patch(animalUrl)
+          .set(as('manager'))
+          .send({ [field]: null })
+          .expect(400);
       },
     );
 
     it.each(['diagnosis', 'recordDate'])('rejects null health record %s', async (field) => {
-      await api().patch(recordUrl).set(as('manager')).send({ [field]: null }).expect(400);
+      await api()
+        .patch(recordUrl)
+        .set(as('manager'))
+        .send({ [field]: null })
+        .expect(400);
     });
 
     it('clears the animal name with null', async () => {

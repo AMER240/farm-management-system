@@ -30,7 +30,7 @@ Default: `to` = today, `from` = `to − 29 days` (last 30 days). `from > to` or 
       { "status": "CANCELLED", "count": 0 }
     ]
   },
-  "production": { "totals": [{ "product": "EGG", "unit": "PIECE", "quantity": "30" }, { "product": "MILK", "unit": "LITER", "quantity": "120.5" }] },
+  "production": { "totals": [{ "product": "EGGS", "unit": "PIECE", "quantity": "30" }, { "product": "MILK", "unit": "LITER", "quantity": "120.5" }] },
   "harvest": { "totalKg": "1500.25", "count": 2 },
   "inventory": {
     "lowStockCount": 1,
@@ -79,13 +79,7 @@ Animals and production data come through two ports so reports do not depend on t
 - `src/reports/ports/production-report.source.ts` → `ProductionReportSource { totals(from, to); daily(from, to) }`
   (`from`/`to` are inclusive UTC dates; aggregate with Prisma `groupBy`, group by product **and** unit).
 
-BE-03 provides `PrismaAnimalReportSource` (`src/animals/animal-report.source.ts`); production
-still uses `EmptyProductionReportSource` until BE-04. Animal totals include archived animals
-(see `byStatus`). Until a module exists, its `Empty*` implementation returns no data. To connect, implement the
-interface in the animals/production module, export it, and replace the provider in
-`src/reports/reports.module.ts`:
-
-```ts
-{ provide: ANIMAL_REPORT_SOURCE, useExisting: PrismaAnimalReportSource },
-{ provide: PRODUCTION_REPORT_SOURCE, useExisting: PrismaProductionReportSource },
-```
+BE-03 provides `PrismaAnimalReportSource` (`src/animals/animal-report.source.ts`); animal totals
+include archived animals (see `byStatus`). BE-04 provides `PrismaProductionReportSource`: `ReportsModule`
+imports `ProductionModule`, which exports `PRODUCTION_REPORT_SOURCE`
+(see [production](production.md#aggregation-contract-for-be-08-reports); `product` is `MILK` or `EGGS`).

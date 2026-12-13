@@ -41,7 +41,7 @@ describe('BE-02 auth and users (integration)', () => {
       .send({ email, password: demoPassword, name, role });
 
   const clearDatabase = () =>
-    prisma.$executeRaw`TRUNCATE "User", "Field", "CropType", "InventoryItem", "Animal" CASCADE`;
+    prisma.$executeRaw`TRUNCATE "User", "Field", "CropType", "InventoryItem", "ProductionRecord", "Animal" CASCADE`;
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();

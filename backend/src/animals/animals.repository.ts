@@ -9,7 +9,11 @@ import {
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
-export type AnimalTransaction = Pick<Prisma.TransactionClient, 'animal' | 'healthRecord'>;
+/** Tables a locked animal transaction may touch (BE-03 health, BE-04 production). */
+export type AnimalTransaction = Pick<
+  Prisma.TransactionClient,
+  'animal' | 'healthRecord' | 'productionRecord'
+>;
 
 export interface AnimalFilter {
   type?: AnimalType;
@@ -47,8 +51,10 @@ export interface AnimalsRepository {
     expected: AnimalStatus,
     data: AnimalData,
   ): Promise<AnimalRow | null>;
-  /** Oldest record date of the animal (health records), or null. */
+  /** Oldest record date of the animal (health and production records), or null. */
   earliestRecordDate(tx: AnimalTransaction, animalId: string): Promise<Date | null>;
+  /** True when the animal has at least one production record (BE-04). */
+  hasProductionRecords(tx: AnimalTransaction, animalId: string): Promise<boolean>;
 }
 
 export const ANIMALS_REPOSITORY = Symbol('ANIMALS_REPOSITORY');
@@ -104,11 +110,24 @@ export class PrismaAnimalsRepository implements AnimalsRepository {
   }
 
   async earliestRecordDate(tx: AnimalTransaction, animalId: string): Promise<Date | null> {
-    const agg = await tx.healthRecord.aggregate({
+    const where = { animalId };
+    const _min = { recordDate: true } as const;
+    const [health, production] = await Promise.all([
+      tx.healthRecord.aggregate({ where, _min }),
+      tx.productionRecord.aggregate({ where, _min }),
+    ]);
+    const dates = [health._min.recordDate, production._min.recordDate].filter(
+      (d): d is Date => d !== null,
+    );
+    return dates.length ? new Date(Math.min(...dates.map((d) => d.getTime()))) : null;
+  }
+
+  async hasProductionRecords(tx: AnimalTransaction, animalId: string): Promise<boolean> {
+    const found = await tx.productionRecord.findFirst({
       where: { animalId },
-      _min: { recordDate: true },
+      select: { id: true },
     });
-    return agg._min.recordDate;
+    return found !== null;
   }
 }
 

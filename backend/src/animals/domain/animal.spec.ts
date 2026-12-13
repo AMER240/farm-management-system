@@ -124,3 +124,24 @@ describe('Animal domain: dates and details', () => {
     );
   });
 });
+
+describe('Animal type changes and production history', () => {
+  const cow = () => Animal.fromPersistence(props({ type: AnimalType.COW }));
+
+  it('fixes the type once production records exist', () => {
+    expect(() => cow().updateDetails({ type: AnimalType.CHICKEN }, today, null, true)).toThrow(
+      ConflictException,
+    );
+    expect(() => cow().updateDetails({ type: AnimalType.GOAT }, today, null, true)).toThrow(
+      /once production records exist/,
+    );
+  });
+
+  it('allows the same type, other fields, or any type without production', () => {
+    expect(() => cow().updateDetails({ type: AnimalType.COW }, today, null, true)).not.toThrow();
+    expect(() => cow().updateDetails({ name: 'Bella' }, today, null, true)).not.toThrow();
+    const animal = cow();
+    animal.updateDetails({ type: AnimalType.CHICKEN }, today, null, false);
+    expect(animal.type).toBe(AnimalType.CHICKEN);
+  });
+});
