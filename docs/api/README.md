@@ -16,6 +16,6 @@ Shared rules for every endpoint:
 | 401 | Missing or invalid token |
 | 403 | Role not allowed (e.g. WORKER writing animals), or a WORKER touching a task that is not theirs |
 | 404 | Resource (or referenced field / crop type / item / assignee / parent animal) not found |
-| 409 | Business conflict (duplicate name, active planting exists, insufficient stock, invalid transition) |
+| 409 | Business conflict (duplicate name, active planting exists, insufficient stock, invalid transition, production for a sold/deceased animal) |
 
-Module docs: [auth and users](auth-users.md) · [animals and health](animals.md) · [crops](crops.md) · [inventory](inventory.md) · [tasks](tasks.md) · [reports](reports.md)
+Module docs: [auth and users](auth-users.md) · [animals and health](animals.md) · [production](production.md) · [crops](crops.md) · [inventory](inventory.md) · [tasks](tasks.md) · [reports](reports.md)

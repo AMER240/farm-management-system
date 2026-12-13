@@ -29,7 +29,7 @@ describe('BE-03 animals and health records (integration)', () => {
   const api = () => request(app.getHttpServer());
   const as = (who: Who) => ({ Authorization: `Bearer ${tokens[who]}` });
   const truncateAll = () =>
-    prisma.$executeRawUnsafe('TRUNCATE "HealthRecord","Animal","User" CASCADE');
+    prisma.$executeRawUnsafe('TRUNCATE "ProductionRecord","HealthRecord","Animal","User" CASCADE');
 
   const createAnimal = async (body: Record<string, unknown>): Promise<AnimalBody> => {
     const res = await api()
