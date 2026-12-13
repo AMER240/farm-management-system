@@ -114,6 +114,7 @@ The exact permission matrix must be confirmed against the backend authorization 
 
 ### FR-08 Inventory
 - Authorized users shall be able to maintain inventory items with category, unit, current quantity, and minimum quantity.
+- The initial system shall use one shared inventory for the farm; separate warehouses and inter-warehouse transfers are out of scope.
 - The system shall record stock-in and stock-out movements with quantity, reason, actor, and resulting balance.
 - The system shall prevent stock from becoming negative.
 - The system shall identify items at or below their configured minimum quantity.
@@ -196,7 +197,10 @@ A single planting cycle may have multiple harvest events. Each event is recorded
 ### 7.5 Field Planting Restriction
 Each field may have only one active planting cycle at a time. A new cycle may start only after the existing cycle has been completed or closed. Managing subdivisions/plots within a field is outside the initial project scope.
 
-### 7.6 Role Permission Baseline
+### 7.6 Inventory Location Model
+The initial system uses one shared inventory for the farm. Inventory items and stock movements are not assigned to separate warehouses or storage locations. Multi-warehouse management and stock transfers between locations are outside the initial project scope.
+
+### 7.7 Role Permission Baseline
 The initial role permission matrix is:
 
 | Capability | ADMIN | MANAGER | WORKER |
@@ -226,14 +230,13 @@ This is the confirmed project permission baseline. Backend guards and authorizat
 10. The system uses PostgreSQL as its relational database.
 11. The backend is implemented with NestJS; the frontend uses Next.js and React.
 12. The project is delivered by a five-person team within an eight-week academic schedule.
-13. Role permissions must follow the confirmed baseline in Section 7.6 and be enforced by the backend.
+13. Role permissions must follow the confirmed baseline in Section 7.7 and be enforced by the backend.
 
 ## 9. Assumptions and Items Requiring Confirmation
 
 The following points are provisional and must be confirmed with the team, instructor, and implemented code:
 
 - The final required animal attributes and whether additional livestock types are needed.
-- Whether the farm has one location and one inventory, or requires multiple storage locations.
 - Exact report metrics and date-range limits.
 - Whether the instructor expects any additional diagrams or report sections beyond the supplied evaluation rubric.
 
