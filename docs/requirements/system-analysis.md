@@ -130,7 +130,11 @@ The exact permission matrix must be confirmed against the backend authorization 
 
 ### FR-10 Dashboard and Reports
 - Authorized users shall be able to view a summary of relevant farm operations.
-- The system shall provide date-filtered production and harvest reports.
+- The dashboard shall show total animals, animal counts by type, active planting cycles, low-stock items, pending tasks, and recent activities.
+- The system shall provide date-filtered animal production reports covering milk, eggs, and wool.
+- The system shall provide date-filtered harvest reports showing harvested crop quantities.
+- The system shall provide inventory reports showing current quantities and low-stock items.
+- The system shall provide employee task reports showing completed and overdue tasks by employee.
 - Reports shall distinguish categories and units and shall not sum incompatible units.
 - Empty datasets and invalid date ranges shall be handled clearly.
 
@@ -200,7 +204,18 @@ Each field may have only one active planting cycle at a time. A new cycle may st
 ### 7.6 Inventory Location Model
 The initial system uses one shared inventory for the farm. Inventory items and stock movements are not assigned to separate warehouses or storage locations. Multi-warehouse management and stock transfers between locations are outside the initial project scope.
 
-### 7.7 Role Permission Baseline
+### 7.7 Dashboard and Reporting Baseline
+The initial dashboard indicators are total animals, animals by type, active planting cycles, low-stock items, pending tasks, and recent activities.
+
+The initial reports are:
+- Animal production by date range (milk, eggs, wool).
+- Harvest quantities by date range and crop.
+- Current inventory quantities and low-stock items.
+- Employee task completion and overdue tasks by employee.
+
+Financial, sales, and profitability reports are outside the initial scope.
+
+### 7.8 Role Permission Baseline
 The initial role permission matrix is:
 
 | Capability | ADMIN | MANAGER | WORKER |
@@ -230,14 +245,13 @@ This is the confirmed project permission baseline. Backend guards and authorizat
 10. The system uses PostgreSQL as its relational database.
 11. The backend is implemented with NestJS; the frontend uses Next.js and React.
 12. The project is delivered by a five-person team within an eight-week academic schedule.
-13. Role permissions must follow the confirmed baseline in Section 7.7 and be enforced by the backend.
+13. Role permissions must follow the confirmed baseline in Section 7.8 and be enforced by the backend.
 
 ## 9. Assumptions and Items Requiring Confirmation
 
 The following points are provisional and must be confirmed with the team, instructor, and implemented code:
 
 - The final required animal attributes and whether additional livestock types are needed.
-- Exact report metrics and date-range limits.
 - Whether the instructor expects any additional diagrams or report sections beyond the supplied evaluation rubric.
 
 ## 10. Acceptance Criteria
