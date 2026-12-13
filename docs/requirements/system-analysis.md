@@ -196,6 +196,22 @@ A single planting cycle may have multiple harvest events. Each event is recorded
 ### 7.5 Field Planting Restriction
 Each field may have only one active planting cycle at a time. A new cycle may start only after the existing cycle has been completed or closed. Managing subdivisions/plots within a field is outside the initial project scope.
 
+### 7.6 Role Permission Baseline
+The initial role permission matrix is:
+
+| Capability | ADMIN | MANAGER | WORKER |
+|---|---|---|---|
+| User management | Full access | No access | No access |
+| Animal management | Full access | Manage | View |
+| Animal health records | Full access | Manage | View |
+| Animal production | Full access | Manage | View |
+| Fields and crops | Full access | Manage | View |
+| Inventory | Full access | Manage | View |
+| Employee tasks | Full access | Manage and assign | View and update own assigned tasks; add comments |
+| Dashboard and reports | Full access | View | No access |
+
+This is the confirmed project permission baseline. Backend guards and authorization logic must enforce these permissions; frontend restrictions alone are insufficient. If implementation differs, document and review the discrepancy rather than silently changing this baseline.
+
 ## 8. Business Rules and Constraints
 
 1. User roles are ADMIN, MANAGER, and WORKER.
@@ -210,13 +226,13 @@ Each field may have only one active planting cycle at a time. A new cycle may st
 10. The system uses PostgreSQL as its relational database.
 11. The backend is implemented with NestJS; the frontend uses Next.js and React.
 12. The project is delivered by a five-person team within an eight-week academic schedule.
+13. Role permissions must follow the confirmed baseline in Section 7.6 and be enforced by the backend.
 
 ## 9. Assumptions and Items Requiring Confirmation
 
 The following points are provisional and must be confirmed with the team, instructor, and implemented code:
 
 - The final required animal attributes and whether additional livestock types are needed.
-- Exact ADMIN/MANAGER/WORKER permission matrix for each module.
 - Whether the farm has one location and one inventory, or requires multiple storage locations.
 - Exact report metrics and date-range limits.
 - Whether the instructor expects any additional diagrams or report sections beyond the supplied evaluation rubric.
