@@ -105,7 +105,8 @@ The exact permission matrix must be confirmed against the backend authorization 
 ### FR-07 Planting and Harvest
 - Authorized users shall be able to create and update planting cycles linked to a field and crop type.
 - A planting shall record planting date, expected harvest date, status, and optional notes.
-- The system shall record harvest events linked to a planting cycle, including date and quantity.
+- The system shall support multiple harvest events linked to a single planting cycle.
+- Each harvest event shall record its own date and quantity, allowing the system to calculate the total harvested quantity for the planting cycle.
 - The system shall validate positive area/quantity values and valid date relationships.
 - The system shall prevent conflicting active planting cycles on the same field according to the agreed business rule.
 
@@ -187,6 +188,9 @@ Meat production and slaughter management are out of scope. If an animal is sold 
 ### 7.3 Health Record Lifecycle
 Health records may be corrected/updated by authorized users, but must not be permanently deleted through normal application workflows. Archiving/soft deletion should preserve historical traceability.
 
+### 7.4 Harvest Lifecycle
+A single planting cycle may have multiple harvest events. Each event is recorded independently with its own date and quantity, and the planting cycle may report the accumulated harvest quantity.
+
 ## 8. Business Rules and Constraints
 
 1. User roles are ADMIN, MANAGER, and WORKER.
@@ -208,7 +212,6 @@ The following points are provisional and must be confirmed with the team, instru
 
 - Whether a field can have only one active planting at a time, and the exact statuses considered active.
 - The final required animal attributes and whether additional livestock types are needed.
-- Whether harvest records support multiple harvests per planting cycle.
 - Exact ADMIN/MANAGER/WORKER permission matrix for each module.
 - Whether the farm has one location and one inventory, or requires multiple storage locations.
 - Exact report metrics and date-range limits.
