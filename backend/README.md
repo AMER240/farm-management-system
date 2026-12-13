@@ -1,7 +1,7 @@
 # Farm Management System – Backend
 
-NestJS + Prisma + PostgreSQL REST API. All routes are under `/api/v1` (except `GET /health`).
-Swagger UI: `http://localhost:3000/docs` (JSON: `/docs-json`).
+NestJS + Prisma + PostgreSQL REST API. Module routes use the `/api/v1` prefix.
+`GET /health` and Swagger at `/docs` are public.
 
 ## Modules in this branch
 
@@ -14,34 +14,68 @@ Swagger UI: `http://localhost:3000/docs` (JSON: `/docs-json`).
 
 API details and JSON examples for the frontend: [`docs/api`](../docs/api).
 
-> **Shared foundation (to reconcile with BE-01 / BE-02).** Because `develop` had no backend
-> yet, this branch contains a minimal foundation so the modules can build and be tested:
-> config validation, `PrismaModule`, `GET /health`, Swagger, a global `ValidationPipe`, a CORS
-> allowlist, and **token verification only** (`JwtAuthGuard`, `RolesGuard`, `@Roles`, `@CurrentUser`,
-> `@Public`). Login, token issuing and user management belong to BE-02. The JWT payload contract is
+> The shared foundation includes JWT verification for protected routes. The payload is
 > `{ sub: <userId>, role: 'ADMIN' | 'MANAGER' | 'WORKER' }` signed with `JWT_SECRET`.
+> Login, token issuing and user management belong to BE-02.
 
 ## Setup
 
+Use Node.js 22 with npm and start Docker with the Compose plugin available. Start in the repository root.
+
 ```bash
+node --version
+npm --version
+docker compose version
 cd backend
-cp .env.example .env          # set DATABASE_URL, JWT_SECRET, SEED_DEMO_PASSWORD
+cp .env.example .env
+node -p 'require("node:crypto").randomBytes(32).toString("hex")'
+```
+
+Set `JWT_SECRET` in `backend/.env` to the generated value and choose a `SEED_DEMO_PASSWORD`.
+The provided `DATABASE_URL` matches the local Compose database. If port 5432 is already in use,
+change both `POSTGRES_PORT` and the port in `DATABASE_URL`. The API listens on `PORT` (3000 by
+default) and uses `JWT_EXPIRES_IN` (default `1d`). List allowed frontend origins in `CORS_ORIGIN`,
+separated by commas, for example `http://localhost:3001,https://farm.example`. A blank list disables CORS.
+
+Run the setup commands from `backend/`.
+
+```bash
+docker compose up -d --wait db
 npm ci
-npm run prisma:deploy         # apply migrations (or: npm run prisma:migrate in development)
-npm run prisma:seed           # demo users, crop types, fields, inventory items
+npm exec -- prisma validate
+npm run prisma:generate
+npm run prisma:deploy
+npm run prisma:seed
 npm run start:dev
 ```
 
+Open [Swagger UI](http://localhost:3000/docs) or run `curl -fsS http://localhost:3000/health`
+from another terminal to see `{"status":"ok"}`. Swagger JSON is at `/docs-json`.
+Use your configured API port if you changed `PORT`.
+
+The seed creates `admin@farm.local`, `manager@farm.local`, and `worker@farm.local` with the
+chosen password, plus demo crop types, fields, and inventory items. Reruns preserve existing
+records and passwords. All modules share `prisma/schema.prisma` and `prisma/migrations/`.
+
 ## Tests
+
+Run the checks from `backend/`.
 
 ```bash
 npm run lint
 npm run build
-npm test                      # unit tests (business rules, permissions matrix, validation)
+npm test -- --runInBand
+```
 
-# Integration tests: real HTTP + PostgreSQL. ALL TABLES ARE TRUNCATED – use a throwaway database.
-DATABASE_URL=postgresql://user:pass@localhost:5432/farm_test npm run prisma:deploy
-DATABASE_URL=postgresql://user:pass@localhost:5432/farm_test npm run test:int
+Integration tests truncate application tables. They require an explicit `TEST_DATABASE_URL`
+whose database name ends in `_test`. Run the first command once to create the disposable database
+and use your configured host port in the URL below.
+
+```bash
+docker compose exec -T db createdb -U farm farm_management_test
+farm_test_url='postgresql://farm:farm@127.0.0.1:5432/farm_management_test?schema=public'
+DATABASE_URL="$farm_test_url" npm run prisma:deploy
+TEST_DATABASE_URL="$farm_test_url" npm run test:int
 ```
 
 The integration suite covers: one active planting per field under 5 concurrent requests,

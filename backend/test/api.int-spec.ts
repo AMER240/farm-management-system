@@ -1,9 +1,8 @@
 /**
  * End-to-end tests against a real PostgreSQL database.
  *
- *   DATABASE_URL=postgresql://...  npm run prisma:deploy && npm run test:int
- *
- * WARNING: every table is truncated. Point DATABASE_URL at a disposable database.
+ * The suite truncates application tables. See the backend README for setting up
+ * a disposable database and passing its URL through TEST_DATABASE_URL.
  */
 import { INestApplication } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
