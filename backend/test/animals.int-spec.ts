@@ -1,0 +1,323 @@
+/**
+ * BE-03 animals and health records against a real PostgreSQL database.
+ * Truncates application tables: use a disposable TEST_DATABASE_URL.
+ */
+import { INestApplication } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { Test } from '@nestjs/testing';
+import { Role } from '@prisma/client';
+import { randomUUID } from 'crypto';
+import request from 'supertest';
+import { AppModule } from '../src/app.module';
+import { configureApp } from '../src/app.setup';
+import { PrismaService } from '../src/prisma/prisma.service';
+
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+const daysFromToday = (n: number) => {
+  const now = new Date();
+  return iso(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + n)));
+};
+
+type Who = 'admin' | 'manager' | 'worker';
+type AnimalBody = { id: string; tagNumber: string; status: string; isArchived: boolean };
+
+describe('BE-03 animals and health records (integration)', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  const tokens = {} as Record<Who, string>;
+
+  const api = () => request(app.getHttpServer());
+  const as = (who: Who) => ({ Authorization: `Bearer ${tokens[who]}` });
+  const truncateAll = () =>
+    prisma.$executeRawUnsafe('TRUNCATE "HealthRecord","Animal","User" CASCADE');
+
+  const createAnimal = async (body: Record<string, unknown>): Promise<AnimalBody> => {
+    const res = await api()
+      .post('/api/v1/animals')
+      .set(as('manager'))
+      .send({ type: 'COW', gender: 'FEMALE', birthDate: '2023-04-15', ...body })
+      .expect(201);
+    return res.body as AnimalBody;
+  };
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = moduleRef.createNestApplication();
+    configureApp(app);
+    await app.init();
+    prisma = app.get(PrismaService);
+    const jwt = app.get(JwtService);
+    await truncateAll();
+    for (const [who, role] of [
+      ['admin', Role.ADMIN],
+      ['manager', Role.MANAGER],
+      ['worker', Role.WORKER],
+    ] as const) {
+      const u = await prisma.user.create({
+        data: { email: `${who}@animals.test`, fullName: who, passwordHash: 'x', role },
+      });
+      tokens[who] = await jwt.signAsync({ sub: u.id, role });
+    }
+  });
+
+  afterAll(async () => {
+    if (!app) return;
+    try {
+      if (prisma) await truncateAll();
+    } finally {
+      await app.close();
+    }
+  });
+
+  describe('animals', () => {
+    let cow: AnimalBody;
+    let hen: AnimalBody;
+
+    beforeAll(async () => {
+      cow = await createAnimal({ tagNumber: ' tr-0001 ', name: 'Sarıkız' });
+      hen = await createAnimal({ tagNumber: 'TR-0100', type: 'CHICKEN' });
+      await createAnimal({ tagNumber: 'GB-0002', type: 'SHEEP', gender: 'MALE' });
+    });
+
+    it('creates ACTIVE animals with a normalised tag and the response contract', async () => {
+      const res = await api().get(`/api/v1/animals/${cow.id}`).set(as('worker')).expect(200);
+      expect(res.body).toEqual({
+        id: cow.id,
+        tagNumber: 'TR-0001',
+        name: 'Sarıkız',
+        type: 'COW',
+        birthDate: '2023-04-15',
+        gender: 'FEMALE',
+        status: 'ACTIVE',
+        isArchived: false,
+        createdAt: expect.any(String),
+        updatedAt: expect.any(String),
+      });
+    });
+
+    it('lets WORKER read but not write', async () => {
+      await api().get('/api/v1/animals').set(as('worker')).expect(200);
+      await api()
+        .post('/api/v1/animals')
+        .set(as('worker'))
+        .send({ tagNumber: 'W-1', type: 'COW', gender: 'FEMALE', birthDate: '2023-01-01' })
+        .expect(403);
+      await api()
+        .patch(`/api/v1/animals/${cow.id}`)
+        .set(as('worker'))
+        .send({ status: 'SICK' })
+        .expect(403);
+      await api().get('/api/v1/animals').expect(401);
+    });
+
+    it('rejects duplicate tags case-insensitively, future birth dates and bad input', async () => {
+      const dup = await api()
+        .post('/api/v1/animals')
+        .set(as('admin'))
+        .send({ tagNumber: 'Tr-0001', type: 'GOAT', gender: 'MALE', birthDate: '2023-01-01' })
+        .expect(409);
+      expect(dup.body.message).toBe('An animal with this tagNumber already exists');
+      await api()
+        .post('/api/v1/animals')
+        .set(as('admin'))
+        .send({ tagNumber: 'F-1', type: 'GOAT', gender: 'MALE', birthDate: daysFromToday(1) })
+        .expect(400);
+      await api()
+        .post('/api/v1/animals')
+        .set(as('admin'))
+        .send({ tagNumber: 'F-2', type: 'HORSE', gender: 'MALE', birthDate: '2023-02-30' })
+        .expect(400);
+      await api()
+        .patch(`/api/v1/animals/${hen.id}`)
+        .set(as('admin'))
+        .send({ tagNumber: 'tr-0001' })
+        .expect(409);
+    });
+
+    it('filters by type, status and tag with pagination', async () => {
+      const byType = await api().get('/api/v1/animals?type=CHICKEN').set(as('worker')).expect(200);
+      expect(byType.body.items.map((a: AnimalBody) => a.tagNumber)).toEqual(['TR-0100']);
+
+      const byTag = await api().get('/api/v1/animals?tag=tr-0&limit=1').set(as('worker'));
+      expect(byTag.body).toMatchObject({ total: 2, page: 1, limit: 1 });
+      expect(byTag.body.items[0].tagNumber).toBe('TR-0001');
+
+      const sick = await api().get('/api/v1/animals?status=SICK').set(as('worker')).expect(200);
+      expect(sick.body.total).toBe(0);
+
+      await api().get('/api/v1/animals?status=LOST').set(as('worker')).expect(400);
+      await api().get('/api/v1/animals?limit=101').set(as('worker')).expect(400);
+    });
+
+    it('returns 404 for unknown animals and 400 for malformed ids', async () => {
+      await api().get(`/api/v1/animals/${randomUUID()}`).set(as('worker')).expect(404);
+      await api().get('/api/v1/animals/not-a-uuid').set(as('worker')).expect(400);
+    });
+
+    it('follows the status life cycle and archives on SOLD', async () => {
+      const sheep = await createAnimal({ tagNumber: 'LC-1', type: 'SHEEP' });
+      const path = `/api/v1/animals/${sheep.id}`;
+      await api().patch(path).set(as('manager')).send({ status: 'SICK' }).expect(200);
+      await api().patch(path).set(as('manager')).send({ status: 'ACTIVE' }).expect(200);
+      const sold = await api().patch(path).set(as('manager')).send({ status: 'SOLD' }).expect(200);
+      expect(sold.body).toMatchObject({ status: 'SOLD', isArchived: true });
+
+      const back = await api().patch(path).set(as('admin')).send({ status: 'ACTIVE' }).expect(409);
+      expect(back.body.message).toContain('archived as SOLD');
+      await api().patch(path).set(as('admin')).send({ name: 'Late edit' }).expect(409);
+      // Animals are archived, never deleted.
+      await api().delete(path).set(as('admin')).expect(404);
+    });
+  });
+
+  describe('health records', () => {
+    let animal: AnimalBody;
+    let other: AnimalBody;
+    let base: string;
+
+    beforeAll(async () => {
+      animal = await createAnimal({ tagNumber: 'HR-1', birthDate: '2025-01-01' });
+      other = await createAnimal({ tagNumber: 'HR-2' });
+      base = `/api/v1/animals/${animal.id}/health-records`;
+    });
+
+    it('creates, lists newest first, updates and deletes records', async () => {
+      const first = await api()
+        .post(base)
+        .set(as('manager'))
+        .send({ diagnosis: ' Mastitis ', treatment: 'Antibiotics', recordDate: '2026-01-10' })
+        .expect(201);
+      expect(first.body).toMatchObject({
+        animalId: animal.id,
+        diagnosis: 'Mastitis',
+        treatment: 'Antibiotics',
+        recordDate: '2026-01-10',
+        notes: null,
+      });
+      await api()
+        .post(base)
+        .set(as('admin'))
+        .send({ diagnosis: 'Check-up', recordDate: daysFromToday(0) })
+        .expect(201);
+
+      const list = await api().get(base).set(as('worker')).expect(200);
+      expect(list.body.total).toBe(2);
+      expect(list.body.items.map((r: { diagnosis: string }) => r.diagnosis)).toEqual([
+        'Check-up',
+        'Mastitis',
+      ]);
+      const ranged = await api()
+        .get(`${base}?from=2026-01-01&to=2026-01-31`)
+        .set(as('worker'))
+        .expect(200);
+      expect(ranged.body.total).toBe(1);
+
+      const patched = await api()
+        .patch(`${base}/${first.body.id}`)
+        .set(as('manager'))
+        .send({ treatment: null, notes: 'Recovered' })
+        .expect(200);
+      expect(patched.body).toMatchObject({ treatment: null, notes: 'Recovered' });
+
+      await api().delete(`${base}/${first.body.id}`).set(as('manager')).expect(204);
+      await api().patch(`${base}/${first.body.id}`).set(as('manager')).send({}).expect(404);
+    });
+
+    it('lets WORKER read records but not write them', async () => {
+      await api()
+        .post(base)
+        .set(as('worker'))
+        .send({ diagnosis: 'x', recordDate: '2026-01-01' })
+        .expect(403);
+    });
+
+    it('rejects future dates, dates before birth and an unknown parent animal', async () => {
+      await api()
+        .post(base)
+        .set(as('manager'))
+        .send({ diagnosis: 'x', recordDate: daysFromToday(1) })
+        .expect(400);
+      await api()
+        .post(base)
+        .set(as('manager'))
+        .send({ diagnosis: 'x', recordDate: '2024-12-31' })
+        .expect(400);
+      await api()
+        .post(`/api/v1/animals/${randomUUID()}/health-records`)
+        .set(as('manager'))
+        .send({ diagnosis: 'x', recordDate: '2026-01-01' })
+        .expect(404);
+      await api()
+        .get(`/api/v1/animals/${randomUUID()}/health-records`)
+        .set(as('worker'))
+        .expect(404);
+    });
+
+    it('keeps records scoped to their own animal (nested ownership)', async () => {
+      const rec = await api()
+        .post(base)
+        .set(as('manager'))
+        .send({ diagnosis: 'Lameness', recordDate: '2026-02-01' })
+        .expect(201);
+      const foreign = `/api/v1/animals/${other.id}/health-records/${rec.body.id}`;
+      await api().patch(foreign).set(as('manager')).send({ notes: 'x' }).expect(404);
+      await api().delete(foreign).set(as('manager')).expect(404);
+      const otherList = await api()
+        .get(`/api/v1/animals/${other.id}/health-records`)
+        .set(as('worker'))
+        .expect(200);
+      expect(otherList.body.total).toBe(0);
+    });
+
+    it('does not move the birth date after the first record', async () => {
+      await api()
+        .patch(`/api/v1/animals/${animal.id}`)
+        .set(as('manager'))
+        .send({ birthDate: '2026-03-01' })
+        .expect(400);
+    });
+
+    it('blocks new records for an archived animal but keeps them correctable', async () => {
+      const goat = await createAnimal({ tagNumber: 'HR-3', type: 'GOAT' });
+      const path = `/api/v1/animals/${goat.id}/health-records`;
+      const rec = await api()
+        .post(path)
+        .set(as('manager'))
+        .send({ diagnosis: 'Bloat', recordDate: '2026-03-01' })
+        .expect(201);
+      await api()
+        .patch(`/api/v1/animals/${goat.id}`)
+        .set(as('manager'))
+        .send({ status: 'DECEASED' })
+        .expect(200);
+      await api()
+        .post(path)
+        .set(as('manager'))
+        .send({ diagnosis: 'x', recordDate: '2026-03-02' })
+        .expect(409);
+      await api()
+        .patch(`${path}/${rec.body.id}`)
+        .set(as('manager'))
+        .send({ notes: 'Cause of death' })
+        .expect(200);
+      const list = await api().get(path).set(as('worker')).expect(200);
+      expect(list.body.total).toBe(1);
+      await api().delete(`${path}/${rec.body.id}`).set(as('manager')).expect(204);
+    });
+  });
+
+  it('feeds animal counts into the dashboard report', async () => {
+    const res = await api().get('/api/v1/reports/summary').set(as('manager')).expect(200);
+    const total = await prisma.animal.count();
+    expect(res.body.animals.total).toBe(total);
+    expect(res.body.animals.byType).toEqual(
+      expect.arrayContaining([{ type: 'COW', count: expect.any(Number) }]),
+    );
+    expect(res.body.animals.byStatus).toEqual(
+      expect.arrayContaining([
+        { status: 'SOLD', count: 1 },
+        { status: 'DECEASED', count: 1 },
+      ]),
+    );
+  });
+});

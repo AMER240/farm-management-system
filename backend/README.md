@@ -8,6 +8,7 @@ NestJS + Prisma + PostgreSQL REST API. Module routes use the `/api/v1` prefix.
 | Issue | Module | Routes |
 |---|---|---|
 | BE-02 | `src/auth`, `src/users` | `/auth/login`, `/auth/me`, `/users`, `/users/:id`, `/users/assignable` |
+| BE-03 | `src/animals` | `/animals`, `/animals/:id`, `/animals/:id/health-records`, `/animals/:id/health-records/:recordId` |
 | BE-05 | `src/crops` | `/fields`, `/crop-types`, `/plantings`, `/plantings/:id/harvests` |
 | BE-06 | `src/inventory` | `/inventory/items`, `/inventory/movements`, `/inventory/alerts` |
 | BE-07 | `src/tasks` | `/tasks`, `/tasks/:id/status`, `/tasks/:id/comments` |
@@ -93,9 +94,15 @@ empty database.
 - **Repository pattern** – `*Repository` classes hide Prisma queries; services contain no SQL.
 - **Strategy pattern** – `tasks/domain/task-transition.strategy.ts`: `WorkerTransitionStrategy`
   and `ManagerTransitionStrategy` decide which status changes a role may make.
+- **Domain model** – `animals/domain/animal.ts`: the `Animal` class owns the status life cycle
+  (`changeStatus`, archive on SOLD/DECEASED) and the birth/record date rules; its state only
+  changes through its methods.
+- **Ports and adapters** – `animals/animals.repository.ts`: services depend on the
+  `AnimalsRepository` / `HealthRecordsRepository` interfaces through injection tokens
+  (`ANIMALS_REPOSITORY`, `HEALTH_RECORDS_REPOSITORY`); the Prisma classes are adapters.
 - **Dependency inversion** – `reports/ports/*`: reports depend on `AnimalReportSource` and
-  `ProductionReportSource` interfaces, not on the animals schema. BE-03/BE-04 plug in their
-  implementations in `reports.module.ts`.
+  `ProductionReportSource` interfaces, not on the animals schema. BE-03 provides
+  `PrismaAnimalReportSource`; BE-04 plugs in production in `reports.module.ts`.
 - **Single responsibility** – pure domain policies (`PlantingPolicy`, `StockPolicy`,
   `TaskAccessPolicy`, `ReportRange`) are unit-tested without a database.
 
@@ -103,7 +110,10 @@ empty database.
 
 - Partial unique index `Planting_one_active_per_field` (`status IN ('PLANTED','GROWING')`).
 - CHECK constraints: area > 0, growth days > 0, expected harvest ≥ planting, harvest quantity > 0,
-  inventory quantities ≥ 0, movement quantity > 0.
+  inventory quantities ≥ 0, movement quantity > 0, non-blank animal tag and diagnosis.
+- `Animal.tagNumber` is unique (stored trimmed and upper-case). Animal status changes are a
+  compare-and-set `UPDATE … WHERE status = <previous>`; health records reference their animal
+  with `ON DELETE RESTRICT` (animals are archived, never deleted).
 - Stock OUT is a conditional `UPDATE … WHERE currentQuantity >= qty RETURNING …` inside the same
   transaction as the movement insert.
 - Planting/harvest writes take a `SELECT … FOR UPDATE` lock on the field row.

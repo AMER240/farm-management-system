@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { AnimalsModule } from './animals/animals.module';
 import { AuthModule } from './auth/auth.module';
 import { AuthGuardsModule } from './common/auth/auth-guards.module';
 import { validateEnv } from './config/env.validation';
@@ -18,6 +19,7 @@ import { UsersModule } from './users/users.module';
     AuthGuardsModule,
     AuthModule,
     UsersModule,
+    AnimalsModule,
     CropsModule,
     InventoryModule,
     TasksModule,

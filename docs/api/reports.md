@@ -79,7 +79,9 @@ Animals and production data come through two ports so reports do not depend on t
 - `src/reports/ports/production-report.source.ts` → `ProductionReportSource { totals(from, to); daily(from, to) }`
   (`from`/`to` are inclusive UTC dates; aggregate with Prisma `groupBy`, group by product **and** unit).
 
-Until those modules exist, `Empty*` implementations return no data. To connect, implement the
+BE-03 provides `PrismaAnimalReportSource` (`src/animals/animal-report.source.ts`); production
+still uses `EmptyProductionReportSource` until BE-04. Animal totals include archived animals
+(see `byStatus`). Until a module exists, its `Empty*` implementation returns no data. To connect, implement the
 interface in the animals/production module, export it, and replace the provider in
 `src/reports/reports.module.ts`:
 

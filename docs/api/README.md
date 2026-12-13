@@ -14,8 +14,8 @@ Shared rules for every endpoint:
 |---|---|
 | 400 | Validation failed / business date rule (e.g. harvest in the future) |
 | 401 | Missing or invalid token |
-| 403 | Role not allowed, or a WORKER touching a task that is not theirs |
-| 404 | Resource (or referenced field / crop type / item / assignee) not found |
+| 403 | Role not allowed (e.g. WORKER writing animals), or a WORKER touching a task that is not theirs |
+| 404 | Resource (or referenced field / crop type / item / assignee / parent animal) not found |
 | 409 | Business conflict (duplicate name, active planting exists, insufficient stock, invalid transition) |
 
-Module docs: [auth and users](auth-users.md) · [crops](crops.md) · [inventory](inventory.md) · [tasks](tasks.md) · [reports](reports.md)
+Module docs: [auth and users](auth-users.md) · [animals and health](animals.md) · [crops](crops.md) · [inventory](inventory.md) · [tasks](tasks.md) · [reports](reports.md)
