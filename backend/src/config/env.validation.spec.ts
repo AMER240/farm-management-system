@@ -12,6 +12,7 @@ describe('validateEnv', () => {
       ...required,
       JWT_EXPIRES_IN: '1d',
       PORT: 3000,
+      LOGIN_RATE_LIMIT: 10,
       CORS_ORIGIN: [],
     });
   });
@@ -46,6 +47,8 @@ describe('validateEnv', () => {
     ['JWT_EXPIRES_IN', '0s'],
     ['PORT', '65536'],
     ['PORT', '1.5'],
+    ['LOGIN_RATE_LIMIT', '0'],
+    ['LOGIN_RATE_LIMIT', 'many'],
     ['CORS_ORIGIN', '*'],
     ['CORS_ORIGIN', 'http://localhost:3001, https://farm.example/demo'],
   ])('rejects invalid %s (%s)', (key, value) => {

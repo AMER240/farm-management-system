@@ -14,8 +14,10 @@ NestJS + Prisma + PostgreSQL REST API. Module routes use the `/api/v1` prefix.
 | BE-06 | `src/inventory` | `/inventory/items`, `/inventory/movements`, `/inventory/alerts` |
 | BE-07 | `src/tasks` | `/tasks`, `/tasks/:id/status`, `/tasks/:id/comments` |
 | BE-08 | `src/reports` | `/reports/summary`, `/reports/production`, `/reports/harvest` |
+| BE-09 | `src/app.setup.ts`, `src/auth/login-throttler.guard.ts`, `test/workflows.int-spec.ts`, CI | Security headers, login rate limit, cross-module workflow tests, delivery docs |
 
-API details and JSON examples for the frontend: [`docs/api`](../docs/api).
+API details and JSON examples for the frontend: [`docs/api`](../docs/api), starting with the
+[frontend handoff](../docs/api/frontend-handoff.md). Release steps: [release checklist](../docs/delivery/release-checklist.md).
 
 > Log in with `POST /api/v1/auth/login` and send the returned access token as a bearer token.
 > Protected requests use the user's current role and active status. See the
@@ -35,10 +37,18 @@ node -p 'require("node:crypto").randomBytes(32).toString("hex")'
 ```
 
 Set `JWT_SECRET` in `backend/.env` to the generated value and choose a `SEED_DEMO_PASSWORD`.
-The provided `DATABASE_URL` matches the local Compose database. If port 5432 is already in use,
-change both `POSTGRES_PORT` and the port in `DATABASE_URL`. The API listens on `PORT` (3000 by
-default) and uses `JWT_EXPIRES_IN` (default `1d`). List allowed frontend origins in `CORS_ORIGIN`,
-separated by commas, for example `http://localhost:3001,https://farm.example`. A blank list disables CORS.
+The API validates these variables at startup and refuses to start with an invalid value.
+
+| Variable | Required | Default | Purpose |
+|---|---|---|---|
+| `DATABASE_URL` | yes | – | PostgreSQL URL. The example matches the Compose database |
+| `POSTGRES_PORT` | no | `5432` | Host port of the Compose database; keep it in sync with `DATABASE_URL` |
+| `JWT_SECRET` | yes | – | Token signing secret. Use a random 32-byte hex value; never commit it |
+| `JWT_EXPIRES_IN` | no | `1d` | Token lifetime (`30m`, `12h`, `1d`, …) |
+| `PORT` | no | `3000` | API port |
+| `CORS_ORIGIN` | no | none | Comma-separated frontend origins, e.g. `http://localhost:3001,https://farm.example`. Blank disables CORS |
+| `LOGIN_RATE_LIMIT` | no | `10` | Login attempts per client IP per minute before `429` |
+| `SEED_DEMO_PASSWORD` | for the seed | – | Password of the three demo users |
 
 Run the setup commands from `backend/`.
 
@@ -56,9 +66,14 @@ Open [Swagger UI](http://localhost:3000/docs) or run `curl -fsS http://localhost
 from another terminal to see `{"status":"ok"}`. Swagger JSON is at `/docs-json`.
 Use your configured API port if you changed `PORT`.
 
-The seed creates `admin@farm.local`, `manager@farm.local`, and `worker@farm.local` with the
-chosen password, plus demo crop types, fields, and inventory items. Reruns preserve existing
-records and passwords. All modules share `prisma/schema.prisma` and `prisma/migrations/`.
+### Demo credentials
+
+The seed creates `admin@farm.local` (ADMIN), `manager@farm.local` (MANAGER) and `worker@farm.local`
+(WORKER), all with the `SEED_DEMO_PASSWORD` you chose, so no password is stored in the repository.
+It also seeds every module: animals with health records and a week of milk/egg production, crop
+types, fields with a growing and a harvested planting, inventory items with stock movements (one
+below its minimum), and tasks for the demo worker. Reruns are safe: reference data is upserted,
+history is only added where none exists, and existing records and passwords are kept. All modules share `prisma/schema.prisma` and `prisma/migrations/`.
 New users, including new seed records, use Argon2id. A successful login upgrades an existing
 demo user's scrypt hash using the same password.
 
@@ -83,12 +98,38 @@ DATABASE_URL="$farm_test_url" npm run prisma:deploy
 TEST_DATABASE_URL="$farm_test_url" npm run test:int
 ```
 
-The integration suite covers: one active planting per field under 5 concurrent requests,
+`test/workflows.int-spec.ts` (BE-09) drives the critical workflows across modules with real
+logins: roles, animal health → production → report totals, planting → harvest → report, concurrent
+stock withdrawals, worker task ownership, the 400/401/403/404/409 error shape, security headers,
+CORS, the login rate limit, Swagger coverage, and that no response contains a password or hash.
+
+The other integration suites cover: one active planting per field under 5 concurrent requests,
 harvest date/cycle rules, 10 concurrent stock OUTs (never negative), transaction rollback,
 worker task ownership, status transitions, production species/unit/date rules, report totals, inclusive date boundaries and an
 empty database.
 
+## Continuous integration
+
+`.github/workflows/backend-ci.yml` runs on every pull request and push to `develop` and `main` that
+touches `backend/`: Prisma validate, lint, build, unit tests, all migrations on an empty PostgreSQL 18,
+the seed twice (idempotency), a smoke test of the built API with the seeded data, and the
+integration tests.
+
+## Security
+
+- Passwords: Argon2id; responses are built by mappers that never include `passwordHash`.
+- Every route needs a bearer JWT except `POST /api/v1/auth/login`, `GET /health` and `/docs`; roles
+  are checked per route and re-read from the database on every request (deactivated users lose access).
+- Login is rate-limited per client IP (`LOGIN_RATE_LIMIT`). Behind a reverse proxy, configure Express
+  `trust proxy` so the real client IP is used.
+- Global `ValidationPipe` with `whitelist` + `forbidNonWhitelisted`: unknown fields give 400. Ids are
+  checked with `ParseUUIDPipe`. Request bodies over 100 kB are rejected (413).
+- Helmet security headers; CORS only for the configured origins.
+
 ## Architecture and OOP/SOLID evidence
+
+Full mapping of concepts, patterns and SOLID principles to code:
+[docs/architecture/oop-solid.md](../docs/architecture/oop-solid.md).
 
 `controller → service → domain policy → repository → Prisma/PostgreSQL`
 

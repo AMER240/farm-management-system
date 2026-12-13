@@ -20,6 +20,9 @@ the user with `sub` and carries the role at issue time. The API checks the curre
 role and active status on each protected request.
 
 A user profile contains `id`, `name`, `email`, `role`, `active`, `createdAt`, and `updatedAt`.
+Login is limited to `LOGIN_RATE_LIMIT` attempts (default 10) per client IP per minute; further
+attempts receive `429 Too Many Requests` with a `Retry-After` header in seconds.
+
 Invalid credentials, expired tokens, and inactive accounts receive `401`. An active user
 without the required role receives `403`.
 

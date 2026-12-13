@@ -54,6 +54,13 @@ export class EnvironmentVariables {
   @Max(65535)
   PORT = 3000;
 
+  /** Failed or successful login attempts allowed per client IP per minute (429 afterwards). */
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(10000)
+  LOGIN_RATE_LIMIT = 10;
+
   /** Comma-separated allowlist, e.g. "http://localhost:3001,https://farm.example" */
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string'

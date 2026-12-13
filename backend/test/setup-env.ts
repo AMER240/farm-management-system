@@ -29,3 +29,4 @@ if (!databaseName.endsWith('_test')) {
 
 process.env.DATABASE_URL = testDatabaseUrl;
 process.env.JWT_SECRET ??= 'integration-test-secret';
+process.env.LOGIN_RATE_LIMIT ??= '10000';
