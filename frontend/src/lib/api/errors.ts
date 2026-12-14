@@ -12,6 +12,8 @@ const TRANSLATIONS: Record<string, string> = {
   "Invalid email or password": "E-posta veya şifre hatalı ya da hesabınız pasif.",
   "Email is already in use": "Bu e-posta adresi başka bir kullanıcıda kayıtlı.",
   "At least one active ADMIN is required": "Sistemde en az bir aktif yönetici kalmalı.",
+  "Unit cannot be changed after stock movements have been recorded":
+    "Stok hareketi bulunan ürünün birimi değiştirilemez.",
 };
 
 /**
