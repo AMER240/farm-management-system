@@ -40,7 +40,9 @@ export class PlantingsController {
   @ApiCreatedResponse({ type: PlantingResponseDto })
   @ApiNotFoundResponse({ description: 'Field or crop type not found' })
   @ApiConflictResponse({
-    description: 'Field already has an active planting / overlaps previous cycle',
+    description:
+      'Field already has an active planting / overlaps previous cycle, or the field or crop ' +
+      'type is archived',
   })
   @ApiBadRequestResponse({ description: 'expectedHarvestDate before plantingDate' })
   create(@Body() dto: CreatePlantingDto): Promise<PlantingResponseDto> {
@@ -83,7 +85,9 @@ export class PlantingsController {
   @ApiCreatedResponse({ type: HarvestResponseDto })
   @ApiNotFoundResponse()
   @ApiBadRequestResponse({ description: 'harvestDate before planting or in the future' })
-  @ApiConflictResponse({ description: 'Planting cancelled, or cycle closed by a newer planting' })
+  @ApiConflictResponse({
+    description: 'Planting cancelled, cycle closed by a newer planting, or field archived',
+  })
   createHarvest(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: CreateHarvestDto,

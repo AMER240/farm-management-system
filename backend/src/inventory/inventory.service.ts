@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { ArchivePolicy, archivedWhere } from '../common/archive/archive';
 import { AuthUser } from '../common/auth/auth-user';
 import { rethrowUnique } from '../common/errors/prisma-errors';
 import {
@@ -27,17 +28,22 @@ import { InventoryRepository } from './inventory.repository';
 
 @Injectable()
 export class InventoryService {
+  /** Clock is overridable in tests. */
+  now: () => Date = () => new Date();
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly repo: InventoryRepository,
   ) {}
 
   async listItems(query: ListInventoryItemsQueryDto): Promise<Paginated<InventoryItemResponseDto>> {
+    const lowStock = { currentQuantity: this.repo.lowStockWhere().currentQuantity };
     const where: Prisma.InventoryItemWhereInput = {
+      ...archivedWhere(query.archived),
       category: query.category,
       ...(query.search ? { name: { contains: query.search, mode: 'insensitive' } } : {}),
-      ...(query.lowStock === true ? this.repo.lowStockWhere() : {}),
-      ...(query.lowStock === false ? { NOT: this.repo.lowStockWhere() } : {}),
+      ...(query.lowStock === true ? lowStock : {}),
+      ...(query.lowStock === false ? { NOT: lowStock } : {}),
     };
     const { skip, take } = toSkipTake(query);
     const [rows, total] = await this.repo.findItems(where, skip, take);
@@ -103,6 +109,30 @@ export class InventoryService {
   }
 
   /**
+   * Soft delete (FR-08): the item and its movement history are kept, the item
+   * disappears from default lists and alerts and accepts no new movements.
+   * Idempotent; the first archive timestamp is kept.
+   */
+  archiveItem(id: string): Promise<InventoryItemResponseDto> {
+    return this.setArchived(id, true);
+  }
+
+  /** Makes an archived item available again. Idempotent. */
+  restoreItem(id: string): Promise<InventoryItemResponseDto> {
+    return this.setArchived(id, false);
+  }
+
+  private async setArchived(id: string, archive: boolean): Promise<InventoryItemResponseDto> {
+    const item = await this.prisma.$transaction(async (tx) => {
+      const current = await this.repo.lockItem(tx, id);
+      if (!current) throw new NotFoundException('Inventory item not found');
+      if ((current.archivedAt !== null) === archive) return current;
+      return this.repo.updateItem(tx, id, { archivedAt: archive ? this.now() : null });
+    });
+    return toItemResponse(item);
+  }
+
+  /**
    * Records an immutable movement and updates the balance in one transaction:
    * if either write fails, both are rolled back.
    */
@@ -114,6 +144,8 @@ export class InventoryService {
     const movement = await this.prisma.$transaction(async (tx) => {
       const item = await this.repo.lockItem(tx, dto.itemId);
       if (!item) throw new NotFoundException('Inventory item not found');
+      // The row lock serialises this check with archive/restore of the item.
+      ArchivePolicy.assertActive(item.archivedAt, 'Inventory item');
       StockPolicy.assertQuantityFitsUnit(item.unit, quantity);
 
       const balanceAfter = await this.repo.applyToBalance(tx, item.id, dto.type, quantity);

@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Role } from '@prisma/client';
 import { IsOptional } from 'class-validator';
 import { IsDateOnly } from '../../common/validation/date-only';
 
@@ -135,4 +136,43 @@ export class HarvestReportDto {
     description: 'One point per day of the range (zero-filled)',
   })
   points: DailyPointDto[];
+}
+
+export class EmployeeTaskStatsDto {
+  @ApiProperty({ example: '7d9f1c2e-3b4a-4c5d-8e6f-0a1b2c3d4e5f' }) id: string;
+  @ApiProperty({ example: 'Ali Worker' }) name: string;
+  @ApiProperty({ example: 'worker@farm.local' }) email: string;
+  @ApiProperty({ enum: Role, example: Role.WORKER }) role: Role;
+  @ApiProperty({ example: true }) active: boolean;
+  @ApiProperty({ example: 6, description: 'All tasks assigned to the employee' })
+  totalAssigned: number;
+  @ApiProperty({ example: 4, description: 'Tasks with status DONE' }) completed: number;
+  @ApiProperty({ example: 2, description: 'Tasks with status TODO or IN_PROGRESS' })
+  open: number;
+  @ApiProperty({ example: 1, description: 'Open tasks whose dueDate is before asOf' })
+  overdue: number;
+}
+
+class TaskReportTotalsDto {
+  @ApiProperty({ example: 6 }) totalAssigned: number;
+  @ApiProperty({ example: 4 }) completed: number;
+  @ApiProperty({ example: 2 }) open: number;
+  @ApiProperty({ example: 1 }) overdue: number;
+}
+
+export class EmployeeTaskReportDto {
+  @ApiProperty({
+    example: '2026-12-14',
+    description: 'Today (UTC): the date overdue is measured against',
+  })
+  asOf: string;
+  @ApiProperty({
+    type: [EmployeeTaskStatsDto],
+    description:
+      'Every active user plus inactive users who still have assigned tasks, by name. ' +
+      'Employees without tasks have zero counts.',
+  })
+  employees: EmployeeTaskStatsDto[];
+  @ApiProperty({ type: TaskReportTotalsDto, description: 'Sums over all employees' })
+  totals: TaskReportTotalsDto;
 }

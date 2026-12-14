@@ -1,4 +1,5 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { HealthRecord } from '@prisma/client';
 import { paginated, Paginated, toSkipTake } from '../common/pagination/pagination-query.dto';
 import { parseDateOnly, todayUtc } from '../common/validation/date-only';
 import { toHealthRecordResponse } from './animals.mapper';
@@ -37,6 +38,7 @@ export class HealthRecordsService {
       {
         from: query.from ? parseDateOnly(query.from) : undefined,
         to: query.to ? parseDateOnly(query.to) : undefined,
+        archived: query.archived,
       },
       skip,
       take,
@@ -79,10 +81,25 @@ export class HealthRecordsService {
     });
   }
 
-  async remove(animalId: string, recordId: string): Promise<void> {
+  /**
+   * Soft delete (FR-04): the record and its link to the animal are kept and
+   * only hidden from the default list. Idempotent; allowed for archived
+   * animals too, like corrections.
+   */
+  async archive(animalId: string, recordId: string): Promise<HealthRecordResponseDto> {
     return this.animals.withLockedAnimal(animalId, async (_, tx) => {
-      await this.assertOwned(tx, animalId, recordId);
-      await this.repo.delete(tx, recordId);
+      const record = await this.assertOwned(tx, animalId, recordId);
+      if (record.archivedAt) return toHealthRecordResponse(record);
+      return toHealthRecordResponse(await this.repo.setArchivedAt(tx, recordId, this.now()));
+    });
+  }
+
+  /** Brings an archived record back into the default history. Idempotent. */
+  async restore(animalId: string, recordId: string): Promise<HealthRecordResponseDto> {
+    return this.animals.withLockedAnimal(animalId, async (_, tx) => {
+      const record = await this.assertOwned(tx, animalId, recordId);
+      if (!record.archivedAt) return toHealthRecordResponse(record);
+      return toHealthRecordResponse(await this.repo.setArchivedAt(tx, recordId, null));
     });
   }
 
@@ -90,8 +107,9 @@ export class HealthRecordsService {
     tx: AnimalTransaction,
     animalId: string,
     recordId: string,
-  ): Promise<void> {
+  ): Promise<HealthRecord> {
     const record = await this.repo.findForAnimal(tx, animalId, recordId);
     if (!record) throw new NotFoundException('Health record not found for this animal');
+    return record;
   }
 }

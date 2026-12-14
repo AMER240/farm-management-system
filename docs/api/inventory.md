@@ -4,12 +4,13 @@ Roles: **ADMIN/MANAGER** write, **WORKER** read (items, movements, alerts).
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/inventory/items?category=&search=&lowStock=true` | |
+| GET | `/inventory/items?category=&search=&lowStock=true&archived=` | archived hidden by default |
 | POST | `/inventory/items` | balance starts at `0` |
 | GET / PATCH | `/inventory/items/:id` | `currentQuantity` is never writable |
+| POST | `/inventory/items/:id/archive` · `/inventory/items/:id/restore` | soft delete, see [archiving](archiving.md) |
 | GET | `/inventory/movements?itemId=&type=IN\|OUT&from=&to=` | newest first; `from`/`to` are UTC days of `createdAt` (inclusive) |
 | POST | `/inventory/movements` | |
-| GET | `/inventory/alerts` | items with `currentQuantity <= minQuantity` |
+| GET | `/inventory/alerts` | active items with `currentQuantity <= minQuantity` |
 
 ## Rules
 
@@ -20,7 +21,8 @@ Roles: **ADMIN/MANAGER** write, **WORKER** read (items, movements, alerts).
   `409 Insufficient stock: requested 15, available 10`.
 - `unit` cannot change once the item has movements → `409`.
 - `PIECE` items accept whole numbers only (`quantity`, `minQuantity`) → `400`.
-- Low stock: `currentQuantity <= minQuantity` (`isLowStock` on every item).
+- Low stock: `currentQuantity <= minQuantity` (`isLowStock` on every item); archived items are never low stock.
+- Items are never deleted. An archived item keeps its movement history but accepts no new movements → `409`.
 - Harvests/production are **not** added to inventory automatically (MVP).
 
 ## Examples

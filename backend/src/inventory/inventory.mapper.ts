@@ -1,4 +1,5 @@
 import { InventoryItem, StockMovement, User } from '@prisma/client';
+import { toArchiveState } from '../common/archive/archive';
 import { decimalToString } from '../common/validation/decimal';
 import { StockPolicy } from './domain/stock-policy';
 import { InventoryItemResponseDto } from './dto/inventory-item.dto';
@@ -17,7 +18,8 @@ export function toItemResponse(i: InventoryItem): InventoryItemResponseDto {
     unit: i.unit,
     minQuantity: decimalToString(i.minQuantity),
     currentQuantity: decimalToString(i.currentQuantity),
-    isLowStock: StockPolicy.isLowStock(i.currentQuantity, i.minQuantity),
+    isLowStock: i.archivedAt === null && StockPolicy.isLowStock(i.currentQuantity, i.minQuantity),
+    ...toArchiveState(i.archivedAt),
     createdAt: i.createdAt.toISOString(),
     updatedAt: i.updatedAt.toISOString(),
   };

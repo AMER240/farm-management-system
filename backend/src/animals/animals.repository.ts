@@ -7,6 +7,7 @@ import {
   HealthRecord,
   Prisma,
 } from '@prisma/client';
+import { ArchivedFilter, archivedWhere } from '../common/archive/archive';
 import { PrismaService } from '../prisma/prisma.service';
 
 /** Tables a locked animal transaction may touch (BE-03 health, BE-04 production). */
@@ -135,6 +136,8 @@ export interface HealthRecordFilter {
   /** Inclusive UTC dates. */
   from?: Date;
   to?: Date;
+  /** Default: active (non-archived) records only. */
+  archived?: ArchivedFilter;
 }
 
 export interface HealthRecordData {
@@ -164,7 +167,15 @@ export interface HealthRecordsRepository {
     recordId: string,
     data: Partial<HealthRecordData>,
   ): Promise<HealthRecord>;
-  delete(tx: AnimalTransaction, recordId: string): Promise<void>;
+  /**
+   * Archives (date) or restores (null) a record. Health records are never
+   * physically deleted, so the animal's medical history is preserved.
+   */
+  setArchivedAt(
+    tx: AnimalTransaction,
+    recordId: string,
+    archivedAt: Date | null,
+  ): Promise<HealthRecord>;
 }
 
 export const HEALTH_RECORDS_REPOSITORY = Symbol('HEALTH_RECORDS_REPOSITORY');
@@ -181,6 +192,7 @@ export class PrismaHealthRecordsRepository implements HealthRecordsRepository {
   ): Promise<[HealthRecord[], number]> {
     const where: Prisma.HealthRecordWhereInput = {
       animalId,
+      ...archivedWhere(filter.archived),
       recordDate: filter.from || filter.to ? { gte: filter.from, lte: filter.to } : undefined,
     };
     return this.prisma.$transaction([
@@ -214,7 +226,11 @@ export class PrismaHealthRecordsRepository implements HealthRecordsRepository {
     return tx.healthRecord.update({ where: { id: recordId }, data });
   }
 
-  async delete(tx: AnimalTransaction, recordId: string): Promise<void> {
-    await tx.healthRecord.delete({ where: { id: recordId } });
+  setArchivedAt(
+    tx: AnimalTransaction,
+    recordId: string,
+    archivedAt: Date | null,
+  ): Promise<HealthRecord> {
+    return tx.healthRecord.update({ where: { id: recordId }, data: { archivedAt } });
   }
 }

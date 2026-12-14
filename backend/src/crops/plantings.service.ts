@@ -1,5 +1,6 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { ArchivePolicy } from '../common/archive/archive';
 import { isUniqueViolation } from '../common/errors/prisma-errors';
 import {
   paginated,
@@ -67,11 +68,12 @@ export class PlantingsService {
     const plantingDate = parseDateOnly(dto.plantingDate);
     try {
       const created = await this.prisma.$transaction(async (tx) => {
-        if (!(await this.fields.lockForUpdate(tx, dto.fieldId))) {
-          throw new NotFoundException('Field not found');
-        }
-        const cropType = await this.cropTypes.findById(dto.cropTypeId, tx);
+        const field = await this.fields.lockForUpdate(tx, dto.fieldId);
+        if (!field) throw new NotFoundException('Field not found');
+        ArchivePolicy.assertActive(field.archivedAt, 'Field');
+        const cropType = await this.cropTypes.lock(tx, dto.cropTypeId, 'share');
         if (!cropType) throw new NotFoundException('Crop type not found');
+        ArchivePolicy.assertActive(cropType.archivedAt, 'Crop type');
 
         const expectedHarvestDate = PlantingPolicy.resolveExpectedHarvestDate(
           plantingDate,
@@ -104,11 +106,11 @@ export class PlantingsService {
   private async lockPlanting(tx: Prisma.TransactionClient, id: string) {
     const found = await this.plantings.findPlain(id, tx);
     if (!found) throw new NotFoundException('Planting not found');
-    await this.fields.lockForUpdate(tx, found.fieldId);
+    const field = await this.fields.lockForUpdate(tx, found.fieldId);
     // The cycle may have closed while waiting for the field lock.
     const current = await this.plantings.findPlain(id, tx);
     if (!current) throw new NotFoundException('Planting not found');
-    return current;
+    return { planting: current, fieldArchivedAt: field?.archivedAt ?? null };
   }
 
   async update(id: string, dto: UpdatePlantingDto): Promise<PlantingResponseDto> {
@@ -118,7 +120,7 @@ export class PlantingsService {
       dto.status !== undefined;
 
     const updated = await this.prisma.$transaction(async (tx) => {
-      const current = await this.lockPlanting(tx, id);
+      const { planting: current } = await this.lockPlanting(tx, id);
 
       const isNoop = dto.status === current.status && !dto.plantingDate && !dto.expectedHarvestDate;
       PlantingPolicy.assertEditable(current.status, changesOtherThanNotes && !isNoop);
@@ -168,7 +170,9 @@ export class PlantingsService {
   ): Promise<HarvestResponseDto> {
     const harvestDate = parseDateOnly(dto.harvestDate);
     const harvest = await this.prisma.$transaction(async (tx) => {
-      const planting = await this.lockPlanting(tx, plantingId);
+      const { planting, fieldArchivedAt } = await this.lockPlanting(tx, plantingId);
+      // Archived fields keep their history but take no new harvests.
+      ArchivePolicy.assertActive(fieldArchivedAt, 'Field');
 
       PlantingPolicy.assertCanRecordHarvest(
         planting.status,

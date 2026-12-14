@@ -1,4 +1,15 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
@@ -75,6 +86,32 @@ export class InventoryController {
     return this.inventory.updateItem(id, dto);
   }
 
+  @Post('items/:id/archive')
+  @Roles(...MANAGE_ROLES)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Archive (soft delete) an item',
+    description:
+      'The item and its stock movement history are kept. Archived items are hidden from the ' +
+      'default list (use ?archived=true|all) and from low-stock alerts, and new movements ' +
+      'for them return 409. Idempotent.',
+  })
+  @ApiOkResponse({ type: InventoryItemResponseDto })
+  @ApiNotFoundResponse()
+  archiveItem(@Param('id', ParseUUIDPipe) id: string): Promise<InventoryItemResponseDto> {
+    return this.inventory.archiveItem(id);
+  }
+
+  @Post('items/:id/restore')
+  @Roles(...MANAGE_ROLES)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Restore an archived item. Idempotent.' })
+  @ApiOkResponse({ type: InventoryItemResponseDto })
+  @ApiNotFoundResponse()
+  restoreItem(@Param('id', ParseUUIDPipe) id: string): Promise<InventoryItemResponseDto> {
+    return this.inventory.restoreItem(id);
+  }
+
   @Get('movements')
   @Roles(...ALL_ROLES)
   @ApiOperation({ summary: 'Movement history, newest first' })
@@ -93,7 +130,7 @@ export class InventoryController {
   @ApiCreatedResponse({ type: StockMovementResponseDto })
   @ApiNotFoundResponse({ description: 'Item not found' })
   @ApiBadRequestResponse({ description: 'Invalid quantity (e.g. fractional PIECE)' })
-  @ApiConflictResponse({ description: 'Insufficient stock' })
+  @ApiConflictResponse({ description: 'Insufficient stock, or the item is archived' })
   createMovement(
     @Body() dto: CreateStockMovementDto,
     @CurrentUser() user: AuthUser,
@@ -103,7 +140,7 @@ export class InventoryController {
 
   @Get('alerts')
   @Roles(...ALL_ROLES)
-  @ApiOperation({ summary: 'Items whose currentQuantity <= minQuantity' })
+  @ApiOperation({ summary: 'Active (non-archived) items whose currentQuantity <= minQuantity' })
   @ApiPaginatedResponse(InventoryItemResponseDto)
   listAlerts(@Query() query: PaginationQueryDto): Promise<Paginated<InventoryItemResponseDto>> {
     return this.inventory.listAlerts(query);

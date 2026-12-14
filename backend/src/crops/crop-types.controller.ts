@@ -1,4 +1,15 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiConflictResponse,
@@ -6,6 +17,7 @@ import {
   ApiForbiddenResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
+  ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
 import { ALL_ROLES, MANAGE_ROLES, Roles } from '../common/auth/roles.decorator';
@@ -50,5 +62,40 @@ export class CropTypesController {
     @Body() dto: UpdateCropTypeDto,
   ): Promise<CropTypeResponseDto> {
     return this.cropTypes.update(id, dto);
+  }
+
+  @Get(':id')
+  @Roles(...ALL_ROLES)
+  @ApiOperation({ summary: 'Get a crop type, archived or not (history stays readable)' })
+  @ApiOkResponse({ type: CropTypeResponseDto })
+  @ApiNotFoundResponse()
+  get(@Param('id', ParseUUIDPipe) id: string): Promise<CropTypeResponseDto> {
+    return this.cropTypes.get(id);
+  }
+
+  @Post(':id/archive')
+  @Roles(...MANAGE_ROLES)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Archive (soft delete) a crop type',
+    description:
+      'The crop type and the plantings that used it are kept. Archived crop types are hidden ' +
+      'from the default list (use ?archived=true|all) and new plantings with them return 409; ' +
+      'plantings already running are not affected. Idempotent.',
+  })
+  @ApiOkResponse({ type: CropTypeResponseDto })
+  @ApiNotFoundResponse()
+  archive(@Param('id', ParseUUIDPipe) id: string): Promise<CropTypeResponseDto> {
+    return this.cropTypes.archive(id);
+  }
+
+  @Post(':id/restore')
+  @Roles(...MANAGE_ROLES)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Restore an archived crop type. Idempotent.' })
+  @ApiOkResponse({ type: CropTypeResponseDto })
+  @ApiNotFoundResponse()
+  restore(@Param('id', ParseUUIDPipe) id: string): Promise<CropTypeResponseDto> {
+    return this.cropTypes.restore(id);
   }
 }

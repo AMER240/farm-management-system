@@ -104,4 +104,5 @@ The full contract is in `docs/api/`, which the frontend works from; update it al
 - Lists return `{ items, total, page, limit }` via `PaginationQueryDto`, `toSkipTake`, `paginated` and `@ApiPaginatedResponse`.
 - Unknown request properties are rejected with 400, so every accepted field needs a validated DTO property.
 - Business conflicts (duplicates, insufficient stock, invalid transitions) return 409; use `rethrowUnique` for unique violations.
+- Fields, crop types, inventory items and health records are never physically deleted: they have `archivedAt` and `POST …/archive` / `…/restore`. Use `common/archive/archive.ts` (`ArchivableListQueryDto`, `archivedWhere`, `toArchiveState`, `ArchivePolicy.assertActive`) and check the archive state under the same row lock as the write it blocks. See `docs/api/archiving.md`.
 - App-wide HTTP setup goes in `app.setup.ts`, which `main.ts` and the integration tests share.

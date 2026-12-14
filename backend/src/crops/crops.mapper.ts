@@ -1,4 +1,5 @@
 import { CropType, Field, Harvest, Planting, Prisma } from '@prisma/client';
+import { toArchiveState } from '../common/archive/archive';
 import { decimalToString } from '../common/validation/decimal';
 import { formatDateOnly } from '../common/validation/date-only';
 import { CropTypeResponseDto } from './dto/crop-type.dto';
@@ -32,6 +33,7 @@ export function toFieldResponse(field: FieldWithActive): FieldResponseDto {
           expectedHarvestDate: formatDateOnly(active.expectedHarvestDate),
         }
       : null,
+    ...toArchiveState(field.archivedAt),
     createdAt: field.createdAt.toISOString(),
     updatedAt: field.updatedAt.toISOString(),
   };
@@ -42,6 +44,7 @@ export function toCropTypeResponse(c: CropType): CropTypeResponseDto {
     id: c.id,
     name: c.name,
     expectedGrowthDays: c.expectedGrowthDays,
+    ...toArchiveState(c.archivedAt),
     createdAt: c.createdAt.toISOString(),
     updatedAt: c.updatedAt.toISOString(),
   };
