@@ -9,6 +9,7 @@ import {
 } from '@nestjs/swagger';
 import { MANAGE_ROLES, Roles } from '../common/auth/roles.decorator';
 import {
+  EmployeeTaskReportDto,
   HarvestReportDto,
   ProductionReportDto,
   ReportRangeQueryDto,
@@ -49,5 +50,19 @@ export class ReportsController {
   @ApiOkResponse({ type: HarvestReportDto })
   harvest(@Query() query: ReportRangeQueryDto): Promise<HarvestReportDto> {
     return this.reports.harvestSeries(query);
+  }
+
+  @Get('tasks')
+  @ApiOperation({
+    summary: 'Task completion and overdue tasks by employee (FR-10)',
+    description:
+      'Current state; from/to are not used. completed = DONE, open = TODO or IN_PROGRESS, ' +
+      'overdue = open with dueDate before asOf (today, UTC). Tasks without a dueDate are never ' +
+      'overdue. Lists every active user (zero counts when they have no tasks) and inactive ' +
+      'users who still have assigned tasks, ordered by name.',
+  })
+  @ApiOkResponse({ type: EmployeeTaskReportDto })
+  tasks(): Promise<EmployeeTaskReportDto> {
+    return this.reports.employeeTasks();
   }
 }

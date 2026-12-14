@@ -1,4 +1,15 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiConflictResponse,
@@ -6,6 +17,7 @@ import {
   ApiForbiddenResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
+  ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
 import { ALL_ROLES, MANAGE_ROLES, Roles } from '../common/auth/roles.decorator';
@@ -59,5 +71,32 @@ export class FieldsController {
     @Body() dto: UpdateFieldDto,
   ): Promise<FieldResponseDto> {
     return this.fields.update(id, dto);
+  }
+
+  @Post(':id/archive')
+  @Roles(...MANAGE_ROLES)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Archive (soft delete) a field',
+    description:
+      'The field and its planting/harvest history are kept and stay readable (GET by id, ' +
+      'plantings filtered by fieldId). Archived fields are hidden from the default list ' +
+      '(use ?archived=true|all) and new plantings or harvests on them return 409. Idempotent.',
+  })
+  @ApiOkResponse({ type: FieldResponseDto })
+  @ApiNotFoundResponse()
+  @ApiConflictResponse({ description: 'The field has an active (PLANTED/GROWING) planting' })
+  archive(@Param('id', ParseUUIDPipe) id: string): Promise<FieldResponseDto> {
+    return this.fields.archive(id);
+  }
+
+  @Post(':id/restore')
+  @Roles(...MANAGE_ROLES)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Restore an archived field. Idempotent.' })
+  @ApiOkResponse({ type: FieldResponseDto })
+  @ApiNotFoundResponse()
+  restore(@Param('id', ParseUUIDPipe) id: string): Promise<FieldResponseDto> {
+    return this.fields.restore(id);
   }
 }

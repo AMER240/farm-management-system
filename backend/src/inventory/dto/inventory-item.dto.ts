@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { InventoryCategory, InventoryUnit } from '@prisma/client';
 import { IsBoolean, IsEnum, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
-import { PaginationQueryDto } from '../../common/pagination/pagination-query.dto';
+import { ArchivableListQueryDto } from '../../common/archive/archive';
 import { IsDecimalString } from '../../common/validation/decimal';
 import { ToBoolean, Trim } from '../../common/validation/query-transforms';
 
@@ -37,7 +37,7 @@ export class CreateInventoryItemDto {
 /** currentQuantity is never writable: it changes only through stock movements. */
 export class UpdateInventoryItemDto extends PartialType(CreateInventoryItemDto) {}
 
-export class ListInventoryItemsQueryDto extends PaginationQueryDto {
+export class ListInventoryItemsQueryDto extends ArchivableListQueryDto {
   @ApiPropertyOptional({ enum: InventoryCategory })
   @IsEnum(InventoryCategory)
   @IsOptional()
@@ -64,7 +64,11 @@ export class InventoryItemResponseDto {
   @ApiProperty({ enum: InventoryUnit, example: InventoryUnit.KG }) unit: InventoryUnit;
   @ApiProperty({ example: '500' }) minQuantity: string;
   @ApiProperty({ example: '1250.5' }) currentQuantity: string;
-  @ApiProperty({ example: false }) isLowStock: boolean;
+  @ApiProperty({ example: false, description: 'Always false for archived items' })
+  isLowStock: boolean;
+  @ApiProperty({ example: false }) isArchived: boolean;
+  @ApiProperty({ example: null, nullable: true, description: 'ISO timestamp, null when active' })
+  archivedAt: string | null;
   @ApiProperty({ example: '2026-03-01T09:00:00.000Z' }) createdAt: string;
   @ApiProperty({ example: '2026-03-02T10:15:00.000Z' }) updatedAt: string;
 }

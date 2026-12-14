@@ -4,6 +4,7 @@ import {
   InventoryUnit,
   PlantingStatus,
   Prisma,
+  Role,
   TaskStatus,
 } from '@prisma/client';
 import { parseDateOnly } from '../common/validation/date-only';
@@ -61,6 +62,7 @@ function repoMock(overrides: Partial<Record<keyof ReportsRepository, unknown>> =
     lowStock: jest.fn().mockResolvedValue([[], 0]),
     tasksByStatus: jest.fn().mockResolvedValue(new Map()),
     countOverdueTasks: jest.fn().mockResolvedValue(0),
+    tasksByEmployee: jest.fn().mockResolvedValue([]),
     ...overrides,
   } as unknown as jest.Mocked<ReportsRepository>;
 }
@@ -225,5 +227,69 @@ describe('ReportsService', () => {
         ],
       },
     ]);
+  });
+
+  describe('employee task report', () => {
+    const counts = (name: string, c: Partial<Record<string, number>>) => ({
+      id: `id-${name}`,
+      fullName: name,
+      email: `${name.toLowerCase()}@farm.local`,
+      role: Role.WORKER,
+      isActive: true,
+      totalAssigned: 0,
+      completed: 0,
+      open: 0,
+      overdue: 0,
+      ...c,
+    });
+
+    it('returns an empty list and zero totals for an empty dataset', async () => {
+      const repo = repoMock();
+      const service = new ReportsService(
+        repo,
+        new EmptyAnimalReportSource(),
+        new EmptyProductionReportSource(),
+      );
+      service.now = () => NOW;
+      expect(await service.employeeTasks()).toEqual({
+        asOf: '2026-12-06',
+        employees: [],
+        totals: { totalAssigned: 0, completed: 0, open: 0, overdue: 0 },
+      });
+      expect(repo.tasksByEmployee).toHaveBeenCalledWith(parseDateOnly('2026-12-06'));
+    });
+
+    it('maps per-employee counts (API names) and sums the totals', async () => {
+      const repo = repoMock({
+        tasksByEmployee: jest
+          .fn()
+          .mockResolvedValue([
+            counts('Ayse', { totalAssigned: 5, completed: 3, open: 2, overdue: 1 }),
+            { ...counts('Mehmet', {}), isActive: false, totalAssigned: 1, open: 1, overdue: 1 },
+            counts('Zeynep', {}),
+          ]),
+      });
+      const service = new ReportsService(
+        repo,
+        new EmptyAnimalReportSource(),
+        new EmptyProductionReportSource(),
+      );
+      service.now = () => NOW;
+      const res = await service.employeeTasks();
+      expect(res.employees[0]).toEqual({
+        id: 'id-Ayse',
+        name: 'Ayse',
+        email: 'ayse@farm.local',
+        role: Role.WORKER,
+        active: true,
+        totalAssigned: 5,
+        completed: 3,
+        open: 2,
+        overdue: 1,
+      });
+      expect(res.employees[1]).toMatchObject({ name: 'Mehmet', active: false });
+      expect(res.employees[2]).toMatchObject({ name: 'Zeynep', totalAssigned: 0, overdue: 0 });
+      expect(res.totals).toEqual({ totalAssigned: 6, completed: 3, open: 3, overdue: 2 });
+    });
   });
 });

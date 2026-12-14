@@ -1,15 +1,19 @@
 # BE-05 – Fields, crops, planting and harvest
 
-Roles: **ADMIN/MANAGER** write, **WORKER** read. No DELETE endpoints (history is preserved).
+Roles: **ADMIN/MANAGER** write, **WORKER** read. No DELETE endpoints: fields and crop types are
+[archived](archiving.md) instead, so history is preserved.
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/fields?search=&page=&limit=` | includes `activePlanting` |
+| GET | `/fields?search=&archived=&page=&limit=` | includes `activePlanting`; archived hidden by default |
 | POST | `/fields` | `name` unique, `area` hectares > 0 |
-| GET / PATCH | `/fields/:id` | |
-| GET | `/crop-types?search=` | |
+| GET / PATCH | `/fields/:id` | archived fields readable |
+| POST | `/fields/:id/archive` · `/fields/:id/restore` | `409` while an active planting exists |
+| GET | `/crop-types?search=&archived=` | archived hidden by default |
+| GET | `/crop-types/:id` | archived crop types readable |
 | POST | `/crop-types` | `name` unique, `expectedGrowthDays` integer ≥ 1 |
 | PATCH | `/crop-types/:id` | does not rewrite existing plantings |
+| POST | `/crop-types/:id/archive` · `/crop-types/:id/restore` | |
 | GET | `/plantings?fieldId=&cropTypeId=&status=&from=&to=` | `from`/`to` filter `plantingDate` |
 | POST | `/plantings` | |
 | GET / PATCH | `/plantings/:id` | |
@@ -28,6 +32,7 @@ Roles: **ADMIN/MANAGER** write, **WORKER** read. No DELETE endpoints (history is
 - Harvest: `quantity` KG > 0 (max 3 decimals); `harvestDate` between `plantingDate` and today (UTC);
   not on `CANCELLED` plantings. The first harvest closes the cycle; extra entries are allowed only
   until the next planting is created on the field.
+- Archived field or crop type → `POST /plantings` returns `409`; harvests on an archived field → `409`.
 
 ## Examples
 

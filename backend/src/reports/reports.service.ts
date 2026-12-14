@@ -5,6 +5,7 @@ import { formatDateOnly, todayUtc } from '../common/validation/date-only';
 import { ACTIVE_PLANTING_STATUSES } from '../crops/domain/planting-policy';
 import { ReportRange } from './domain/report-range';
 import {
+  EmployeeTaskReportDto,
   HarvestReportDto,
   ProductionReportDto,
   ReportRangeQueryDto,
@@ -143,5 +144,34 @@ export class ReportsService {
       total: decimalToString(sum(rows.map((r) => r.quantity))),
       points: range.eachDay().map((date) => ({ date, quantity: decimalToString(byDay.get(date)) })),
     };
+  }
+
+  /**
+   * FR-10 employee task report. Current state, no date range: completed =
+   * DONE, open = TODO/IN_PROGRESS, overdue = open with dueDate before today
+   * (UTC). Tasks without a dueDate are never overdue.
+   */
+  async employeeTasks(): Promise<EmployeeTaskReportDto> {
+    const today = todayUtc(this.now());
+    const rows = await this.repo.tasksByEmployee(today);
+    const employees = rows.map((r) => ({
+      id: r.id,
+      name: r.fullName,
+      email: r.email,
+      role: r.role,
+      active: r.isActive,
+      totalAssigned: r.totalAssigned,
+      completed: r.completed,
+      open: r.open,
+      overdue: r.overdue,
+    }));
+    const totals = { totalAssigned: 0, completed: 0, open: 0, overdue: 0 };
+    for (const e of employees) {
+      totals.totalAssigned += e.totalAssigned;
+      totals.completed += e.completed;
+      totals.open += e.open;
+      totals.overdue += e.overdue;
+    }
+    return { asOf: formatDateOnly(today), employees, totals };
   }
 }

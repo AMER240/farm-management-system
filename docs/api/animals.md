@@ -6,9 +6,11 @@
 | POST           | `/animals`                                           | ✓                  | 403    |
 | GET            | `/animals/:id`                                       | ✓                  | ✓      |
 | PATCH          | `/animals/:id` (details and/or `status`)             | ✓                  | 403    |
-| GET            | `/animals/:id/health-records?from=&to=&page=&limit=` | ✓                  | ✓      |
+| GET            | `/animals/:id/health-records?from=&to=&archived=&page=&limit=` | ✓        | ✓      |
 | POST           | `/animals/:id/health-records`                        | ✓                  | 403    |
-| PATCH / DELETE | `/animals/:id/health-records/:recordId`              | ✓ (DELETE → `204`) | 403    |
+| PATCH          | `/animals/:id/health-records/:recordId`              | ✓                  | 403    |
+| POST           | `/animals/:id/health-records/:recordId/archive` · `/restore` | ✓          | 403    |
+| DELETE         | `/animals/:id/health-records/:recordId` (archives, `204`, deprecated) | ✓ | 403    |
 
 ## Rules
 
@@ -26,11 +28,14 @@
   Sending the current status is a no-op. Details and status may change in one request.
 - Animals are never deleted. An archived animal (`isArchived: true`) cannot be edited and gets no
   new health records → `409`. Its existing records stay readable and can still be corrected or
-  deleted (same rule as BE-04 production records).
+  archived.
 - Health record `recordDate` must be between the animal's `birthDate` and today → `400`.
   `diagnosis` 1–200 chars; `treatment` ≤ 1000 and `notes` ≤ 2000, optional (`null` clears them).
 - Records are nested: an unknown animal, or a record that belongs to another animal → `404`.
   Lists are newest first (`recordDate`, then creation time).
+- Health records are **never physically deleted** (FR-04): archive hides them from the default
+  list (`?archived=true|all` shows them), keeps the link to the animal and stays reversible. See
+  [archiving](archiving.md).
 
 ## Examples
 

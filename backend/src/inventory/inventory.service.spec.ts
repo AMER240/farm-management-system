@@ -24,6 +24,7 @@ function item(overrides: Partial<InventoryItem> = {}): InventoryItem {
     unit: InventoryUnit.KG,
     minQuantity: D(10),
     currentQuantity: D(50),
+    archivedAt: null,
     createdAt: new Date(),
     updatedAt: new Date(),
     ...overrides,
@@ -166,5 +167,59 @@ describe('InventoryService', () => {
       expect.not.objectContaining({ currentQuantity: expect.anything() }),
     );
     expect(res.minQuantity).toBe('0');
+  });
+
+  describe('archive', () => {
+    const NOW = new Date('2026-12-14T08:00:00Z');
+    beforeEach(() => {
+      service.now = () => NOW;
+      repo.updateItem.mockImplementation((_tx, _id, data) =>
+        Promise.resolve(item({ archivedAt: data.archivedAt as Date | null })),
+      );
+    });
+
+    it('archives an item under the row lock and keeps it (no delete)', async () => {
+      const res = await service.archiveItem(ITEM);
+      expect(repo.lockItem).toHaveBeenCalledWith(tx, ITEM);
+      expect(repo.updateItem).toHaveBeenCalledWith(tx, ITEM, { archivedAt: NOW });
+      expect(res).toMatchObject({ isArchived: true, archivedAt: NOW.toISOString() });
+    });
+
+    it('is idempotent: archiving twice keeps the first timestamp', async () => {
+      const first = new Date('2026-12-01T00:00:00Z');
+      repo.lockItem.mockResolvedValue(item({ archivedAt: first }));
+      const res = await service.archiveItem(ITEM);
+      expect(repo.updateItem).not.toHaveBeenCalled();
+      expect(res.archivedAt).toBe(first.toISOString());
+    });
+
+    it('restores an archived item', async () => {
+      repo.lockItem.mockResolvedValue(item({ archivedAt: NOW }));
+      const res = await service.restoreItem(ITEM);
+      expect(repo.updateItem).toHaveBeenCalledWith(tx, ITEM, { archivedAt: null });
+      expect(res.isArchived).toBe(false);
+    });
+
+    it('returns 404 for an unknown item', async () => {
+      repo.lockItem.mockResolvedValue(null);
+      await expect(service.archiveItem(ITEM)).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('rejects new movements for an archived item with 409 before touching the balance', async () => {
+      repo.lockItem.mockResolvedValue(item({ archivedAt: NOW }));
+      await expect(
+        service.createMovement(
+          { itemId: ITEM, type: StockMovementType.IN, quantity: '1', reason: 'x' },
+          user,
+        ),
+      ).rejects.toThrow('Inventory item is archived');
+      expect(repo.applyToBalance).not.toHaveBeenCalled();
+      expect(repo.createMovement).not.toHaveBeenCalled();
+    });
+
+    it('never flags an archived item as low stock', async () => {
+      repo.lockItem.mockResolvedValue(item({ currentQuantity: D(0), archivedAt: NOW }));
+      expect((await service.archiveItem(ITEM)).isLowStock).toBe(false);
+    });
   });
 });

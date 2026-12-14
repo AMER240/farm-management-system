@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
-import { PaginationQueryDto } from '../../common/pagination/pagination-query.dto';
+import { ArchivableListQueryDto } from '../../common/archive/archive';
 import { IsDecimalString } from '../../common/validation/decimal';
 import { Trim } from '../../common/validation/query-transforms';
 
@@ -28,7 +28,7 @@ export class CreateFieldDto {
 
 export class UpdateFieldDto extends PartialType(CreateFieldDto) {}
 
-export class ListFieldsQueryDto extends PaginationQueryDto {
+export class ListFieldsQueryDto extends ArchivableListQueryDto {
   @ApiPropertyOptional({ description: 'Case-insensitive name search', example: 'north' })
   @Trim()
   @IsString()
@@ -51,6 +51,9 @@ export class FieldResponseDto {
   @ApiProperty({ example: 'Parcel 14, next to the barn', nullable: true }) location: string | null;
   @ApiProperty({ type: ActivePlantingSummaryDto, nullable: true })
   activePlanting: ActivePlantingSummaryDto | null;
+  @ApiProperty({ example: false }) isArchived: boolean;
+  @ApiProperty({ example: null, nullable: true, description: 'ISO timestamp, null when active' })
+  archivedAt: string | null;
   @ApiProperty({ example: '2026-03-01T09:00:00.000Z' }) createdAt: string;
   @ApiProperty({ example: '2026-03-01T09:00:00.000Z' }) updatedAt: string;
 }

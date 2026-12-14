@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { InventoryItem, PlantingStatus, Prisma, TaskStatus } from '@prisma/client';
+import { InventoryItem, PlantingStatus, Prisma, Role, TaskStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
 export const LOW_STOCK_ITEM_LIMIT = 50;
@@ -9,8 +9,9 @@ export const LOW_STOCK_ITEM_LIMIT = 50;
 export class ReportsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
+  /** Active (non-archived) fields. */
   countFields(): Promise<number> {
-    return this.prisma.field.count();
+    return this.prisma.field.count({ where: { archivedAt: null } });
   }
 
   async plantingsByStatus(): Promise<Map<PlantingStatus, number>> {
@@ -42,6 +43,7 @@ export class ReportsRepository {
 
   lowStock(): Promise<[InventoryItem[], number]> {
     const where: Prisma.InventoryItemWhereInput = {
+      archivedAt: null,
       currentQuantity: { lte: this.prisma.inventoryItem.fields.minQuantity },
     };
     return this.prisma.$transaction([
@@ -64,4 +66,42 @@ export class ReportsRepository {
       where: { dueDate: { lt: today }, status: { not: TaskStatus.DONE } },
     });
   }
+
+  /**
+   * Task counts per employee in one aggregate query (LEFT JOIN + FILTER, no
+   * N+1). Lists every active user, plus inactive users who still have
+   * assigned tasks, so employees without tasks appear with zero counts.
+   * Overdue = not DONE and dueDate before `today` (same rule as the summary).
+   */
+  tasksByEmployee(today: Date): Promise<EmployeeTaskCounts[]> {
+    return this.prisma.$queryRaw<EmployeeTaskCounts[]>`
+      SELECT u."id",
+             u."fullName",
+             u."email",
+             u."role",
+             u."isActive",
+             COUNT(t."id")::int AS "totalAssigned",
+             (COUNT(t."id") FILTER (WHERE t."status" = 'DONE'))::int AS "completed",
+             (COUNT(t."id") FILTER (WHERE t."status" <> 'DONE'))::int AS "open",
+             (COUNT(t."id") FILTER (
+               WHERE t."status" <> 'DONE' AND t."dueDate" < ${today}::date
+             ))::int AS "overdue"
+        FROM "User" u
+        LEFT JOIN "Task" t ON t."assignedToId" = u."id"
+       GROUP BY u."id"
+      HAVING u."isActive" OR COUNT(t."id") > 0
+       ORDER BY u."fullName" ASC, u."id" ASC`;
+  }
+}
+
+export interface EmployeeTaskCounts {
+  id: string;
+  fullName: string;
+  email: string;
+  role: Role;
+  isActive: boolean;
+  totalAssigned: number;
+  completed: number;
+  open: number;
+  overdue: number;
 }

@@ -12,9 +12,15 @@ const movementRefs = {
 export class InventoryRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Low stock filter comparing two columns (currentQuantity <= minQuantity). */
+  /**
+   * Low stock filter comparing two columns (currentQuantity <= minQuantity).
+   * Archived items are never reported as low stock.
+   */
   lowStockWhere(): Prisma.InventoryItemWhereInput {
-    return { currentQuantity: { lte: this.prisma.inventoryItem.fields.minQuantity } };
+    return {
+      archivedAt: null,
+      currentQuantity: { lte: this.prisma.inventoryItem.fields.minQuantity },
+    };
   }
 
   findItems(

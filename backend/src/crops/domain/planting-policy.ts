@@ -94,6 +94,18 @@ export class PlantingPolicy {
     }
   }
 
+  /**
+   * A field with a running cycle cannot be archived: the cycle could not be
+   * harvested afterwards. Close or cancel the planting first.
+   */
+  static assertFieldCanBeArchived(hasActivePlanting: boolean): void {
+    if (hasActivePlanting) {
+      throw new ConflictException(
+        'This field has an active planting (PLANTED or GROWING); harvest or cancel it first',
+      );
+    }
+  }
+
   /** Status after a harvest is recorded: the first harvest closes the cycle. */
   static statusAfterHarvest(): PlantingStatus {
     return PlantingStatus.HARVESTED;

@@ -12,6 +12,11 @@ const withActivePlanting = {
   },
 } satisfies Prisma.FieldInclude;
 
+export interface LockedField {
+  id: string;
+  archivedAt: Date | null;
+}
+
 @Injectable()
 export class FieldsRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -33,8 +38,11 @@ export class FieldsRepository {
     ]);
   }
 
-  findById(id: string): Promise<FieldWithActive | null> {
-    return this.prisma.field.findUnique({ where: { id }, include: withActivePlanting });
+  findById(
+    id: string,
+    db: Prisma.TransactionClient = this.prisma,
+  ): Promise<FieldWithActive | null> {
+    return db.field.findUnique({ where: { id }, include: withActivePlanting });
   }
 
   create(data: Prisma.FieldCreateInput): Promise<FieldWithActive> {
@@ -45,10 +53,21 @@ export class FieldsRepository {
     return this.prisma.field.update({ where: { id }, data, include: withActivePlanting });
   }
 
-  /** Row lock serialising planting/harvest writes for one field. */
-  async lockForUpdate(tx: Prisma.TransactionClient, id: string): Promise<boolean> {
-    const rows = await tx.$queryRaw<{ id: string }[]>`
-      SELECT "id" FROM "Field" WHERE "id" = ${id}::uuid FOR UPDATE`;
-    return rows.length > 0;
+  /**
+   * Row lock serialising planting/harvest writes and archive/restore for one
+   * field. Returns the locked row's archive state, or null when not found.
+   */
+  async lockForUpdate(tx: Prisma.TransactionClient, id: string): Promise<LockedField | null> {
+    const rows = await tx.$queryRaw<LockedField[]>`
+      SELECT "id", "archivedAt" FROM "Field" WHERE "id" = ${id}::uuid FOR UPDATE`;
+    return rows[0] ?? null;
+  }
+
+  setArchivedAt(
+    tx: Prisma.TransactionClient,
+    id: string,
+    archivedAt: Date | null,
+  ): Promise<FieldWithActive> {
+    return tx.field.update({ where: { id }, data: { archivedAt }, include: withActivePlanting });
   }
 }

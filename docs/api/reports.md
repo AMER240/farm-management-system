@@ -5,7 +5,8 @@ Roles: **ADMIN/MANAGER only** (WORKER → 403).
 Query for every report: `?from=YYYY-MM-DD&to=YYYY-MM-DD` (inclusive, UTC).
 Default: `to` = today, `from` = `to − 29 days` (last 30 days). `from > to` or more than **366 days** → `400`.
 
-- **Current-state** values ignore the range: animals, fields, plantings, low stock, tasks.
+- **Current-state** values ignore the range: animals, fields, plantings, low stock, tasks, and the
+  whole [employee task report](#get-apiv1reportstasks). Archived fields and items are not counted.
 - **Date-filtered** values: production totals, harvest KG.
 - Empty database → zeros and empty arrays (never `null`).
 - Units are never mixed: production is grouped by `product` **and** `unit`.
@@ -68,6 +69,35 @@ One point per day of the range (zero-filled):
   "series": [
     { "product": "MILK", "unit": "LITER", "total": "15", "points": [{ "date": "2026-12-01", "quantity": "10" }, { "date": "2026-12-02", "quantity": "5" }] }
   ]
+}
+```
+
+## `GET /api/v1/reports/tasks`
+
+Task completion and overdue tasks by employee (FR-10). ADMIN/MANAGER only (WORKER → `403`).
+`from`/`to` are not used: it is a current-state report.
+
+Counting rules:
+
+- `totalAssigned`: every task assigned to the employee. `completed`: status `DONE`.
+  `open`: `TODO` or `IN_PROGRESS` (`completed + open = totalAssigned`).
+- `overdue`: open tasks whose `dueDate` is **before** `asOf` (today, UTC). A task due today is not
+  overdue; tasks without `dueDate` and `DONE` tasks are never overdue. This is the same rule as
+  `tasks.overdue` in the summary, so `totals.overdue` matches it.
+- Employees: every **active** user (all roles, zero counts when they have no tasks) plus inactive
+  users who still have assigned tasks, ordered by name. One aggregate SQL query (no N+1).
+- No users → `employees: []` and zero totals.
+
+```json
+{
+  "asOf": "2026-12-14",
+  "employees": [
+    { "id": "7d9f…", "name": "Ali Worker", "email": "worker@farm.local", "role": "WORKER", "active": true,
+      "totalAssigned": 6, "completed": 2, "open": 4, "overdue": 2 },
+    { "id": "1c2b…", "name": "Mia Manager", "email": "manager@farm.local", "role": "MANAGER", "active": true,
+      "totalAssigned": 0, "completed": 0, "open": 0, "overdue": 0 }
+  ],
+  "totals": { "totalAssigned": 6, "completed": 2, "open": 4, "overdue": 2 }
 }
 ```
 

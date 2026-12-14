@@ -39,6 +39,10 @@ demo worker (TODO, IN_PROGRESS with a comment, DONE).
 | `/tasks` | all roles (WORKER sees only own) | create/edit: ADMIN, MANAGER; `PATCH /tasks/:id/status` and comments: assignee or ADMIN/MANAGER |
 | `/reports/*` | ADMIN, MANAGER | – |
 
+Fields, crop types, inventory items and health records are **archived, not deleted** (`POST …/archive`,
+`POST …/restore`); lists hide archived rows unless `?archived=true|all`. Details: [archiving](archiving.md).
+Employee task report: `GET /reports/tasks` ([reports](reports.md#get-apiv1reportstasks)).
+
 ## Error handling
 
 All errors use `{ "statusCode", "message", "error" }`. `message` is a string, or an array of
@@ -50,7 +54,7 @@ strings for validation errors (400). Handle these statuses:
 | 401 | Token missing/expired or account deactivated: clear the token and go to login |
 | 403 | Hide or disable the action for this role |
 | 404 | Show "not found" |
-| 409 | Show `message` (duplicate tag, insufficient stock, archived animal, active planting…) |
+| 409 | Show `message` (duplicate tag, insufficient stock, archived animal/field/item, active planting…) |
 | 429 | Login only: too many attempts. Wait `Retry-After` seconds |
 
 ## Sample responses (from the seeded database)

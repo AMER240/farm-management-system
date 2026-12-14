@@ -44,7 +44,10 @@ export class HealthRecordsController {
 
   @Get()
   @Roles(...ALL_ROLES)
-  @ApiOperation({ summary: "List an animal's health records, newest first" })
+  @ApiOperation({
+    summary: "List an animal's health records, newest first",
+    description: 'Archived records are excluded unless ?archived=true (only) or all.',
+  })
   @ApiPaginatedResponse(HealthRecordResponseDto)
   list(
     @Param('animalId', ParseUUIDPipe) animalId: string,
@@ -77,14 +80,49 @@ export class HealthRecordsController {
     return this.records.update(animalId, recordId, dto);
   }
 
+  @Post(':recordId/archive')
+  @Roles(...MANAGE_ROLES)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Archive (soft delete) a health record',
+    description:
+      'The record and its link to the animal are kept; it is hidden from the default list ' +
+      '(use ?archived=true|all). Idempotent. Allowed for archived animals too.',
+  })
+  @ApiOkResponse({ type: HealthRecordResponseDto })
+  archive(
+    @Param('animalId', ParseUUIDPipe) animalId: string,
+    @Param('recordId', ParseUUIDPipe) recordId: string,
+  ): Promise<HealthRecordResponseDto> {
+    return this.records.archive(animalId, recordId);
+  }
+
+  @Post(':recordId/restore')
+  @Roles(...MANAGE_ROLES)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Restore an archived health record. Idempotent.' })
+  @ApiOkResponse({ type: HealthRecordResponseDto })
+  restore(
+    @Param('animalId', ParseUUIDPipe) animalId: string,
+    @Param('recordId', ParseUUIDPipe) recordId: string,
+  ): Promise<HealthRecordResponseDto> {
+    return this.records.restore(animalId, recordId);
+  }
+
+  /** Kept for existing clients: DELETE archives the record, it never removes the row. */
   @Delete(':recordId')
   @Roles(...MANAGE_ROLES)
   @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary: 'Archive a health record (deprecated alias of POST .../archive)',
+    description: 'Soft delete: the record is archived, not physically deleted.',
+    deprecated: true,
+  })
   @ApiNoContentResponse()
-  remove(
+  async remove(
     @Param('animalId', ParseUUIDPipe) animalId: string,
     @Param('recordId', ParseUUIDPipe) recordId: string,
   ): Promise<void> {
-    return this.records.remove(animalId, recordId);
+    await this.records.archive(animalId, recordId);
   }
 }

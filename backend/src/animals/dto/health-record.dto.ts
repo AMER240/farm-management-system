@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsNotEmpty, IsOptional, IsString, MaxLength, ValidateIf } from 'class-validator';
-import { PaginationQueryDto } from '../../common/pagination/pagination-query.dto';
+import { ArchivableListQueryDto } from '../../common/archive/archive';
 import { IsDateOnly } from '../../common/validation/date-only';
 import { Trim } from '../../common/validation/query-transforms';
 
@@ -67,7 +67,7 @@ export class UpdateHealthRecordDto {
   notes?: string | null;
 }
 
-export class ListHealthRecordsQueryDto extends PaginationQueryDto {
+export class ListHealthRecordsQueryDto extends ArchivableListQueryDto {
   @ApiPropertyOptional({ example: '2026-01-01', description: 'recordDate >= from' })
   @IsDateOnly()
   @IsOptional()
@@ -86,6 +86,9 @@ export class HealthRecordResponseDto {
   @ApiProperty({ example: 'Antibiotic course, 5 days', nullable: true }) treatment: string | null;
   @ApiProperty({ example: '2026-12-10' }) recordDate: string;
   @ApiProperty({ example: null, nullable: true }) notes: string | null;
+  @ApiProperty({ example: false }) isArchived: boolean;
+  @ApiProperty({ example: null, nullable: true, description: 'ISO timestamp, null when active' })
+  archivedAt: string | null;
   @ApiProperty({ example: '2026-12-10T09:00:00.000Z' }) createdAt: string;
   @ApiProperty({ example: '2026-12-10T09:00:00.000Z' }) updatedAt: string;
 }
