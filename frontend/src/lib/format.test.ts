@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   addDaysUtc,
   addDecimalStrings,
+  compareDecimalStrings,
   formatDate,
   formatDateTime,
   formatDecimal,
   normalizeDecimalString,
   parseDecimalInput,
+  subtractDecimalStrings,
 } from "./format";
 
 describe("formatDecimal", () => {
@@ -62,5 +64,14 @@ describe("exact decimal string helpers", () => {
     expect(normalizeDecimalString("0012.500")).toBe("12.5");
     expect(normalizeDecimalString("12.00")).toBe("12");
     expect(normalizeDecimalString("0.050")).toBe("0.05");
+  });
+
+  it("subtracts and compares decimal strings without Number", () => {
+    expect(subtractDecimalStrings("10", "3.25", 3)).toBe("6.75");
+    expect(subtractDecimalStrings("0.3", "0.1", 3)).toBe("0.2");
+    expect(subtractDecimalStrings("5", "5.001", 3)).toBeNull();
+    expect(compareDecimalStrings("85", "500", 3)).toBe(-1);
+    expect(compareDecimalStrings("10.5", "10.500", 3)).toBe(0);
+    expect(compareDecimalStrings("100.001", "100", 3)).toBe(1);
   });
 });
