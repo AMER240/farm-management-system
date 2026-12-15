@@ -41,6 +41,8 @@ const sampleField: Field = {
     plantingDate: "2026-10-20",
     expectedHarvestDate: "2027-06-17",
   },
+  isArchived: false,
+  archivedAt: null,
   createdAt: "2026-11-02T08:00:00.000Z",
   updatedAt: "2026-11-02T08:00:00.000Z",
 };
@@ -49,6 +51,8 @@ const sampleCropType: CropType = {
   id: "crop-1",
   name: "Buğday",
   expectedGrowthDays: 240,
+  isArchived: false,
+  archivedAt: null,
   createdAt: "2026-11-02T08:00:00.000Z",
   updatedAt: "2026-11-02T08:00:00.000Z",
 };
@@ -558,5 +562,158 @@ describe("harvest history preservation and refetch", () => {
     expect(screen.getByText("1.450,5 kg")).toBeInTheDocument();
     expect(screen.getByText("Hasat edildi")).toBeInTheDocument();
     expect(screen.getByText("450,5 kg hasat kaydı eklendi.")).toBeInTheDocument();
+  });
+});
+
+describe("archiving and restoring fields and crop types", () => {
+  it("filters archived fields, shows Arşivlendi badge, handles 409 active planting conflict, and restores", async () => {
+    const user = userEvent.setup();
+    const idleField: Field = {
+      ...sampleField,
+      id: "field-idle",
+      name: "Boş Tarla",
+      activePlanting: null,
+    };
+    const archivedField: Field = {
+      ...idleField,
+      isArchived: true,
+      archivedAt: "2026-12-10T08:00:00.000Z",
+    };
+    let isIdleArchived = false;
+
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith(`/fields/${sampleField.id}/archive`) && init?.method === "POST") {
+        return jsonResponse(
+          {
+            statusCode: 409,
+            message:
+              "This field has an active planting (PLANTED or GROWING); harvest or cancel it first",
+          },
+          409,
+        );
+      }
+      if (url.pathname.endsWith(`/fields/${idleField.id}/archive`) && init?.method === "POST") {
+        isIdleArchived = true;
+        return jsonResponse(archivedField);
+      }
+      if (url.pathname.endsWith(`/fields/${idleField.id}/restore`) && init?.method === "POST") {
+        isIdleArchived = false;
+        return jsonResponse(idleField);
+      }
+      const archivedParam = url.searchParams.get("archived") ?? "false";
+      const all = [sampleField, isIdleArchived ? archivedField : idleField];
+      const filtered =
+        archivedParam === "all"
+          ? all
+          : archivedParam === "true"
+            ? all.filter((f) => f.isArchived)
+            : all.filter((f) => !f.isArchived);
+      return jsonResponse({ items: filtered, total: filtered.length, page: 1, limit: 10 });
+    });
+
+    renderWithToast(<FieldsView role="ADMIN" />);
+    expect(await screen.findByRole("link", { name: "Kuzey Tarla" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Boş Tarla" })).toBeInTheDocument();
+
+    // Active planting conflict shows Turkish 409 inside ConfirmDialog
+    await user.click(screen.getByRole("button", { name: "Kuzey Tarla tarlasını arşivle" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Arşivle" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Bu tarlada aktif bir ekim (Ekildi veya Büyüyor) bulunuyor",
+    );
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Vazgeç" }));
+
+    // Archiving idle field succeeds and hides it from active list
+    await user.click(screen.getByRole("button", { name: "Boş Tarla tarlasını arşivle" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Arşivle" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("link", { name: "Boş Tarla" })).not.toBeInTheDocument(),
+    );
+
+    // Switch filter to Arşivlenenler -> shows badge and restore button
+    await user.selectOptions(screen.getByLabelText("Arşiv durumu"), "true");
+    expect(await screen.findByRole("link", { name: "Boş Tarla" })).toBeInTheDocument();
+    expect(screen.getAllByText("Arşivlendi").length).toBeGreaterThan(0);
+
+    await user.click(screen.getByRole("button", { name: "Boş Tarla tarlasını geri yükle" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Geri yükle" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("link", { name: "Boş Tarla" })).not.toBeInTheDocument(),
+    );
+  });
+
+  it("blocks new plantings/harvests on archived fields and supports CropTypesView archiving", async () => {
+    const user = userEvent.setup();
+    const archivedField: Field = {
+      ...sampleField,
+      activePlanting: null,
+      isArchived: true,
+      archivedAt: "2026-12-10T08:00:00.000Z",
+    };
+    const archivedCrop: CropType = {
+      ...sampleCropType,
+      isArchived: true,
+      archivedAt: "2026-12-10T08:00:00.000Z",
+    };
+
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith(`/crop-types/${sampleCropType.id}/archive`) && init?.method === "POST") {
+        return jsonResponse(archivedCrop);
+      }
+      if (url.pathname.endsWith("/crop-types")) {
+        const archivedParam = url.searchParams.get("archived") ?? "false";
+        const items = archivedParam === "true" ? [archivedCrop] : [sampleCropType];
+        return jsonResponse({ items, total: items.length, page: 1, limit: 10 });
+      }
+      if (url.pathname.endsWith(`/fields/${sampleField.id}`)) {
+        return jsonResponse(archivedField);
+      }
+      if (url.pathname.endsWith("/plantings/planting-1/harvests")) {
+        return jsonResponse({ items: [sampleHarvest], total: 1, page: 1, limit: 10 });
+      }
+      if (url.pathname.endsWith("/plantings/planting-1")) {
+        return jsonResponse(samplePlanting);
+      }
+      if (url.pathname.endsWith("/plantings")) {
+        return jsonResponse({ items: [samplePlanting], total: 1, page: 1, limit: 10 });
+      }
+      return jsonResponse({});
+    });
+
+    // FieldDetailView for archived field keeps history readable and blocks Yeni ekim
+    const { unmount: unmountField } = renderWithToast(
+      <FieldDetailView id={sampleField.id} role="ADMIN" />,
+    );
+    expect(
+      await screen.findByText(/Bu tarla arşivlenmiştir.*yeni ekim veya hasat kaydı eklenemez/i),
+    ).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Buğday" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Yeni ekim/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Geri yükle/ })).toBeInTheDocument();
+    unmountField();
+
+    // PlantingDetailView whose field is archived hides Hasat ekle
+    const { unmount: unmountPlanting } = renderWithToast(
+      <PlantingDetailView id="planting-1" role="ADMIN" />,
+    );
+    expect(
+      await screen.findByText(/Bu ekimin ait olduğu tarla arşivlenmiştir/i),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Hasat ekle/ })).not.toBeInTheDocument();
+    unmountPlanting();
+
+    // CropTypesView archive + WORKER read-only check
+    const { unmount: unmountCrops } = renderWithToast(<CropTypesView role="WORKER" />);
+    await screen.findByText("Buğday");
+    expect(screen.queryByRole("button", { name: /arşivle/i })).not.toBeInTheDocument();
+    unmountCrops();
+
+    renderWithToast(<CropTypesView role="ADMIN" />);
+    await screen.findByText("Buğday");
+    await user.click(screen.getByRole("button", { name: "Buğday ürün türünü arşivle" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Arşivle" }));
+    expect(await screen.findByText("Buğday ürün türü arşivlendi.")).toBeInTheDocument();
   });
 });

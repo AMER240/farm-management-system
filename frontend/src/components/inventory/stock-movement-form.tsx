@@ -52,8 +52,10 @@ export function StockMovementForm({
   onPendingChange,
 }: StockMovementFormProps) {
   const shouldFetchItems = !lockedItem && providedItems === undefined;
-  const itemsQuery = useInventoryOptions(shouldFetchItems);
-  const availableItems = lockedItem ? [lockedItem] : (providedItems ?? itemsQuery.items);
+  const itemsQuery = useInventoryOptions(shouldFetchItems, "false");
+  const availableItems = lockedItem
+    ? [lockedItem]
+    : (providedItems ?? itemsQuery.items).filter((item) => !item.isArchived);
 
   const [itemId, setItemId] = useState(lockedItem?.id ?? initialItemId ?? "");
   const [type, setType] = useState<StockMovementType>(initialType);
@@ -64,6 +66,7 @@ export function StockMovementForm({
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const selectedItem = lockedItem ?? availableItems.find((item) => item.id === itemId);
+  const isSelectedArchived = Boolean(selectedItem?.isArchived);
 
   // Live insufficient-stock check while typing an OUT quantity
   const liveQtyCheck =
@@ -115,6 +118,11 @@ export function StockMovementForm({
       nextErrors.reason = "Açıklama en fazla 500 karakter olabilir.";
     }
 
+    if (isSelectedArchived) {
+      setSubmitError(new Error("Arşivlenmiş envanter kalemi için yeni stok hareketi eklenemez."));
+      return;
+    }
+
     if (Object.keys(nextErrors).length > 0 || !selectedItem || !validatedQty) {
       setErrors(nextErrors);
       return;
@@ -144,6 +152,11 @@ export function StockMovementForm({
 
   return (
     <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
+      {isSelectedArchived && (
+        <p className="rounded-md bg-warning-soft px-3 py-2 text-sm text-warning">
+          Arşivlenmiş envanter kalemi için yeni stok hareketi eklenemez.
+        </p>
+      )}
       {lockedItem ? (
         <Input label="Ürün" value={lockedItem.name} disabled />
       ) : (
@@ -245,7 +258,7 @@ export function StockMovementForm({
         <Button variant="secondary" disabled={isSubmitting} onClick={onCancel}>
           Vazgeç
         </Button>
-        <Button type="submit" isLoading={isSubmitting}>
+        <Button type="submit" isLoading={isSubmitting} disabled={isSelectedArchived}>
           {type === "IN" ? "Stok girişi kaydet" : "Stok çıkışı kaydet"}
         </Button>
       </ModalActions>

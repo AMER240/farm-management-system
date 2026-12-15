@@ -5,6 +5,7 @@ const MESSAGES: Record<number, string> = {
   403: "Bu işlem için yetkiniz yok.",
   404: "Aradığınız kayıt bulunamadı.",
   409: "İşlem mevcut kayıtlarla çakışıyor.",
+  429: "Çok fazla giriş denemesi yapıldı. Lütfen biraz bekleyip yeniden deneyin.",
 };
 
 /** Exact backend messages that deserve a clearer text than their status alone gives. */
@@ -16,6 +17,14 @@ const TRANSLATIONS: Record<string, string> = {
     "Yalnızca size atanan görevlere erişebilirsiniz.",
   "Unit cannot be changed after stock movements have been recorded":
     "Stok hareketi bulunan ürünün birimi değiştirilemez.",
+  "Field is archived and cannot be used for new records":
+    "Arşivlenmiş tarla üzerinde yeni ekim veya hasat kaydı oluşturulamaz.",
+  "Crop type is archived and cannot be used for new records":
+    "Arşivlenmiş ürün türü ile yeni ekim oluşturulamaz.",
+  "Inventory item is archived and cannot be used for new records":
+    "Arşivlenmiş envanter kalemi için yeni stok hareketi eklenemez.",
+  "This field has an active planting (PLANTED or GROWING); harvest or cancel it first":
+    "Bu tarlada aktif bir ekim (Ekildi veya Büyüyor) bulunuyor; önce hasat edin veya ekimi iptal edin.",
 };
 
 /**

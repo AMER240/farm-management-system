@@ -7,6 +7,9 @@ export type DateOnly = string;
 /** ISO 8601 timestamp. */
 export type Timestamp = string;
 
+/** Shared archive list filter matching BE-10 (`?archived=false|true|all`). */
+export type ArchivedFilter = "false" | "true" | "all";
+
 export interface Paginated<T> {
   items: T[];
   total: number;

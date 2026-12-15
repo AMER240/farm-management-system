@@ -1,16 +1,18 @@
 "use client";
 
-import { ArrowLeft, Pencil, Plus } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowLeft, Pencil, Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { Modal } from "@/components/ui/modal";
 import { Pagination } from "@/components/ui/pagination";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
+import { api } from "@/lib/api/client";
 import { useApiQuery } from "@/lib/api/use-api-query";
 import { formatDate, formatDateTime, formatDecimal } from "@/lib/format";
 import { plantingStatusLabels } from "@/lib/labels";
@@ -74,7 +76,9 @@ export function FieldDetailView({ id, role }: FieldDetailViewProps) {
   const toast = useToast();
   const canManage = useCanManage(role);
   const [plantingsPage, setPlantingsPage] = useState(1);
-  const [modalMode, setModalMode] = useState<"edit" | "planting" | null>(null);
+  const [modalMode, setModalMode] = useState<"edit" | "planting" | "archive" | "restore" | null>(
+    null,
+  );
   const [isSaving, setIsSaving] = useState(false);
 
   const fieldQuery = useApiQuery<Field>(`/fields/${id}`);
@@ -138,17 +142,40 @@ export function FieldDetailView({ id, role }: FieldDetailViewProps) {
                 <Pencil aria-hidden className="size-4" />
                 Tarlayı düzenle
               </Button>
-              <Button onClick={() => setModalMode("planting")}>
-                <Plus aria-hidden className="size-4" />
-                Yeni ekim
-              </Button>
+              {field.isArchived ? (
+                <Button variant="secondary" onClick={() => setModalMode("restore")}>
+                  <ArchiveRestore aria-hidden className="size-4" />
+                  Geri yükle
+                </Button>
+              ) : (
+                <>
+                  <Button variant="secondary" onClick={() => setModalMode("archive")}>
+                    <Archive aria-hidden className="size-4" />
+                    Arşivle
+                  </Button>
+                  <Button onClick={() => setModalMode("planting")}>
+                    <Plus aria-hidden className="size-4" />
+                    Yeni ekim
+                  </Button>
+                </>
+              )}
             </>
           )
         }
       />
 
+      {field.isArchived && (
+        <p className="rounded-lg border border-line bg-warning-soft/50 px-4 py-3 text-sm text-ink">
+          Bu tarla arşivlenmiştir. Geçmiş ekim ve hasat kayıtları okunabilir ve tarla bilgileri
+          düzeltilebilir; ancak yeni ekim veya hasat kaydı eklenemez.
+        </p>
+      )}
+
       <section className="rounded-lg border border-line bg-surface p-5">
-        <h2 className="mb-4 text-base font-semibold">Tarla bilgileri</h2>
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <h2 className="text-base font-semibold">Tarla bilgileri</h2>
+          {field.isArchived && <Badge>Arşivlendi</Badge>}
+        </div>
         <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="flex flex-col gap-1">
             <dt className="text-xs font-medium text-ink-muted">Alan</dt>
@@ -165,6 +192,8 @@ export function FieldDetailView({ id, role }: FieldDetailViewProps) {
             <dd>
               {field.activePlanting ? (
                 <StatusBadge {...plantingStatusLabels[field.activePlanting.status]} />
+              ) : field.isArchived ? (
+                <Badge>Arşivlendi</Badge>
               ) : (
                 <Badge>Boş</Badge>
               )}
@@ -212,9 +241,13 @@ export function FieldDetailView({ id, role }: FieldDetailViewProps) {
           empty={
             <EmptyState
               title="Bu tarlada henüz ekim kaydı yok"
-              description="Yeni bir ekim başlatarak ürün takibine başlayabilirsiniz."
+              description={
+                field.isArchived
+                  ? "Arşivlenmiş tarlaya yeni ekim eklenemez."
+                  : "Yeni bir ekim başlatarak ürün takibine başlayabilirsiniz."
+              }
               action={
-                canManage ? (
+                canManage && !field.isArchived ? (
                   <Button size="sm" onClick={() => setModalMode("planting")}>
                     Yeni ekim
                   </Button>
@@ -249,7 +282,7 @@ export function FieldDetailView({ id, role }: FieldDetailViewProps) {
       </Modal>
 
       <Modal
-        open={modalMode === "planting"}
+        open={modalMode === "planting" && !field.isArchived}
         onClose={closeModal}
         isBusy={isSaving}
         title="Yeni ekim"
@@ -267,6 +300,36 @@ export function FieldDetailView({ id, role }: FieldDetailViewProps) {
           }}
         />
       </Modal>
+
+      <ConfirmDialog
+        open={modalMode === "archive"}
+        title="Tarla arşivlensin mi?"
+        description={`${field.name} tarlası aktif listeden gizlenir; geçmiş ekim ve hasat kayıtları korunur. Arşivlenmiş tarlaya yeni ekim veya hasat eklenemez.`}
+        confirmLabel="Arşivle"
+        variant="danger"
+        onClose={() => setModalMode(null)}
+        onConfirm={async () => {
+          const updated = await api.post<Field>(`/fields/${field.id}/archive`);
+          setModalMode(null);
+          toast.success(`${updated.name} tarlası arşivlendi.`);
+          fieldQuery.refetch();
+        }}
+      />
+
+      <ConfirmDialog
+        open={modalMode === "restore"}
+        title="Tarla geri yüklensin mi?"
+        description={`${field.name} tarlası yeniden aktif tarlalar listesine alınır.`}
+        confirmLabel="Geri yükle"
+        variant="primary"
+        onClose={() => setModalMode(null)}
+        onConfirm={async () => {
+          const updated = await api.post<Field>(`/fields/${field.id}/restore`);
+          setModalMode(null);
+          toast.success(`${updated.name} tarlası geri yüklendi.`);
+          fieldQuery.refetch();
+        }}
+      />
     </>
   );
 }

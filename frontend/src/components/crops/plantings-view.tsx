@@ -92,8 +92,8 @@ export function PlantingsView({ role }: PlantingsViewProps) {
   const [isCreating, setIsCreating] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
-  const fieldsQuery = usePlantingOptions<Field>("/fields");
-  const cropTypesQuery = usePlantingOptions<CropType>("/crop-types");
+  const fieldsQuery = usePlantingOptions<Field>("/fields", "all");
+  const cropTypesQuery = usePlantingOptions<CropType>("/crop-types", "all");
 
   const dateRangeError =
     filters.from && filters.to && filters.from > filters.to
@@ -150,7 +150,7 @@ export function PlantingsView({ role }: PlantingsViewProps) {
             placeholder="Tümü"
             options={fieldsQuery.items.map((f) => ({
               value: f.id,
-              label: f.name,
+              label: f.isArchived ? `${f.name} (Arşivlendi)` : f.name,
             }))}
             {...bindFilter("fieldId")}
           />
@@ -159,7 +159,7 @@ export function PlantingsView({ role }: PlantingsViewProps) {
             placeholder="Tümü"
             options={cropTypesQuery.items.map((c) => ({
               value: c.id,
-              label: c.name,
+              label: c.isArchived ? `${c.name} (Arşivlendi)` : c.name,
             }))}
             {...bindFilter("cropTypeId")}
           />

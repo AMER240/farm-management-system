@@ -61,6 +61,7 @@ describe("errors", () => {
     [403, "Bu işlem için yetkiniz yok."],
     [404, "Aradığınız kayıt bulunamadı."],
     [409, "İşlem mevcut kayıtlarla çakışıyor."],
+    [429, "Çok fazla giriş denemesi yapıldı. Lütfen biraz bekleyip yeniden deneyin."],
     [500, "Beklenmeyen bir hata oluştu. Yeniden deneyin."],
   ])("explains %i in Turkish", async (status, message) => {
     respond(status, { message: "server text" });

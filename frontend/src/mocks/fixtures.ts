@@ -23,10 +23,12 @@ const refOf = (user: User): UserRef => ({ id: user.id, fullName: user.name });
 const manager = refOf(users[1]);
 const worker = refOf(users[2]);
 
+const archiveDefaults = { isArchived: false, archivedAt: null };
+
 export const cropTypes: CropType[] = [
-  { id: uuid(3, 1), name: "Buğday", expectedGrowthDays: 240, ...stamps },
-  { id: uuid(3, 2), name: "Mısır", expectedGrowthDays: 120, ...stamps },
-  { id: uuid(3, 3), name: "Ayçiçeği", expectedGrowthDays: 110, ...stamps },
+  { id: uuid(3, 1), name: "Buğday", expectedGrowthDays: 240, ...archiveDefaults, ...stamps },
+  { id: uuid(3, 2), name: "Mısır", expectedGrowthDays: 120, ...archiveDefaults, ...stamps },
+  { id: uuid(3, 3), name: "Ayçiçeği", expectedGrowthDays: 110, ...archiveDefaults, ...stamps },
 ];
 
 const fieldRows: [name: string, area: string, location: string | null][] = [
@@ -119,15 +121,16 @@ export const fields: Field[] = fieldRows.map(([name, area, location], index) => 
           expectedHarvestDate: active.expectedHarvestDate,
         }
       : null,
+    ...archiveDefaults,
     ...stamps,
   };
 });
 
 export const inventoryItems: InventoryItem[] = [
-  { id: uuid(6, 1), name: "Buğday tohumu", category: "SEED", unit: "KG", minQuantity: "100", currentQuantity: "640", isLowStock: false, ...stamps },
-  { id: uuid(6, 2), name: "Mastitis ilacı", category: "MEDICINE", unit: "PIECE", minQuantity: "10", currentQuantity: "4", isLowStock: true, ...stamps },
-  { id: uuid(6, 3), name: "Sıvı gübre", category: "FERTILIZER", unit: "LITER", minQuantity: "50", currentQuantity: "212.5", isLowStock: false, ...stamps },
-  { id: uuid(6, 4), name: "Süt yemi", category: "FEED", unit: "KG", minQuantity: "500", currentQuantity: "85", isLowStock: true, ...stamps },
+  { id: uuid(6, 1), name: "Buğday tohumu", category: "SEED", unit: "KG", minQuantity: "100", currentQuantity: "640", isLowStock: false, ...archiveDefaults, ...stamps },
+  { id: uuid(6, 2), name: "Mastitis ilacı", category: "MEDICINE", unit: "PIECE", minQuantity: "10", currentQuantity: "4", isLowStock: true, ...archiveDefaults, ...stamps },
+  { id: uuid(6, 3), name: "Sıvı gübre", category: "FERTILIZER", unit: "LITER", minQuantity: "50", currentQuantity: "212.5", isLowStock: false, ...archiveDefaults, ...stamps },
+  { id: uuid(6, 4), name: "Süt yemi", category: "FEED", unit: "KG", minQuantity: "500", currentQuantity: "85", isLowStock: true, ...archiveDefaults, ...stamps },
 ];
 
 export const stockMovements: StockMovement[] = [

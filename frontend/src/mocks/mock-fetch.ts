@@ -2,6 +2,8 @@ import type { LoginRequest, LoginResponse, User, UserInput } from "@/types/users
 import type { Paginated } from "@/types/common";
 import { createAnimal, healthWrites, productionWrites, updateAnimal } from "./animals";
 import {
+  archiveCropType,
+  archiveField,
   createCropType,
   createField,
   createHarvest,
@@ -10,15 +12,19 @@ import {
   getMockFields,
   getMockHarvests,
   getMockPlantings,
+  restoreCropType,
+  restoreField,
   updateCropType,
   updateField,
   updatePlanting,
 } from "./crops";
 import {
+  archiveInventoryItem,
   createInventoryItem,
   createStockMovement,
   getMockInventoryItems,
   getMockStockMovements,
+  restoreInventoryItem,
   updateInventoryItem,
 } from "./inventory";
 import * as data from "./fixtures";
@@ -70,6 +76,25 @@ function paginate<T>(items: T[], query: URLSearchParams): Paginated<T> {
 
 const resolveItems = <T>(source: T[] | (() => T[])): T[] =>
   typeof source === "function" ? source() : source;
+
+function filterArchived<T extends { isArchived: boolean }>(
+  items: T[],
+  query: URLSearchParams,
+): T[] {
+  const archived = query.get("archived") ?? "false";
+  if (archived === "false") return items.filter((item) => !item.isArchived);
+  if (archived === "true") return items.filter((item) => item.isArchived);
+  if (archived === "all") return items;
+  throw new MockError(400, "archived must be one of false, true, all");
+}
+
+function listArchivable<T extends { isArchived: boolean }>(
+  source: T[] | (() => T[]),
+  filters: Record<string, (item: T, value: string) => boolean> = {},
+) {
+  return (request: MockRequest) =>
+    list(filterArchived(resolveItems(source), request.query), filters)(request);
+}
 
 /**
  * List endpoint. Each filter runs only when its query parameter is present;
@@ -203,13 +228,22 @@ const routes: [method: string, path: string, handler: Handler][] = [
   ["PATCH", `/animals/${ID}/production-records/${ID}`, productionWrites.update],
   ["DELETE", `/animals/${ID}/production-records/${ID}`, productionWrites.remove],
 
-  ["GET", "/fields", list(getMockFields, { search: (f, v) => matchesText(f.name, v) })],
+  ["GET", "/fields", listArchivable(getMockFields, { search: (f, v) => matchesText(f.name, v) })],
   ["POST", "/fields", createField],
   ["GET", `/fields/${ID}`, detail(getMockFields)],
   ["PATCH", `/fields/${ID}`, updateField],
-  ["GET", "/crop-types", list(getMockCropTypes, { search: (c, v) => matchesText(c.name, v) })],
+  ["POST", `/fields/${ID}/archive`, archiveField],
+  ["POST", `/fields/${ID}/restore`, restoreField],
+  [
+    "GET",
+    "/crop-types",
+    listArchivable(getMockCropTypes, { search: (c, v) => matchesText(c.name, v) }),
+  ],
   ["POST", "/crop-types", createCropType],
+  ["GET", `/crop-types/${ID}`, detail(getMockCropTypes)],
   ["PATCH", `/crop-types/${ID}`, updateCropType],
+  ["POST", `/crop-types/${ID}/archive`, archiveCropType],
+  ["POST", `/crop-types/${ID}/restore`, restoreCropType],
   [
     "GET",
     "/plantings",
@@ -242,7 +276,7 @@ const routes: [method: string, path: string, handler: Handler][] = [
   [
     "GET",
     "/inventory/items",
-    list(getMockInventoryItems, {
+    listArchivable(getMockInventoryItems, {
       search: (i, v) => matchesText(i.name, v),
       category: (i, v) => i.category === v,
       lowStock: (i, v) => String(i.isLowStock) === v,
@@ -251,7 +285,13 @@ const routes: [method: string, path: string, handler: Handler][] = [
   ["POST", "/inventory/items", createInventoryItem],
   ["GET", `/inventory/items/${ID}`, detail(getMockInventoryItems)],
   ["PATCH", `/inventory/items/${ID}`, updateInventoryItem],
-  ["GET", "/inventory/alerts", list(() => getMockInventoryItems().filter((i) => i.isLowStock))],
+  ["POST", `/inventory/items/${ID}/archive`, archiveInventoryItem],
+  ["POST", `/inventory/items/${ID}/restore`, restoreInventoryItem],
+  [
+    "GET",
+    "/inventory/alerts",
+    list(() => getMockInventoryItems().filter((i) => !i.isArchived && i.isLowStock)),
+  ],
   [
     "GET",
     "/inventory/movements",
