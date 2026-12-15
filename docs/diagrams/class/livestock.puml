@@ -1,0 +1,98 @@
+@startuml
+title Livestock — domain and repository contracts
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+hide empty members
+class Animal {
+  - props : AnimalProps
+  - Animal(props : AnimalProps)
+  {static} + fromPersistence(props : AnimalProps) : Animal
+  {static} + assertValidBirthDate(birthDate : Date, today : Date) : void
+  {static} + isArchivedStatus(status : AnimalStatus) : boolean
+  {static} + allowedTransitions(from : AnimalStatus) : AnimalStatus[]
+  + id : string <<get>>
+  + tagNumber : string <<get>>
+  + type : AnimalType <<get>>
+  + status : AnimalStatus <<get>>
+  + birthDate : Date <<get>>
+  + isArchived : boolean <<get>>
+  + canReceiveRecords() : boolean
+  + canTransitionTo(to : AnimalStatus) : boolean
+  + changeStatus(to : AnimalStatus) : void
+  + assertEditable() : void
+  + assertCanReceiveRecords() : void
+  + updateDetails(patch, today, earliestRecordDate, hasProductionRecords) : void
+  + assertValidRecordDate(recordDate : Date, today : Date) : void
+  + toSnapshot() : AnimalProps
+}
+interface AnimalProps {
+  + id : string
+  + tagNumber : string
+  + name : string | null
+  + type : AnimalType
+  + birthDate : Date
+  + gender : AnimalGender
+  + status : AnimalStatus
+  + createdAt : Date
+  + updatedAt : Date
+}
+interface AnimalDetailsPatch {
+  + tagNumber? : string
+  + name? : string | null
+  + type? : AnimalType
+  + birthDate? : Date
+  + gender? : AnimalGender
+}
+class AnimalsController
+class HealthRecordsController
+class AnimalsService {
+  - repo : AnimalsRepository
+  + list(query)
+  + get(id)
+  + getDomainAnimal(id, tx?) : Promise<Animal>
+  + withLockedAnimal(id, work)
+  + create(dto)
+  + update(id, dto)
+}
+class HealthRecordsService {
+  - animals : AnimalsService
+  - repo : HealthRecordsRepository
+  + list(animalId, query)
+  + create(animalId, dto)
+  + update(animalId, recordId, dto)
+  + archive(animalId, recordId)
+  + restore(animalId, recordId)
+  - assertOwned(...)
+}
+interface AnimalsRepository {
+  + withAnimalLock(id, work)
+  + findMany(filter, skip, take)
+  + findById(id, db?)
+  + create(data)
+  + updateIfStatus(tx, id, expected, data)
+  + earliestRecordDate(tx, animalId)
+  + hasProductionRecords(tx, animalId)
+}
+interface HealthRecordsRepository {
+  + findMany(animalId, filter, skip, take)
+  + findForAnimal(tx, animalId, recordId)
+  + create(tx, animalId, data)
+  + update(tx, recordId, data)
+  + setArchivedAt(tx, recordId, archivedAt)
+}
+class PrismaAnimalsRepository
+class PrismaHealthRecordsRepository
+class PrismaService <<infrastructure>>
+AnimalsController --> AnimalsService
+HealthRecordsController --> HealthRecordsService
+AnimalsService --> AnimalsRepository : injected token
+HealthRecordsService --> HealthRecordsRepository : injected token
+HealthRecordsService --> AnimalsService : parent lock
+AnimalsService ..> Animal : reconstitutes / uses
+Animal --> AnimalProps : private state
+Animal ..> AnimalDetailsPatch : parameter
+PrismaAnimalsRepository ..|> AnimalsRepository
+PrismaHealthRecordsRepository ..|> HealthRecordsRepository
+PrismaAnimalsRepository --> PrismaService
+PrismaHealthRecordsRepository --> PrismaService
+@enduml
