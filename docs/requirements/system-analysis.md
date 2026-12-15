@@ -1,11 +1,12 @@
 # System Analysis and Requirements
 
-> Status: Draft — baseline for design and implementation review  
+> Status: Revised requirements baseline — pending PR review and FE-08 acceptance  
 > Project: Farm Management System (Çiftlik Otomasyonu)  
 > Course: Yazılım Tasarımı ve Mimarisi  
-> Stack: NestJS, Next.js (React), PostgreSQL  
+> Stack: NestJS, Next.js (React), TypeScript, PostgreSQL, Prisma  
 > Team size: 5  
-> Delivery window: 8 weeks
+> Delivery window: 8 weeks  
+> Reviewed implementation baseline: `develop` at `b48ba638b041b71eb27b6f9ecc021cc55b4153d3` (2026-12-15)
 
 ## 1. Problem Definition
 
@@ -53,6 +54,8 @@ The following are not baseline requirements unless the instructor or team explic
 - Native Android/iOS applications.
 - Multi-farm tenancy and cross-farm data isolation. Each farm uses its own deployment/installation; one system instance manages one farm only.
 - Public user registration or public-facing marketplace.
+- Recent Activities / general activity log in V1.
+- Automatic stock movements from harvest or animal production; inventory entries are recorded separately.
 
 ## 4. Stakeholders and Actors
 
@@ -62,88 +65,96 @@ The following are not baseline requirements unless the instructor or team explic
 | Manager | Farm manager | Manage farm records, operations, inventory, employee tasks, and reports. |
 | Worker | Farm employee | View permitted operational information, access assigned tasks, update allowed task status, and comment on tasks. |
 
-The permission matrix is defined in Section 7.12 as the project baseline. Before finalizing the UML and user manual, verify that the backend authorization implementation matches it and document any discrepancies.
+The permission matrix in Section 7.12 reflects the reviewed backend controllers, role guards and task ownership policies. Frontend enforcement and end-to-end acceptance remain part of FE-08.
 
 ## 5. Functional Requirements
 
 ### FR-01 Authentication and Access Control
-- The system shall allow an active user to sign in using credentials.
-- The system shall identify the authenticated user and their role.
-- The system shall restrict protected operations according to role permissions.
-- The system shall reject invalid credentials and unauthorized requests.
-- The system shall not provide public self-registration in the project baseline.
-- Administrators shall create user accounts and assign their roles.
-- Users shall sign in using their email address and password.
-- Administrators shall be able to deactivate user accounts; deactivated accounts shall not be able to sign in.
+- Active users shall authenticate with email and password and receive a bearer access token.
+- Protected requests shall verify the token and the current database role and account status.
+- Invalid credentials, expired tokens and inactive accounts shall be rejected; insufficient role permissions shall be denied.
+- Public registration is not supported. Administrators provision accounts.
+- Login attempts shall be rate-limited.
 
 ### FR-02 User Management
-- Authorized administrators shall be able to create, view, update, and deactivate user accounts.
-- User roles shall include ADMIN, MANAGER, and WORKER.
-- Deactivated accounts shall not be able to authenticate.
-- Passwords shall be stored as secure hashes, never as plaintext.
+- ADMIN shall create, view, update, deactivate and reactivate accounts; roles are ADMIN, MANAGER and WORKER.
+- Accounts have a unique email, name, password hash, role and active flag. Emails are normalized; passwords are never stored as plaintext or returned in profiles.
+- The last active ADMIN shall not be deactivated or demoted. There is no user deletion workflow.
+- ADMIN and MANAGER may obtain a restricted list of active assignable users (ID, name and role) for task assignment, not unrestricted user administration.
+- Role changes and deactivation shall take effect on subsequent protected requests.
 
 ### FR-03 Animal Management
-- Authorized users shall be able to register and view animal records.
-- Animal records shall support the agreed identification and classification fields, such as tag/identifier, name, species/type, birth date, gender, and status.
-- Authorized users shall be able to update animal information and status.
-- Animals that are no longer active or were entered incorrectly shall be archived rather than permanently deleted through normal application workflows.
-- The system shall preserve the animal's related health and production history.
+- ADMIN/MANAGER shall register and edit animals; WORKER shall have read access.
+- Required attributes: unique normalized tag number, type, birth date and gender; name is optional. New animals start ACTIVE.
+- Supported types and statuses are defined in Section 7.1.
+- ACTIVE and SICK may transition to each other or to SOLD or DECEASED. The latter two are terminal archival states; animals are never physically deleted.
+- Archived animals cannot be edited or receive new health/production records. Existing history remains accessible subject to the record-specific correction rules.
+- Birth date cannot be in the future or after the earliest existing health or production record; type cannot change while production records exist.
+- D-01: no independent animal archive/restore workflow or special erroneous-registration archival state in V1.
 
 ### FR-04 Animal Health Records
-- Authorized users shall be able to record health events associated with an animal.
-- A health record shall capture its date and the agreed clinical/operational details, such as diagnosis, treatment, and notes.
-- Authorized users may correct/update an existing health record.
-- Health records shall not be permanently deleted through normal application workflows; records may be archived/soft-deleted while preserving historical traceability.
-- Users shall be able to review an animal's health history.
+- ADMIN/MANAGER shall create and correct health records linked to an animal; all roles may view permitted history.
+- Required: diagnosis and record date. Treatment and notes are optional. The date must be between birth and the current UTC date.
+- Health records shall be archived/restored rather than physically deleted. Archived rows and parent relations remain preserved; default lists exclude archived rows and explicit filters expose them.
+- Existing health records may be corrected, archived or restored even when the parent animal is archived; new records for archived animals are forbidden.
+- Archive and restore are idempotent; the deprecated DELETE endpoint archives rather than removes the record.
 
 ### FR-05 Animal Production Records
-- Authorized users shall be able to record animal production events.
-- A production record shall identify the animal, product type, quantity, unit, date, and optional notes.
-- Quantities shall be validated and units shall remain explicit; unlike quantities with different units shall not be combined in reports.
+- ADMIN/MANAGER shall create, correct and remove erroneous production records; all roles may read records and animal-level summaries.
+- Each record identifies one animal, product, positive quantity, fixed unit, record date and optional notes.
+- MILK is measured in LITER for cattle, sheep and goats; EGGS in PIECE for chickens, with whole-number quantities. Milk quantities may have up to three decimal places.
+- Product/species and product/unit compatibility shall be validated. Record dates shall be between birth and today (UTC).
+- Archived animals shall receive no new production records; existing records remain correctable.
+- D-02: authorized permanent deletion of an erroneous production record is permitted; the health-record soft-delete rule does not extend to production.
+- Aggregates shall group by product and unit, never combine incompatible units.
 
 ### FR-06 Field and Crop Catalogue
-- Authorized users shall be able to create, view, and update field records.
-- Fields that are no longer in use shall be archived rather than permanently deleted through normal application workflows.
-- A field shall have a name and area; location may be recorded when available.
-- Authorized users shall be able to maintain crop types and their expected growth duration.
-- Crop types that are no longer used shall be archived rather than permanently deleted through normal application workflows.
+- ADMIN/MANAGER shall create, view and update fields and crop types; WORKER has read access.
+- Fields have unique name, positive area in hectares and optional location; crop types have unique name and positive integer expected growth days.
+- Fields and crop types shall support archive/restore with historical relationships retained and explicit archived filters.
+- A field with an active planting cannot be archived. Archived fields cannot accept new plantings or harvests.
+- Archived crop types cannot be used for new plantings; existing cycles may continue.
+- Archived names remain reserved; permitted corrections and historical reads remain available.
 
 ### FR-07 Planting and Harvest
-- Authorized users shall be able to create and update planting cycles linked to a field and crop type.
-- A planting shall record planting date, expected harvest date, status, and optional notes.
-- The system shall support multiple harvest events linked to a single planting cycle.
-- Each harvest event shall record its own date and quantity, allowing the system to calculate the total harvested quantity for the planting cycle.
-- The system shall validate positive area/quantity values and valid date relationships.
-- The system shall allow only one active planting cycle per field at a time.
-- A new planting cycle cannot start until the existing active cycle is completed or otherwise closed.
-- Field subdivision into independently managed plots is out of scope for the initial version.
+- ADMIN/MANAGER shall manage planting cycles linked to a field and crop type and record harvests; WORKER has read access.
+- Planting records include planting date, expected harvest date, status and optional notes. The expected date defaults to planting date plus crop growth days and cannot precede planting.
+- A field may have at most one active cycle (PLANTED or GROWING). New cycles cannot precede the previous cycle's planting date or latest harvest.
+- Allowed manual transitions are PLANTED to GROWING and PLANTED/GROWING to CANCELLED; first harvest automatically sets HARVESTED.
+- HARVESTED and CANCELLED are terminal states; only notes may be corrected on closed cycles.
+- D-03: multiple harvests per cycle are supported; additional harvests after the first are allowed until a newer planting is created on the same field, provided the field is not archived.
+- Harvests have positive quantity in KG (up to three decimal places), date between planting and today (UTC), and optional notes. CANCELLED cycles cannot be harvested.
+- Field subdivisions and automatic inventory additions are outside V1.
 
 ### FR-08 Inventory
-- Authorized users shall be able to maintain inventory items with category, unit, current quantity, and minimum quantity.
-- Inventory items that are discontinued shall be archived rather than permanently deleted through normal application workflows.
-- The initial system shall use one shared inventory for the farm; separate warehouses and inter-warehouse transfers are out of scope.
-- The system shall record stock-in and stock-out movements with quantity, reason, actor, and resulting balance.
-- The system shall prevent stock from becoming negative.
-- The system shall identify items at or below their configured minimum quantity.
-- Inventory balances shall be changed through stock movements, not by arbitrary direct editing.
+- ADMIN/MANAGER shall maintain inventory items and record movements; WORKER may read items, movements and alerts.
+- Items have unique name, category, unit, nonnegative minimum quantity and current quantity. New balances start at zero; opening balances use an IN movement.
+- Categories: FEED, SEED, FERTILIZER, MEDICINE, OTHER. Units: KG, LITER, PIECE. PIECE quantities and thresholds must be whole numbers.
+- IN/OUT movements contain positive quantity, reason, creator, timestamp and resulting balance. Balance and immutable movement shall be committed atomically; corrections use compensating movements.
+- Stock shall never become negative, including concurrent writes. Direct balance editing is forbidden; units cannot change once movements exist.
+- Items shall support archive/restore; archived items preserve history, accept no new movements and do not contribute to low-stock alerts.
+- Low stock means an active item with current quantity less than or equal to its minimum.
+- V1 uses one shared inventory; warehouses, transfers and automatic production/harvest stock updates are out of scope.
 
 ### FR-09 Employee Tasks
-- Authorized users shall be able to create tasks and assign them to active users.
-- A task shall support title, description, assignee, creator, priority, due date, and status.
-- The system shall support TODO, IN_PROGRESS, and DONE task states.
-- Workers shall only perform task actions allowed for their role and ownership.
-- Authorized users shall be able to add comments to tasks.
-- The system shall retain task and comment ownership information.
+- ADMIN/MANAGER shall create, edit and assign tasks to active users, and access all tasks; WORKER shall access only tasks assigned to them.
+- Tasks have title, assignee, creator, priority (LOW, MEDIUM, HIGH), status (TODO, IN_PROGRESS, DONE), optional description and optional due date.
+- A new task starts TODO; an initial due date cannot be before today (UTC). Due dates can be corrected or cleared.
+- All authorized roles may advance TODO to IN_PROGRESS to DONE. Only ADMIN/MANAGER may move IN_PROGRESS to TODO or reopen DONE to TODO or IN_PROGRESS.
+- Invalid and repeated status transitions shall be rejected; completion time is set on DONE and cleared on reopening.
+- All authorized roles may read/add comments within their task access scope. Comment authorship is retained.
+- Overdue means not DONE, with a due date strictly before today (UTC); missing dates and tasks due today are not overdue.
+- Status changes must be confirmed by the server; concurrent status conflicts shall not silently overwrite another status change.
 
 ### FR-10 Dashboard and Reports
-- Authorized users shall be able to view a summary of relevant farm operations.
-- The dashboard shall show total animals, animal counts by type, active planting cycles, low-stock items, pending tasks, and recent activities.
-- The system shall provide date-filtered animal production reports covering milk and eggs.
-- The system shall provide date-filtered harvest reports showing harvested crop quantities.
-- The system shall provide inventory reports showing current quantities and low-stock items.
-- The system shall provide employee task reports showing completed and overdue tasks by employee.
-- Reports shall distinguish categories and units and shall not sum incompatible units.
-- Empty datasets and invalid date ranges shall be handled clearly.
+- ADMIN/MANAGER only may access the farm dashboard and aggregate reports.
+- Dashboard indicators: animal totals (including archived animals) by type and status, non-archived field count, active plantings and status counts, production totals by product/unit, harvest total KG and count, active low-stock items, task totals by status and overdue count.
+- D-04: production and harvest reports shall provide daily series and totals for an inclusive UTC date range. Production is grouped by product and unit; harvest is grouped by date in KG, not by crop type.
+- Default date range is the last 30 days; ranges exceeding 366 days or reversed ranges are invalid. Current-state metrics ignore the date range.
+- Inventory quantities and low-stock information are current-state views through inventory endpoints and the dashboard; no separate historical inventory report endpoint is required.
+- The employee task report is current-state: total assigned, completed (DONE), open and overdue counts per employee and overall. It includes all active users and inactive users with assigned tasks; users with no tasks have zero counts.
+- Empty datasets shall return appropriate zero counts and empty collections. Reports shall not aggregate incompatible units.
+- Recent Activities is postponed and not a V1 acceptance requirement.
 
 ## 6. Non-Functional Requirements
 
@@ -183,110 +194,156 @@ The permission matrix is defined in Section 7.12 as the project baseline. Before
 
 ## 7. Confirmed Domain Decisions
 
-### 7.1 Animal Types
-The initial supported livestock types are:
-- Cattle
-- Sheep
-- Goats
-- Chickens
+### 7.1 Animal Types and Attributes
+| Concept | V1 values |
+|---|---|
+| AnimalType | COW, CHICKEN, SHEEP, GOAT |
+| AnimalGender | FEMALE, MALE |
+| AnimalStatus | ACTIVE, SICK, SOLD, DECEASED |
+| Required animal fields | tagNumber, type, birthDate, gender |
+| Optional animal field | name |
 
-The animal type design should allow additional types to be introduced later. Guard dogs and other working animals are not part of the initial livestock-management scope.
+COW represents cattle in the current model. Tag numbers are normalized to uppercase and unique. SOLD and DECEASED archive the animal permanently as a domain state, not a physical deletion. An independent animal restore workflow is not included (D-01). Other animal types and guard dogs are outside V1.
 
 ### 7.2 Animal Production Types and Units
-The initial animal production records cover:
-- Milk — Liter (L), for cattle, sheep, and goats.
-- Eggs — Piece (pcs), for chickens.
+| ProductType | ProductionUnit | Supported AnimalType | Quantity |
+|---|---|---|---|
+| MILK | LITER | COW, SHEEP, GOAT | Positive decimal, up to 3 decimal places |
+| EGGS | PIECE | CHICKEN | Positive whole number |
 
-Wool production is not included in the initial version. It may be considered as a future enhancement.
-
-Meat production and slaughter management are out of scope. If an animal is sold to a customer, the system may record the animal's status as SOLD; customer management and sales workflows are not included in this project baseline.
+Wool, meat, slaughter and sales/customer management are excluded. SOLD only records an animal status. Authorized production corrections may include permanent deletion (D-02); no new production is accepted for archived animals.
 
 ### 7.3 Health Record Lifecycle
-Health records may be corrected/updated by authorized users, but must not be permanently deleted through normal application workflows. Archiving/soft deletion should preserve historical traceability.
+Health records support corrections and reversible soft deletion through archive/restore, including records of archived animals. Archived records remain linked and continue to constrain valid birth dates. Normal health-record workflows never physically delete records.
 
 ### 7.4 Harvest Lifecycle
-A single planting cycle may have multiple harvest events. Each event is recorded independently with its own date and quantity, and the planting cycle may report the accumulated harvest quantity.
+PlantingStatus values: PLANTED, GROWING, HARVESTED, CANCELLED. The first harvest sets HARVESTED and closes the active cycle. Additional harvests are allowed until the next planting is created on that field, unless the field is archived. CANCELLED cycles cannot be harvested (D-03). Harvest quantity uses KG; field area uses hectares.
 
 ### 7.5 Field Planting Restriction
-Each field may have only one active planting cycle at a time. A new cycle may start only after the existing cycle has been completed or closed. Managing subdivisions/plots within a field is outside the initial project scope.
+Only PLANTED and GROWING count as active. One active planting per field is enforced by application rules and a partial unique database index. Subdivision management is excluded.
 
 ### 7.6 Inventory Location Model
-The initial system uses one shared inventory for the farm. Inventory items and stock movements are not assigned to separate warehouses or storage locations. Multi-warehouse management and stock transfers between locations are outside the initial project scope.
+One shared inventory, with no warehouse transfers or automatic harvest/production stock additions. InventoryCategory: FEED, SEED, FERTILIZER, MEDICINE, OTHER. InventoryUnit: KG, LITER, PIECE. StockMovementType: IN, OUT. Movements are immutable and preserve their resulting balances.
 
 ### 7.7 Dashboard and Reporting Baseline
-The initial dashboard indicators are total animals, animals by type, active planting cycles, low-stock items, pending tasks, and recent activities.
-
-The initial reports are:
-- Animal production by date range (milk and eggs).
-- Harvest quantities by date range and crop.
-- Current inventory quantities and low-stock items.
-- Employee task completion and overdue tasks by employee.
-
-Financial, sales, and profitability reports are outside the initial scope.
+D-04 adopts the current report contracts in FR-10. Production and harvest use date ranges; other metrics describe current state. Harvest reports are daily totals in KG, not grouped by crop. Inventory is exposed through operational views and dashboard alerts. Employee task reporting includes totals, completed, open and overdue tasks by employee. Recent Activities and financial reports are excluded.
 
 ### 7.8 Deployment and Localization Scope
-Each deployed/installed instance is intended for one farm only. The system does not manage multiple farms or provide multi-tenant farm switching. A different farm may deploy its own independent instance.
-
-Turkish is the primary user-interface language. English may be added as a secondary language if schedule and implementation capacity allow; multilingual support is not a release blocker for the initial version.
+One deployment manages one farm. Turkish is the primary UI language; English localization is optional, not a V1 release blocker.
 
 ### 7.9 Media and Image Handling
-Uploading or managing animal, field, crop, or inventory images is not required for the initial version. The core workflows rely on structured records and text data. Image support may be considered later if a clear operational need emerges.
+Image uploads and media management are not required for V1.
 
 ### 7.10 Account Provisioning and Authentication
-User accounts are provisioned by an administrator; public self-registration is not supported. Users authenticate using email and password. Administrators can deactivate accounts, and deactivated users cannot sign in.
+ADMIN provisions accounts. Authentication uses email/password and bearer tokens; backend checks the current role and active status for protected requests. The last active ADMIN is protected from deactivation or demotion.
 
 ### 7.11 Core Record Lifecycle
-Animals, fields, crop types, and inventory items should be archived/soft-deleted rather than permanently deleted through normal application workflows. Archiving must preserve historical relationships and operational records. Records referenced by historical transactions must not be physically removed in a way that breaks data integrity.
+| Resource | Archive mechanism | Restore | Restrictions |
+|---|---|---|---|
+| Animal | SOLD or DECEASED terminal state | No | No edits or new health/production records |
+| Health record | Nullable archivedAt | Yes | Preserves history; corrections allowed |
+| Field | Nullable archivedAt | Yes | Cannot archive with active planting; no new planting/harvest while archived |
+| Crop type | Nullable archivedAt | Yes | No new planting while archived; existing cycles continue |
+| Inventory item | Nullable archivedAt | Yes | No new stock movements while archived; excluded from alerts |
+
+For the four BE-10 resources, archive/restore is idempotent and retains existing relations; the first archival timestamp is retained until restore. List filters support active-only (default), archived-only and all records. Existing field, crop and item detail/history references remain readable. Catalogue names are reserved across active and archived rows. Permitted corrections remain possible. Production records use the separate D-02 correction rule; users use account activation rather than archival.
 
 ### 7.12 Role Permission Baseline
-The initial role permission matrix is:
-
 | Capability | ADMIN | MANAGER | WORKER |
 |---|---|---|---|
-| User management | Full access | No access | No access |
-| Animal management | Full access | Manage | View |
-| Animal health records | Full access | Manage | View |
-| Animal production | Full access | Manage | View |
-| Fields and crops | Full access | Manage | View |
-| Inventory | Full access | Manage | View |
-| Employee tasks | Full access | Manage and assign | View and update own assigned tasks; add comments |
-| Dashboard and reports | Full access | View | No access |
+| Login and own profile | Yes | Yes | Yes |
+| User administration | Manage | None | None |
+| Restricted active assignee lookup | Yes | Yes | None |
+| Animals | Manage | Manage | Read |
+| Health records incl. archive/restore | Manage | Manage | Read |
+| Production records incl. correction/deletion | Manage | Manage | Read |
+| Fields/crops incl. archive/restore | Manage | Manage | Read |
+| Planting/harvest | Manage | Manage | Read |
+| Inventory incl. archive/restore/movements | Manage | Manage | Read items, movements, alerts |
+| Task creation/editing/assignment | Yes | Yes | None |
+| Task list/detail/comments | All tasks | All tasks | Own assigned tasks only |
+| Task status | Forward and reopen | Forward and reopen | Forward only, own tasks |
+| Dashboard and aggregate reports | Read | Read | None |
 
-This is the confirmed project permission baseline. Backend guards and authorization logic must enforce these permissions; frontend restrictions alone are insufficient. If implementation differs, document and review the discrepancy rather than silently changing this baseline.
+Manage means only operations supported by the applicable domain rules, not unrestricted deletion or state changes. The matrix is verified against controller role metadata, RolesGuard, JwtAuthGuard and task access/transition policies at the reviewed commit. UI enforcement and real API role-flow testing remain pending in FE-08.
+
+### 7.13 Task Status Transitions
+| From | ADMIN/MANAGER | WORKER (own tasks) |
+|---|---|---|
+| TODO | IN_PROGRESS | IN_PROGRESS |
+| IN_PROGRESS | TODO, DONE | DONE |
+| DONE | TODO, IN_PROGRESS | None |
+
+TaskPriority values: LOW, MEDIUM, HIGH. Repeating the same status is invalid. Due dates and overdue calculations follow FR-09.
 
 ## 8. Business Rules and Constraints
 
-1. User roles are ADMIN, MANAGER, and WORKER.
-2. Only active users may authenticate or be assigned new tasks.
-3. Stock-out operations must not produce a negative inventory balance.
-4. Inventory changes must be represented by stock movement records.
-5. Planting and harvest records must be linked to their parent field/crop/planting records.
-6. Quantities must be positive and associated with explicit units.
-7. Task status transitions and worker permissions must be enforced on the server.
-8. Health records may be updated but not permanently deleted through normal workflows; archiving must preserve history.
-9. Animal production types and units must follow the confirmed list in Section 7.2; incompatible units must not be aggregated.
-10. The system uses PostgreSQL as its relational database.
-11. The backend is implemented with NestJS; the frontend uses Next.js and React.
-12. The project is delivered by a five-person team within an eight-week academic schedule.
-13. Role permissions must follow the confirmed baseline in Section 7.12 and be enforced by the backend.
+1. Authentication requires an active account; authorization uses current role and task ownership.
+2. New assignments require an active assignee; historical assignments are retained.
+3. Stock balances cannot become negative; stock movements and resulting balances are atomic and immutable.
+4. Required operational relationships shall be retained, with no ordinary physical deletion of animals, health records, fields, crop types or inventory items.
+5. Positive movement, harvest and production quantities must use their defined units; zero inventory balances and minimum thresholds are valid.
+6. A field has at most one active planting. Harvest and planting dates and terminal states follow FR-07.
+7. Animal and record lifecycle rules follow FR-03–05, including the explicit production correction exception.
+8. Archived catalogue records cannot be used for the new operations specified in FR-06 and FR-08; historical reads remain available.
+9. Task transitions and ownership are enforced on the server; overdue uses UTC date-only semantics.
+10. The system is a single-farm web application using NestJS, Next.js/React, TypeScript, Prisma and PostgreSQL.
+11. Delivery is by a five-person team within the eight-week academic schedule.
+12. Scope and permissions follow Sections 3 and 7; frontend restrictions are not a substitute for server authorization.
 
-## 9. Assumptions and Items Requiring Confirmation
+## 9. Implementation Status and Remaining Verification
 
-The following points are provisional and must be confirmed with the team, instructor, and implemented code:
+The four decisions D-01–D-04 are accepted by the project owner. The animal fields, types, production units, planting rules, inventory model, role baseline and report scope are no longer open assumptions.
 
-- The final required animal attributes and whether additional livestock types are needed.
-- Whether the instructor expects any additional diagrams or report sections beyond the supplied evaluation rubric.
+| Area | Reviewed status at baseline | Remaining work |
+|---|---|---|
+| BE-01–BE-10 | Merged backend implementation; source and test files available | Resolve verified defects found during integration |
+| FE-01–FE-07 | Merged frontend modules | Real API integration and full browser acceptance |
+| BE-10 UI | Backend archive/restore and employee report available | FE-08 archive filters/actions, historical access, employee report UI |
+| FE-08 (#17) | Open integration and QA task | Seeded backend smoke tests, role flows, mobile/desktop, accessibility, error/loading/empty states, build/test and setup/demo evidence |
+| Academic documentation | Requirements revised; architecture/UML/report still pending | Review this baseline and derive diagrams from actual code |
 
-## 10. Acceptance Criteria
+The implementation review is static source inspection, not a fresh execution of tests. Backend test suites and CI configuration exist; prior reported test counts are not a substitute for a new run against the integrated head. No full browser acceptance is claimed.
 
-The system analysis baseline is acceptable when:
+Verification notes:
+- The inventory list combines archive and low-stock filters. With archived rows included, the current list predicate compares quantities without the active-only condition used by the response mapper and alerts. Verify combined filters in FE-08 and coordinate a backend correction if needed; the intended requirement remains that archived items are not low stock.
+- Task status updates use a conditional status write. Ownership is checked before the write; concurrent reassignment versus worker mutation should be verified if relevant. No claim of comprehensive concurrency acceptance is made.
+- Any additional instructor-specific diagram/report expectations beyond the supplied rubric remain to be confirmed; they do not block the requirements baseline.
 
-- Every in-scope module has an agreed purpose and boundary.
-- Each actor's permissions are documented and checked against backend guards.
-- Functional requirements can be traced to an Issue, API endpoint, UI workflow, or test.
-- Non-functional requirements have a practical verification method.
-- Out-of-scope items are explicit to prevent uncontrolled scope growth.
-- Open assumptions are resolved or clearly marked before final UML and architecture approval.
+## 10. Acceptance Criteria and Requirements Traceability
+
+### 10.1 Functional traceability
+All API paths below are relative to /api/v1. Source paths refer to the reviewed develop commit; test files are evidence locations, not newly executed results. FE-08 is the shared UI acceptance task for every functional requirement.
+
+| ID | Work item / API evidence | Backend source and test evidence | Acceptance check |
+|---|---|---|---|
+| FR-01 | BE-02 / auth/login, auth/me | auth/auth.controller.ts; common/auth/jwt-auth.guard.ts; auth/auth.spec.ts; test/auth-users.int-spec.ts | Valid login; reject bad credentials, inactive account and stale permissions |
+| FR-02 | BE-02 / users, users/assignable | users/users.controller.ts; users/users.repository.ts; users/users.service.spec.ts; test/auth-users.int-spec.ts | Admin manages accounts; manager only restricted lookup; protect last active admin |
+| FR-03 | BE-03 / animals | animals/domain/animal.ts; animals/animals.service.spec.ts; test/animals.int-spec.ts | Unique tag, valid dates/statuses, archived history and blocked new records |
+| FR-04 | BE-03, BE-10 (#31, PR #32) / animals/:id/health-records | animals/health-records.service.ts; animals/health-records.service.spec.ts; test/v1-compliance.int-spec.ts | Archive, restore, filters, corrections and retained relations |
+| FR-05 | BE-04 / animals/:id/production-records | production/domain/production-strategy.ts; production/production.service.spec.ts; test/production.int-spec.ts | Species/unit/date validation, whole eggs, correction and removal |
+| FR-06 | BE-05, BE-10 / fields, crop-types | crops/fields.controller.ts; crops/crop-types.controller.ts; crops/crops-archive.spec.ts; test/v1-compliance.int-spec.ts | Archive/restore and history; reject new use of archived resources |
+| FR-07 | BE-05 / plantings, plantings/:id/harvests | crops/domain/planting-policy.ts; crops/plantings.service.spec.ts; test/workflows.int-spec.ts | One active cycle, valid dates/statuses, repeated harvests before next cycle |
+| FR-08 | BE-06, BE-10 / inventory/items, movements, alerts | inventory/inventory.service.ts; inventory/inventory.service.spec.ts; test/v1-compliance.int-spec.ts | Atomic IN/OUT, insufficient stock rejection, archive/restore and alerts |
+| FR-09 | BE-07, FE-07 (PR #34) / tasks, tasks/:id/status, tasks/:id/comments | tasks/domain/task-access.policy.ts; tasks/domain/task-transition.strategy.ts; tasks/tasks.service.spec.ts; test/workflows.int-spec.ts | Role/ownership, forward/reopen transitions, comments, overdue and status conflict |
+| FR-10 | BE-08, BE-10 / reports/summary, production, harvest, tasks | reports/reports.service.ts; reports/reports.repository.ts; reports/reports.service.spec.ts; test/v1-compliance.int-spec.ts | Correct role, range, units, aggregate counts, empty data and employee report |
+
+Backend module paths in this table are relative to backend/src; test/ paths are relative to backend. Supporting contracts: [API documentation](../api/README.md), [archiving](../api/archiving.md), [reports](../api/reports.md).
+
+### 10.2 Non-functional traceability
+| ID | Verification method | Acceptance condition |
+|---|---|---|
+| NFR-01 | Review guards, DTOs, auth tests, environment validation and secret handling | Invalid/unauthorized requests rejected; no sensitive data exposed |
+| NFR-02 | Review Prisma schema/migrations, repository transactions and integration tests | Constraints hold; failed writes roll back; history preserved as specified |
+| NFR-03 | Architecture and class diagram review against actual modules, policies and dependencies | Responsibilities separated; patterns and principles justified with code evidence |
+| NFR-04 | FE-08 real API browser testing across roles and viewport sizes | Turkish core workflows usable; loading/empty/error/success states and accessibility checked |
+| NFR-05 | Backend CI, unit/integration tests, frontend typecheck/lint/test/build, health endpoint | Integrated checks pass with recorded evidence; failures and limitations documented |
+| NFR-06 | Review repository setup, API contracts, architecture, UML and demo documentation | Documents match accepted requirements and implemented behavior |
+
+### 10.3 Baseline and release acceptance
+- Baseline review: agreed scope, permissions, domain rules and traceability are documented; unresolved discrepancies remain visible.
+- Release acceptance: FE-08 real API smoke tests, archival UI, employee report, role-specific workflows and integrated quality checks must be verified before release.
+- Architecture and UML shall use this accepted baseline and the actual implementation, not hypothetical patterns or features.
 
 ## 11. Traceability to the Course Evaluation Rubric
 
@@ -303,4 +360,4 @@ The system analysis baseline is acceptable when:
 
 ---
 
-**Document status:** Draft. This is the initial analysis baseline, not a claim that every listed feature has already been implemented. Update it when requirements are confirmed and implementation changes are accepted.
+**Document status:** Revised baseline with owner-approved D-01–D-04, pending PR review. Backend source reviewed at the pinned develop commit; full FE-08 integration and release acceptance remain pending. Update this document if verified implementation or approved requirements change.
