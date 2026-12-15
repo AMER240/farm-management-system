@@ -4,14 +4,17 @@ import type { Paginated } from "@/types/common";
 import type { CropType, Field, Harvest, Planting } from "@/types/crops";
 import type { InventoryItem, StockMovement } from "@/types/inventory";
 import type { HarvestReport } from "@/types/reports";
-import type { LoginResponse, User } from "@/types/users";
+import type { Task, TaskComment } from "@/types/tasks";
+import type { AssignableUser, LoginResponse, User } from "@/types/users";
 import { resetCropsMocks } from "./crops";
 import * as fixtures from "./fixtures";
 import { resetInventoryMocks } from "./inventory";
+import { resetTasksMocks } from "./tasks";
 
 beforeEach(() => {
   resetCropsMocks();
   resetInventoryMocks();
+  resetTasksMocks();
   vi.stubEnv("NEXT_PUBLIC_API_MOCKS", "true");
   vi.stubGlobal("fetch", () => Promise.reject(new Error("mocks must not use the network")));
 });
@@ -48,9 +51,9 @@ it("fills every day of a report and enforces the 366 day limit", async () => {
 
 it("answers unknown records and unmocked endpoints with clear errors", async () => {
   await expect(api.get("/fields/nope")).rejects.toMatchObject({ status: 404 });
-  await expect(api.post("/tasks", {})).rejects.toMatchObject({
+  await expect(api.delete("/tasks/nope")).rejects.toMatchObject({
     status: 501,
-    details: ["No mock for POST /tasks"],
+    details: ["No mock for DELETE /tasks/nope"],
   });
 });
 
@@ -176,6 +179,148 @@ describe("crops mock writes, conflicts and roles", () => {
   });
 });
 
+describe("tasks and comments mocks (BE-07 rules)", () => {
+  it("lists active assignable users for managers and blocks WORKER with 403", async () => {
+    const managerLogin = await api.post<LoginResponse>("/auth/login", {
+      email: "manager@farm.local",
+      password: "demo",
+    });
+    setAccessToken(managerLogin.accessToken);
+
+    const assignable = await api.get<Paginated<AssignableUser>>("/users/assignable");
+    expect(assignable.items.map((u) => u.name)).not.toContain("Eski Çalışan");
+
+    const workerLogin = await api.post<LoginResponse>("/auth/login", {
+      email: "worker@farm.local",
+      password: "demo",
+    });
+    setAccessToken(workerLogin.accessToken);
+    await expect(api.get("/users/assignable")).rejects.toMatchObject({ status: 403 });
+  });
+
+  it("enforces manager task writes, active assignee check, and reopen transitions", async () => {
+    const managerLogin = await api.post<LoginResponse>("/auth/login", {
+      email: "manager@farm.local",
+      password: "demo",
+    });
+    setAccessToken(managerLogin.accessToken);
+
+    const inactiveUser = fixtures.users.find((u) => !u.active)!;
+    const workerUser = fixtures.users.find((u) => u.role === "WORKER" && u.active)!;
+
+    await expect(
+      api.post("/tasks", {
+        title: "Pasif atama",
+        assignedToId: inactiveUser.id,
+      }),
+    ).rejects.toMatchObject({ status: 400 });
+
+    const created = await api.post<Task>("/tasks", {
+      title: "Yem deposunu kontrol et",
+      assignedToId: workerUser.id,
+      priority: "HIGH",
+    });
+    expect(created).toMatchObject({ status: "TODO", priority: "HIGH" });
+
+    const inProgress = await api.patch<Task>(`/tasks/${created.id}/status`, {
+      status: "IN_PROGRESS",
+    });
+    expect(inProgress.status).toBe("IN_PROGRESS");
+
+    const done = await api.patch<Task>(`/tasks/${created.id}/status`, { status: "DONE" });
+    expect(done.status).toBe("DONE");
+    expect(done.completedAt).not.toBeNull();
+
+    // Manager can reopen DONE -> TODO and completedAt clears
+    const reopened = await api.patch<Task>(`/tasks/${created.id}/status`, { status: "TODO" });
+    expect(reopened.status).toBe("TODO");
+    expect(reopened.completedAt).toBeNull();
+  });
+
+  it("removes worker access to task details, status and comments after reassignment", async () => {
+    const manager = await api.post<LoginResponse>("/auth/login", {
+      email: "manager@farm.local",
+      password: "demo",
+    });
+    const worker = await api.post<LoginResponse>("/auth/login", {
+      email: "worker@farm.local",
+      password: "demo",
+    });
+    setAccessToken(manager.accessToken);
+    const task = await api.post<Task>("/tasks", {
+      title: "Depo kontrolü",
+      assignedToId: worker.user.id,
+    });
+    const path = `/tasks/${task.id}`;
+    setAccessToken(worker.accessToken);
+    await api.post(`${path}/comments`, { content: "Başladım" });
+    await expect(api.patch(path, { title: "Yeni ad" })).rejects.toMatchObject({ status: 403 });
+
+    setAccessToken(manager.accessToken);
+    await api.patch(path, { assignedToId: manager.user.id });
+    setAccessToken(worker.accessToken);
+    const list = await api.get<Paginated<Task>>("/tasks");
+    expect(list.items.map((item) => item.id)).not.toContain(task.id);
+    await expect(api.get(path)).rejects.toMatchObject({
+      status: 403,
+      message: "Yalnızca size atanan görevlere erişebilirsiniz.",
+    });
+    await expect(api.get(`${path}/comments`)).rejects.toMatchObject({ status: 403 });
+    await expect(api.post(`${path}/comments`, { content: "Bitti" })).rejects.toMatchObject({
+      status: 403,
+    });
+    await expect(api.patch(`${path}/status`, { status: "IN_PROGRESS" })).rejects.toMatchObject({
+      status: 403,
+    });
+  });
+
+  it("restricts WORKER to own tasks, forward transitions, and own comments", async () => {
+    const workerLogin = await api.post<LoginResponse>("/auth/login", {
+      email: "worker@farm.local",
+      password: "demo",
+    });
+    setAccessToken(workerLogin.accessToken);
+
+    const ownTask = fixtures.tasks[0]; // assigned to worker, IN_PROGRESS
+    const managerTask = fixtures.tasks[1]; // assigned to manager, TODO
+    const ownDoneTask = fixtures.tasks[2]; // assigned to worker, DONE
+
+    // GET /tasks returns only worker's tasks even if another assignedToId is passed
+    const list = await api.get<Paginated<Task>>("/tasks", {
+      query: { assignedToId: managerTask.assignedTo.id },
+    });
+    expect(list.items.every((t) => t.assignedTo.id === workerLogin.user.id)).toBe(true);
+
+    // Worker cannot create, edit, or access manager's task
+    await expect(
+      api.post("/tasks", { title: "Yasak", assignedToId: workerLogin.user.id }),
+    ).rejects.toMatchObject({ status: 403 });
+    await expect(api.get(`/tasks/${managerTask.id}`)).rejects.toMatchObject({ status: 403 });
+    await expect(
+      api.patch(`/tasks/${managerTask.id}/status`, { status: "IN_PROGRESS" }),
+    ).rejects.toMatchObject({ status: 403 });
+
+    // Worker cannot reopen DONE task -> 409
+    await expect(
+      api.patch(`/tasks/${ownDoneTask.id}/status`, { status: "TODO" }),
+    ).rejects.toMatchObject({ status: 409 });
+
+    // Worker can complete own IN_PROGRESS task and comment on it
+    const completed = await api.patch<Task>(`/tasks/${ownTask.id}/status`, { status: "DONE" });
+    expect(completed.status).toBe("DONE");
+
+    const comment = await api.post<TaskComment>(`/tasks/${ownTask.id}/comments`, {
+      content: "Pompa test edildi.",
+    });
+    expect(comment.content).toBe("Pompa test edildi.");
+    const comments = await api.get<Paginated<TaskComment>>(`/tasks/${ownTask.id}/comments`);
+    expect(comments.items.map((c) => c.content)).toEqual([
+      "Yeni conta sipariş edildi.",
+      "Pompa test edildi.",
+    ]);
+  });
+});
+
 describe("inventory mock writes, 409 conflicts and roles", () => {
   it("creates and updates items without direct balance editing and blocks unit change after movements", async () => {
     // Rejects direct currentQuantity on create
@@ -219,7 +364,10 @@ describe("inventory mock writes, 409 conflicts and roles", () => {
     const feed = fixtures.inventoryItems[3];
     await expect(
       api.patch(`/inventory/items/${feed.id}`, { unit: "LITER" }),
-    ).rejects.toMatchObject({ status: 409 });
+    ).rejects.toMatchObject({
+      status: 409,
+      message: "Stok hareketi bulunan ürünün birimi değiştirilemez.",
+    });
 
     // Rejects direct currentQuantity on patch
     await expect(

@@ -26,3 +26,27 @@ export interface TaskComment {
   content: string;
   createdAt: Timestamp;
 }
+
+export interface CreateTaskInput {
+  title: string;
+  description?: string;
+  assignedToId: string;
+  priority?: TaskPriority;
+  dueDate?: DateOnly;
+}
+
+export interface UpdateTaskInput {
+  title?: string;
+  description?: string | null;
+  assignedToId?: string;
+  priority?: TaskPriority;
+  dueDate?: DateOnly | null;
+}
+
+export interface UpdateTaskStatusInput {
+  status: TaskStatus;
+}
+
+export interface CreateTaskCommentInput {
+  content: string;
+}

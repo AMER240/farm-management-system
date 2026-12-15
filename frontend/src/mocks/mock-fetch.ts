@@ -24,6 +24,15 @@ import {
 import * as data from "./fixtures";
 import { MockError } from "./mock-error";
 import { harvestReport, productionReport, summaryReport } from "./reports";
+import {
+  createTask,
+  createTaskComment,
+  getTask,
+  listTaskComments,
+  listTasks,
+  updateTask,
+  updateTaskStatus,
+} from "./tasks";
 
 /**
  * Development stand-in for the backend, used by the API client when
@@ -156,10 +165,18 @@ const routes: [method: string, path: string, handler: Handler][] = [
   [
     "GET",
     "/users/assignable",
-    list(
-      data.users.filter((u) => u.active).map(({ id, name, role }) => ({ id, name, role })),
-      { search: (u, v) => matchesText(u.name, v) },
-    ),
+    ({ query, user }) => {
+      if (user && user.role === "WORKER") {
+        throw new MockError(403, "Forbidden resource");
+      }
+      return list(
+        () =>
+          data.users
+            .filter((u) => u.active)
+            .map(({ id, name, role }) => ({ id, name, role })),
+        { search: (u, v) => matchesText(u.name, v) },
+      )({ params: [], query, body: undefined, user });
+    },
   ],
   ["GET", `/users/${ID}`, detail(data.users)],
   ["POST", "/users", createUser],
@@ -247,20 +264,13 @@ const routes: [method: string, path: string, handler: Handler][] = [
   ],
   ["POST", "/inventory/movements", createStockMovement],
 
-  [
-    "GET",
-    "/tasks",
-    list(data.tasks, {
-      status: (t, v) => t.status === v,
-      priority: (t, v) => t.priority === v,
-      assignedToId: (t, v) => t.assignedTo.id === v,
-      dueFrom: (t, v) => t.dueDate !== null && t.dueDate >= v,
-      dueTo: (t, v) => t.dueDate !== null && t.dueDate <= v,
-      overdue: (t, v) => String(t.isOverdue) === v,
-    }),
-  ],
-  ["GET", `/tasks/${ID}`, detail(data.tasks)],
-  ["GET", `/tasks/${ID}/comments`, children(data.taskComments, (c) => c.taskId)],
+  ["GET", "/tasks", listTasks],
+  ["POST", "/tasks", createTask],
+  ["GET", `/tasks/${ID}`, getTask],
+  ["PATCH", `/tasks/${ID}`, updateTask],
+  ["PATCH", `/tasks/${ID}/status`, updateTaskStatus],
+  ["GET", `/tasks/${ID}/comments`, listTaskComments],
+  ["POST", `/tasks/${ID}/comments`, createTaskComment],
 
   ["GET", "/reports/summary", ({ query }) => summaryReport(query)],
   ["GET", "/reports/harvest", ({ query }) => harvestReport(query)],

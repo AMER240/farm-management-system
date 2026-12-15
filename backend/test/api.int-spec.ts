@@ -420,6 +420,27 @@ describe('Farm API (integration)', () => {
       });
     });
 
+    it('includes undated tasks in overdue=false while respecting worker ownership', async () => {
+      const task = await prisma.task.create({
+        data: {
+          title: 'Unscheduled check',
+          assignedToId: users.worker.id,
+          createdById: users.manager.id,
+        },
+      });
+      try {
+        const url = '/api/v1/tasks?overdue=false';
+        const own = await api().get(url).set(as('worker')).expect(200);
+        expect(own.body.items).toContainEqual(
+          expect.objectContaining({ id: task.id, dueDate: null, isOverdue: false }),
+        );
+        const other = await api().get(url).set(as('worker2')).expect(200);
+        expect(other.body.items.map((row: { id: string }) => row.id)).not.toContain(task.id);
+      } finally {
+        await prisma.task.delete({ where: { id: task.id } });
+      }
+    });
+
     it('workers only see and change their own tasks', async () => {
       const own = await api().get('/api/v1/tasks').set(as('worker')).expect(200);
       expect(own.body.items.map((t: { id: string }) => t.id)).toEqual([taskId]);
