@@ -1,0 +1,43 @@
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+title Crop and inventory use cases
+actor "Farm User" as FarmUser <<abstract>>
+actor "MANAGER" as Manager
+actor "ADMIN" as Admin
+actor "WORKER" as Worker
+FarmUser <|-- Manager
+FarmUser <|-- Worker
+Manager <|-- Admin
+rectangle "Farm Management System" {
+  package "Crops" {
+    usecase "View fields and crop types\nUC-17" as UC17
+    usecase "Create or edit field and crop type\nUC-18" as UC18
+    usecase "Archive field or crop type\nUC-19" as UC19
+    usecase "Restore field or crop type\nUC-20" as UC20
+    usecase "View plantings and harvests\nUC-21" as UC21
+    usecase "Create or update planting cycle\nUC-22" as UC22
+    usecase "Record harvest\nUC-23" as UC23
+  }
+  package "Inventory" {
+    usecase "View inventory, movements and alerts\nUC-24" as UC24
+    usecase "Create or edit inventory item\nUC-25" as UC25
+    usecase "Archive inventory item\nUC-26" as UC26
+    usecase "Restore inventory item\nUC-27" as UC27
+    usecase "Record stock movement\nUC-28" as UC28
+  }
+}
+FarmUser -- UC17
+Manager -- UC18
+Manager -- UC19
+Manager -- UC20
+FarmUser -- UC21
+Manager -- UC22
+Manager -- UC23
+FarmUser -- UC24
+Manager -- UC25
+Manager -- UC26
+Manager -- UC27
+Manager -- UC28
+@enduml
