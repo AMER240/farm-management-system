@@ -1,0 +1,110 @@
+@startuml
+title Farm Management System — backend class overview
+skinparam shadowing false
+hide empty members
+package "Auth & Users" {
+ class AuthController
+ class AuthService
+ class UsersController
+ class UsersService
+ class UsersRepository
+ class JwtAuthGuard
+ class RolesGuard
+}
+package "Animals & Health" {
+ class AnimalsController
+ class AnimalsService
+ class Animal
+ interface AnimalsRepository
+ class PrismaAnimalsRepository
+ class HealthRecordsController
+ class HealthRecordsService
+ interface HealthRecordsRepository
+ class PrismaHealthRecordsRepository
+}
+package "Production" {
+ class ProductionController
+ class ProductionService
+ class ProductionRepository
+ class ProductionStrategyRegistry
+ interface ProductionStrategy
+}
+package "Crops" {
+ class FieldsController
+ class CropTypesController
+ class PlantingsController
+ class FieldsService
+ class CropTypesService
+ class PlantingsService
+ class FieldsRepository
+ class CropTypesRepository
+ class PlantingsRepository
+ class PlantingPolicy
+}
+package "Inventory" {
+ class InventoryController
+ class InventoryService
+ class InventoryRepository
+ class StockPolicy
+}
+package "Tasks" {
+ class TasksController
+ class TasksService
+ class TasksRepository
+ class TaskAccessPolicy
+ class TaskTransitionPolicy
+}
+package "Reports" {
+ class ReportsController
+ class ReportsService
+ class ReportsRepository
+ interface AnimalReportSource
+ interface ProductionReportSource
+}
+class PrismaService
+AuthController --> AuthService
+UsersController --> UsersService
+UsersService --> UsersRepository
+AuthService --> PrismaService
+JwtAuthGuard --> PrismaService
+AnimalsController --> AnimalsService
+AnimalsService --> AnimalsRepository
+AnimalsService ..> Animal
+PrismaAnimalsRepository ..|> AnimalsRepository
+HealthRecordsController --> HealthRecordsService
+HealthRecordsService --> AnimalsService
+HealthRecordsService --> HealthRecordsRepository
+PrismaHealthRecordsRepository ..|> HealthRecordsRepository
+ProductionController --> ProductionService
+ProductionService --> AnimalsService
+ProductionService --> ProductionRepository
+ProductionService --> ProductionStrategyRegistry
+ProductionStrategyRegistry --> ProductionStrategy
+FieldsController --> FieldsService
+CropTypesController --> CropTypesService
+PlantingsController --> PlantingsService
+FieldsService --> FieldsRepository
+FieldsService --> PlantingsRepository
+CropTypesService --> CropTypesRepository
+PlantingsService --> FieldsRepository
+PlantingsService --> CropTypesRepository
+PlantingsService --> PlantingsRepository
+PlantingsService ..> PlantingPolicy
+FieldsService ..> PlantingPolicy
+InventoryController --> InventoryService
+InventoryService --> InventoryRepository
+InventoryService ..> StockPolicy
+TasksController --> TasksService
+TasksService --> TasksRepository
+TasksService ..> TaskAccessPolicy
+TasksService ..> TaskTransitionPolicy
+ReportsController --> ReportsService
+ReportsService --> ReportsRepository
+ReportsService --> AnimalReportSource
+ReportsService --> ProductionReportSource
+note bottom of PrismaService
+  Shared persistence infrastructure.
+  Repository and transaction dependencies
+  detailed in module views.
+end note
+@enduml
