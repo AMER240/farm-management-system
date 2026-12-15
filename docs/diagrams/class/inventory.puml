@@ -1,0 +1,49 @@
+@startuml
+title Inventory — application, policies and persistence
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+hide empty members
+class InventoryController
+class InventoryService {
+  - prisma : PrismaService
+  - repo : InventoryRepository
+  + listItems(query)
+  + listAlerts(query)
+  + getItem(id)
+  + createItem(dto)
+  + updateItem(id, dto)
+  + archiveItem(id)
+  + restoreItem(id)
+  + createMovement(...)
+  + listMovements(...)
+  - setArchived(id, archive)
+}
+class InventoryRepository {
+  + lowStockWhere()
+  + findItems(...)
+  + findItem(id, db)
+  + createItem(data)
+  + lockItem(tx, id)
+  + updateItem(...)
+  + hasMovements(tx, itemId)
+  + applyToBalance(...)
+  + createMovement(...)
+  + findMovements(...)
+}
+class StockPolicy {
+  {static} + assertQuantityFitsUnit(...)
+  {static} + assertUnitChangeAllowed(...)
+  {static} + isLowStock(current, min) : boolean
+  {static} + insufficientStock(...)
+}
+class ArchivePolicy {
+  {static} + assertActive(archivedAt, what) : void
+}
+class PrismaService <<infrastructure>>
+InventoryController --> InventoryService
+InventoryService --> InventoryRepository
+InventoryService --> PrismaService : coordinates transaction
+InventoryService ..> StockPolicy
+InventoryService ..> ArchivePolicy
+InventoryRepository --> PrismaService
+@enduml
