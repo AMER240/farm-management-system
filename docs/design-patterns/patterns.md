@@ -1,0 +1,221 @@
+# Design Patterns — Implementation Evidence
+
+> Status: reviewed source baseline; pending owner review.
+> Source: develop at b48ba638b041b71eb27b6f9ecc021cc55b4153d3, 2026-12-15.
+> Companion: [OOP and SOLID assessment](../architecture/oop-solid.md).
+> Related drafts: [Architecture #35](https://github.com/AMER240/farm-management-system/pull/35), [Class diagrams #38](https://github.com/AMER240/farm-management-system/pull/38).
+
+## 1. Classification and scope
+
+| Pattern / technique | Classification | Implementation |
+|---|---|---|
+| Strategy | GoF behavioral | Production rules; task transitions (two applications) |
+| Template Method | GoF behavioral | BaseProductionStrategy.validate |
+| Repository | Enterprise/data access | Animals/health ports and Prisma adapters; concrete repositories elsewhere |
+| Ports and adapters | Architectural technique | Animal/health persistence and report-source boundaries |
+| DTO mapping | Data transformation | Mapper functions, not a full ORM-independent GoF pattern |
+| Guard chain | Framework-level, chain-like behavior | Global JWT and role guards; login throttler |
+| Dependency Injection | Composition mechanism | NestJS constructor injection, tokens and providers |
+
+Only Strategy and Template Method are claimed here as clearly implemented GoF patterns. Registry lookup, domain policies, soft deletion, transactions and DI are useful techniques but not automatically distinct GoF patterns.
+
+## 2. Strategy — production (FR-05)
+
+**Problem:** Milk and eggs have different supported species, units and quantity constraints. Embedding those branches in each service operation would spread product-specific rules.
+
+**Participants:** ProductionStrategy (contract), BaseProductionStrategy (shared implementation), MilkProductionStrategy and EggProductionStrategy (concrete strategies), ProductionStrategyRegistry (lookup), ProductionService (client).
+
+```plantuml
+@startuml
+interface ProductionStrategy
+abstract class BaseProductionStrategy
+class MilkProductionStrategy
+class EggProductionStrategy
+class ProductionStrategyRegistry
+class ProductionService
+BaseProductionStrategy ..|> ProductionStrategy
+MilkProductionStrategy --|> BaseProductionStrategy
+EggProductionStrategy --|> BaseProductionStrategy
+ProductionStrategyRegistry --> ProductionStrategy : keyed references
+ProductionService --> ProductionStrategyRegistry
+ProductionService ..> ProductionStrategy : validate / aggregate
+@enduml
+```
+
+Actual excerpt from ProductionService.create (nonadjacent lines):
+
+```typescript
+const strategy = this.strategies.forProduct(dto.productType);
+// Inside the locked animal transaction:
+strategy.validate(animal.type, quantity, dto.unit);
+```
+
+The registry selects by ProductType. MILK uses LITER and supports COW/SHEEP/GOAT; EGGS uses PIECE and supports CHICKEN, requiring integral quantities. create and update validate through the selected implementation; summary rechecks product/unit via aggregate. The service also coordinates parent locking and record-date checks, which are not delegated to product strategies.
+
+**Alternatives and trade-offs:** A switch would be shorter for two products, but repeats variant rules across workflows as they expand. A rules engine is unnecessary. Strategy adds classes and a registry but isolates meaningful variation. Adding a product still requires enum/schema/constraint, registry, DTO/API and frontend review; no claim of system-wide modification-free extension.
+
+**Evidence:** backend/src/production/domain/production-strategy.ts, production-strategy.registry.ts, production/production.service.ts. Tests: production-strategy.spec.ts exercises species, units, fractional milk, whole eggs, decimal aggregation, registry coverage and polymorphic use.
+
+## 3. Strategy — task transitions (FR-09)
+
+**Problem:** Worker transitions differ from administrator/manager transitions, without changing task persistence.
+
+**Participants:** TaskTransitionStrategy, WorkerTransitionStrategy, ManagerTransitionStrategy, TaskTransitionPolicy (role lookup/validation), TasksService (client).
+
+```plantuml
+@startuml
+interface TaskTransitionStrategy {
+  + allowedTargets(from : TaskStatus) : TaskStatus[]
+}
+class WorkerTransitionStrategy
+class ManagerTransitionStrategy
+class TaskTransitionPolicy
+class TasksService
+WorkerTransitionStrategy ..|> TaskTransitionStrategy
+ManagerTransitionStrategy ..|> TaskTransitionStrategy
+TaskTransitionPolicy --> TaskTransitionStrategy : role map
+TasksService ..> TaskTransitionPolicy
+@enduml
+```
+
+Actual excerpt:
+
+```typescript
+static forRole(role: Role): TaskTransitionStrategy {
+  return TaskTransitionPolicy.strategies[role];
+}
+```
+
+| Current status | Worker | Admin/Manager |
+|---|---|---|
+| TODO | IN_PROGRESS | IN_PROGRESS |
+| IN_PROGRESS | DONE | DONE, TODO |
+| DONE | None | TODO, IN_PROGRESS |
+
+Same-status changes and skipped transitions are rejected. TaskAccessPolicy separately checks ownership; guards separately check authentication/roles. A strategy is not an authorization bypass. The role map is static, not injected; adding a role requires modifying registration and authorization rules. Compared with inline conditionals this isolates transition logic, at the cost of additional abstractions.
+
+**Evidence:** backend/src/tasks/domain/task-transition.strategy.ts, task-access.policy.ts, tasks/tasks.service.ts. Tests: tasks/tasks.service.spec.ts covers transitions, worker scope, status conflicts and comments.
+
+## 4. Template Method — production validation
+
+**Problem:** Product variants must share validation order while allowing a specific quantity rule.
+
+**Participants:** BaseProductionStrategy (abstract class and template), MilkProductionStrategy (default hook), EggProductionStrategy (overridden hook).
+
+Actual excerpt (exception messages omitted):
+
+```typescript
+validate(animalType: AnimalType, quantity: Prisma.Decimal, unit?: ProductionUnit): void {
+  this.assertUnit(unit);
+  // Existing implementation rejects unsupported species.
+  // Existing implementation rejects non-positive quantity.
+  this.validateQuantity(quantity);
+}
+```
+
+The comments above abbreviate existing checks; this is not a replacement implementation. Actual egg hook:
+
+```typescript
+protected override validateQuantity(quantity: Prisma.Decimal): void {
+  if (!quantity.isInteger()) {
+    throw new BadRequestException('quantity must be a whole number of eggs');
+  }
+}
+```
+
+```plantuml
+@startuml
+abstract class BaseProductionStrategy {
+  + validate(animalType, quantity, unit)
+  # validateQuantity(quantity)
+  - assertUnit(unit)
+}
+class MilkProductionStrategy
+class EggProductionStrategy {
+  # validateQuantity(quantity)
+}
+MilkProductionStrategy --|> BaseProductionStrategy
+EggProductionStrategy --|> BaseProductionStrategy
+@enduml
+```
+
+The template checks unit, species, positive quantity and then the quantity hook. Strategy selects an object; Template Method shares an algorithm skeleton within its inheritance hierarchy. The base method is not final in TypeScript, so adherence to the skeleton is a design convention, not compiler enforcement. Use composition instead if variation becomes orthogonal or inheritance grows too deep.
+
+**Evidence:** backend/src/production/domain/production-strategy.ts; production-strategy.spec.ts.
+
+## 5. Repository — animal and health persistence
+
+**Problem:** Isolate persistence operations and provide a useful test seam for lifecycle and transaction coordination.
+
+**Participants:** AnimalsService, AnimalsRepository interface, PrismaAnimalsRepository adapter; HealthRecordsService, HealthRecordsRepository interface, PrismaHealthRecordsRepository adapter; PrismaService; AnimalsModule composition root.
+
+Actual token binding:
+
+```typescript
+{ provide: ANIMALS_REPOSITORY, useClass: PrismaAnimalsRepository },
+{ provide: HEALTH_RECORDS_REPOSITORY, useClass: PrismaHealthRecordsRepository },
+```
+
+```plantuml
+@startuml
+class AnimalsService
+interface AnimalsRepository
+class PrismaAnimalsRepository
+class PrismaService
+AnimalsService --> AnimalsRepository : injected port
+PrismaAnimalsRepository ..|> AnimalsRepository
+PrismaAnimalsRepository --> PrismaService
+@enduml
+```
+
+The repository exposes animal locking, conditional status updates, earliest record dates and production-existence queries. Health persistence exposes scoped lookup and setArchivedAt rather than physical delete. Concrete repositories in crops, inventory, tasks, users, production and reports also separate queries, but are not universally interface-backed. AuthService and JwtAuthGuard query Prisma directly; crop/inventory services coordinate Prisma transactions. Some ports expose persistence-specific types. Therefore the pattern improves separation but does not guarantee ORM independence.
+
+**Alternatives:** Direct ORM CRUD is simpler for trivial queries; a universal generic repository would obscure feature-specific lock and aggregate operations. Selective abstractions match this project.
+
+**Evidence:** backend/src/animals/animals.repository.ts, animals.module.ts, animals.service.ts, health-records.service.ts; animals.service.spec.ts and health-records.service.spec.ts.
+
+## 6. Ports and adapters — reporting (FR-10)
+
+**Problem:** Reports need animal counts and production totals without calling the full operational services.
+
+**Participants:** AnimalReportSource, ProductionReportSource, PrismaAnimalReportSource, PrismaProductionReportSource, ReportsService, ReportsModule and ProductionModule.
+
+```plantuml
+@startuml
+class ReportsService
+interface AnimalReportSource
+interface ProductionReportSource
+class PrismaAnimalReportSource
+class PrismaProductionReportSource
+class ReportsRepository
+ReportsService --> AnimalReportSource
+ReportsService --> ProductionReportSource
+ReportsService --> ReportsRepository
+PrismaAnimalReportSource ..|> AnimalReportSource
+PrismaProductionReportSource ..|> ProductionReportSource
+@enduml
+```
+
+ReportsModule binds ANIMAL_REPORT_SOURCE with useExisting to PrismaAnimalReportSource; ProductionModule exports PRODUCTION_REPORT_SOURCE with useClass. Empty implementations and fakes are used in tests, not active production bindings. ReportsRepository still directly aggregates other modules' shared tables. This is selected ports/adapters and ISP/DIP evidence, not a fully hexagonal architecture. Empty sources return intentionally empty data; interface conformance does not imply equality of business results.
+
+**Evidence:** backend/src/reports/ports/, reports/reports.module.ts, reports/reports.service.ts, animals/animal-report.source.ts, production/production-report.source.ts. Tests: reports/reports.service.spec.ts covers empty/fake sources, unit grouping and employee totals.
+
+## 7. DTO mapping and guard chain
+
+Mapper functions separate API representations from internal rows/domain state. toAnimalResponse uses a snapshot, date formatting and computed isArchived; toHealthRecordResponse uses toArchiveState. User projection selects safe fields and toUserResponse returns name/active rather than passwordHash. This is DTO mapping, not a claim of a standalone Fowler Data Mapper persistence architecture. Evidence: animals/animals.mapper.ts and users/users.mapper.ts.
+
+Global APP_GUARD registration runs JwtAuthGuard and RolesGuard; login has LoginThrottlerGuard. The framework orchestrates rejection and continuation. This resembles Chain of Responsibility, but there is no custom handler successor chain, so do not claim an independently implemented GoF Chain of Responsibility. Guards enforce server authorization; frontend route checks do not replace them.
+
+## 8. DI and selection are not Factory Method
+
+Nest constructs providers and injects constructor dependencies; useClass, useExisting and useFactory are composition bindings. ProductionModule uses a factory provider for the registry. ProductionStrategyRegistry.forProduct looks up existing objects in a map; Animal.fromPersistence is a static creation/reconstitution method. Neither demonstrates the GoF Factory Method pattern (subclass-controlled creation). Do not label Nest's default provider scope as a custom Singleton implementation.
+
+## 9. Defense checklist and limitations
+
+- Lead with production Strategy + Template Method, then task Strategy and repository/ports evidence.
+- Explain concrete problem, participants, call site, alternative and cost for each.
+- Do not claim Observer, State, Abstract Factory, Builder, Facade or other GoF patterns without actual evidence. Enum transition tables are not the State pattern.
+- Test files are inspected evidence, not a fresh passing test run. PlantUML snippets are source diagrams and have not been visually rendered here; detailed editable diagrams are in PR #38.
+- No new pattern or refactoring is introduced by this documentation. FE-08 and known verification items remain pending.
+
+See the [OOP and SOLID assessment](../architecture/oop-solid.md) for strengths, limitations and prioritization.
