@@ -17,16 +17,30 @@ The app runs on port 3001 because the backend uses 3000 and its example `CORS_OR
 
 | Variable | Meaning |
 |---|---|
-| `NEXT_PUBLIC_API_URL` | Backend base URL including `/api/v1` |
-| `NEXT_PUBLIC_API_MOCKS` | `true` answers requests from `src/mocks` instead of the backend |
+| `NEXT_PUBLIC_API_URL` | Backend base URL including `/api/v1` (default `http://localhost:3000/api/v1`) |
+| `NEXT_PUBLIC_API_MOCKS` | `false` calls the real backend; `true` answers requests from `src/mocks` during `npm run dev` |
 
-Both are read at build time, so restart `npm run dev` after changing them.
+Both variables are read at compile/build time, so restart `npm run dev` after changing `frontend/.env.local`.
+Production builds (`npm run build`) always drop `src/mocks` because `src/lib/api/client.ts` guards
+the mock import behind `process.env.NODE_ENV !== "production"`.
+
+## Real backend vs. mock mode
+
+- **Real backend (`NEXT_PUBLIC_API_MOCKS=false`):** Start PostgreSQL and the NestJS API first (see
+  the [root setup guide](../README.md#2-configure-and-start-the-seeded-backend)),
+  then sign in with `admin@farm.local`, `manager@farm.local` or `worker@farm.local` using the
+  `SEED_DEMO_PASSWORD` set in `backend/.env`.
+- **Mock mode (`NEXT_PUBLIC_API_MOCKS=true`):** Serves reads, login, and module writes (users,
+  animals, health/production records, fields, crop types, plantings/harvests, inventory items/movements,
+  tasks/comments, archiving/restore, and reports) in memory from `src/mocks/`. Changes reset on page
+  reload. Any non-`wrong` password logs in (`wrong` triggers `401`, and `former@farm.local` tests an
+  inactive account).
 
 ## Checks
 
 ```bash
-npm run lint
 npm run typecheck
+npm run lint
 npm test                          # all tests once
 npm test -- src/lib/format.test.ts
 npm run test:watch
@@ -37,11 +51,11 @@ npm run build
 
 | Path | Content |
 |---|---|
-| `src/app/(app)/` | Pages inside the sidebar layout. Module pages are placeholders until their issue is done. |
-| `src/components/ui/` | Shared components |
-| `src/components/layout/` | Sidebar, header, page title |
-| `src/lib/api/` | API client, errors, `useApiQuery` |
-| `src/lib/` | Formatting, Turkish labels, menu |
+| `src/app/(app)/` | Authenticated module pages (`/dashboard`, `/reports`, `/tasks`, `/animals`, `/fields`, `/crop-types`, `/plantings`, `/inventory`, `/users`) |
+| `src/components/ui/` | Shared components (`DataTable`, `Modal`, `ConfirmDialog`, `FormError`, `Badge`, `Pagination`, etc.) |
+| `src/components/layout/` | `AppShell`, `AuthGate`, sidebar, header, page title |
+| `src/lib/api/` | API client, `ApiError` Turkish translations, `useApiQuery` |
+| `src/lib/` | Formatting, Turkish labels, navigation, domain rules, `useCanManage` / `useAuthActor` |
 | `src/types/` | API types, one file per module |
 | `src/mocks/` | Demo data and the development stand-in for the backend |
 
@@ -66,15 +80,15 @@ toast.success("Tarla güncellendi.");
 ```
 
 Failed calls throw `ApiError`. `message` is Turkish and can be shown as is. `status` tells cases
-apart, for example 409. `details` holds the server's English text. Add a Turkish text for a specific
-server message to `TRANSLATIONS` in `src/lib/api/errors.ts`. In forms and modals, show the error with
-`<FormError>`: toasts appear behind an open modal.
+apart (such as `403`, `404`, `409`, `429`). `details` holds any server text without a translation in
+`TRANSLATIONS` (`src/lib/api/errors.ts`). In forms and modals, show the error with `<FormError>`:
+toasts appear behind an open modal.
 
 **Forms.** `useForm` holds the values, validation and submit state, and `<ModalForm>` lays out the
 buttons and the server error. `src/components/animals/animal-form.tsx` is a complete example.
 
 **Quantities** are decimal strings. Print them with `formatDecimal`, read user input with
-`parseDecimalInput`, and do not calculate with `Number`.
+`parseDecimalInput`, and never calculate with `Number` (use `BigInt` helpers in `src/lib/format.ts`).
 
 **Dates** are `YYYY-MM-DD`. Print them with `formatDate` and compare with `todayUtc()`, because the
 backend validates against the UTC day.
@@ -84,28 +98,22 @@ the same maps into `<Select>` options.
 
 **Colours** come from the tokens in `src/app/globals.css`, such as `bg-brand` or `text-ink-muted`.
 
-## Mock data
-
-With `NEXT_PUBLIC_API_MOCKS=true` the client answers GET requests, login and the user and animal
-forms from `src/mocks`. Other writes return 501 until a module adds a handler to `routes` in
-`src/mocks/mock-fetch.ts`. Changes are lost when the page reloads. Sign in as
-`admin@farm.local`, `manager@farm.local` or `worker@farm.local` with any password; the password
-`wrong` triggers the login error. Production builds leave the mocks out, whatever the flag says.
-
-Animal, health and production types follow issues #3 and #4, because that part of the backend does
-not exist yet. When it does, check against Swagger:
-
-- the `gender` values, which the issues do not list
-- the product name: the issue says `EGGS`, the reports document says `EGG`
-- the filter names of `GET /animals` (`type`, `status`, `tag`)
-- that new animals start as `ACTIVE` and that records are listed newest first
-- the error messages, to add Turkish texts for a duplicate tag and refused status changes
+**Archiving (BE-10).** Fields, crop types, inventory items, and health records are archived rather
+than physically deleted (`POST .../archive` and `POST .../restore`). Lists default to active rows
+(`?archived=false`) and allow switching to archived (`true`) or all (`all`). Archived records remain
+readable for history, while operational writes on them (new plantings/harvests on archived fields or
+crop types, new stock movements on archived items) are blocked in the UI and return `409` on the API.
 
 ## Session and roles
 
-Every page in `src/app/(app)/` requires login. `useCurrentUser()` returns the signed-in user there;
-use its `role` to hide actions the user may not take. `src/lib/navigation.ts` lists the menu and
-the roles that may open each page. These checks are for usability only: the backend decides.
+Every page in `src/app/(app)/` sits behind `AuthGate`, which requires a signed-in user and checks
+`canOpen(user.role, pathname)` from `src/lib/navigation.ts`. Role helpers (`useCanManage`,
+`useAuthActor`) are **fail-closed**: unauthenticated, `401`, loading, or error states always resolve
+to read-only (`false` / `null`) and hide write controls.
 
-The token is kept in memory, so reloading the page signs the user out. Never put it in browser
+- `ADMIN`: full access including `/users` management and all writes/archives.
+- `MANAGER`: all farm writes, archiving/restoring, task assignment/reopening, and reports (cannot open `/users`).
+- `WORKER`: read-only across farm modules; can only view, transition forward (`TODO → IN_PROGRESS → DONE`), and comment on their own assigned tasks.
+
+The token is kept in memory only, so reloading the page signs the user out. Never put it in browser
 storage or in a log.

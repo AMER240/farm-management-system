@@ -41,7 +41,41 @@ Manual smoke test in Swagger (`/docs`, use **Authorize** with the login token):
 - [ ] No response contains `passwordHash`
 - [ ] Frontend runs against this API with `CORS_ORIGIN` set to its origin
 
-## 3. Release `develop` → `main`
+## 3. Frontend–Backend E2E & Smoke Test Checklist (`NEXT_PUBLIC_API_MOCKS=false`)
+
+Run with PostgreSQL and the seeded backend on `http://localhost:3000/api/v1` and the frontend on
+`http://localhost:3001` (`frontend/.env.local` has `NEXT_PUBLIC_API_MOCKS=false`):
+
+1. **Automated frontend verification (from `frontend/`):**
+   - [ ] `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build` all pass with zero errors.
+   - [ ] Verify `/ui-kit` returns `404` when running a production build (`npm run start`).
+2. **Authentication & Fail-Closed Access:**
+   - [ ] Unauthenticated visit to `/fields`, `/inventory`, or `/tasks` redirects to `/login` without flashing write buttons.
+   - [ ] Sign in as `admin@farm.local`, `manager@farm.local`, and `worker@farm.local` using `SEED_DEMO_PASSWORD` from `backend/.env`.
+   - [ ] Wrong password returns `401` with Turkish error feedback and clears the password input; exceeding `LOGIN_RATE_LIMIT` shows the Turkish `429` rate-limit message.
+   - [ ] Reloading the browser clears the in-memory JWT and returns to `/login`.
+3. **User Management (`ADMIN` only):**
+   - [ ] `ADMIN` can create a user (client validates 8–128 char password), edit details, and deactivate/reactivate another account.
+   - [ ] Attempting to demote or deactivate the last active `ADMIN` fails with `409` inside the dialog.
+   - [ ] `MANAGER` and `WORKER` do not see `/users` in the sidebar and receive a `403` error state if opening `/users` directly.
+4. **Fields, Crop Types, Plantings & Archiving (BE-05 / BE-10):**
+   - [ ] `ADMIN`/`MANAGER` can create/edit fields and crop types, start a planting, and record a harvest (history stays preserved and totals update without `Number` arithmetic).
+   - [ ] Archiving a field with an active `PLANTED`/`GROWING` planting fails with `409` inside the confirmation dialog.
+   - [ ] Archiving an idle field (`POST /fields/:id/archive`) and a crop type hides them from the default `Aktif` filter, displays the `"Arşivlendi"` badge under `Arşivlenenler`/`Tümü`, keeps historical plantings readable, and restores cleanly (`POST .../restore`).
+   - [ ] Archived fields and crop types are excluded from new planting dropdowns, `"Yeni ekim"` / `"Hasat ekle"` are blocked on archived fields, and API `409` responses render inside the modal.
+   - [ ] `WORKER` sees fields, crop types, plantings, and harvests as strictly read-only.
+5. **Inventory & Immutable Stock Movements (BE-06 / BE-10):**
+   - [ ] `ADMIN`/`MANAGER` can create/edit items (no direct balance input; `PIECE` items enforce whole numbers) and record `IN`/`OUT` movements; balances and `/inventory/alerts` refresh automatically.
+   - [ ] Movement history has no edit or delete actions; an `OUT` exceeding balance warns in the form and handles server `409`.
+   - [ ] Archiving an inventory item (`POST /inventory/items/:id/archive`) removes it from `/inventory/alerts`, displays the `"Arşivlendi"` badge, keeps movement history readable, excludes it from `StockMovementForm` (blocking new `IN`/`OUT` movements), and restores cleanly.
+   - [ ] `WORKER` sees inventory, alerts, and movement history as strictly read-only.
+6. **Tasks & Comments (BE-07):**
+   - [ ] `ADMIN`/`MANAGER` creates and edits tasks using active assignees (`GET /users/assignable`, never `/users`), filters by status/priority/assignee/overdue/due date, and can reopen a `DONE` task.
+   - [ ] `WORKER` sees only own tasks, moves status forward (`TODO → IN_PROGRESS → DONE`), cannot reopen `DONE` tasks, and adds comments; `403`/`404` responses keep the server state (no unrolled-back optimistic updates).
+7. **Responsive & Mobile Smoke Test:**
+   - [ ] At mobile viewport width (`375px`), navigation collapses into the mobile drawer menu, tables scroll horizontally without page overflow, and modals/dialogs remain usable inside the viewport.
+
+## 4. Release `develop` → `main`
 
 1. Open a PR from `develop` to `main` titled `release: vX.Y.Z`, listing the merged PRs.
 2. Wait for **Backend CI** and a review from AMER240.

@@ -29,15 +29,17 @@ demo worker (TODO, IN_PROGRESS with a comment, DONE).
 
 ## Role matrix
 
-| Area | GET | POST / PATCH / DELETE |
+| Area | GET | POST / PATCH / Archive / Restore |
 |---|---|---|
-| `/users` | ADMIN | ADMIN |
+| `/users` | ADMIN | ADMIN (`POST /users`, `PATCH /users/:id`) |
 | `/users/assignable` | ADMIN, MANAGER | – |
-| `/animals`, health and production records | all roles | ADMIN, MANAGER |
-| `/fields`, `/crop-types`, `/plantings`, harvests | all roles | ADMIN, MANAGER |
-| `/inventory/*` | all roles | ADMIN, MANAGER |
-| `/tasks` | all roles (WORKER sees only own) | create/edit: ADMIN, MANAGER; `PATCH /tasks/:id/status` and comments: assignee or ADMIN/MANAGER |
+| `/animals`, health and production records | all roles | ADMIN, MANAGER (health records: `archive`/`restore`; production: `DELETE`) |
+| `/fields`, `/crop-types`, `/plantings`, harvests | all roles | ADMIN, MANAGER (fields & crop types: `archive`/`restore`; `409` if field has active planting or archived resource is used) |
+| `/inventory/*` | all roles | ADMIN, MANAGER (items: `archive`/`restore`; `409` on movement for archived item or insufficient stock) |
+| `/tasks` | all roles (WORKER sees only own) | create/edit: ADMIN, MANAGER; `PATCH /tasks/:id/status` (WORKER forward-only, ADMIN/MANAGER incl. reopen) and comments: assignee or ADMIN/MANAGER |
 | `/reports/*` | ADMIN, MANAGER | – |
+
+Frontend UI permission checks are **fail-closed**: unauthenticated, loading, or `401`/error states hide all write, archive, status-change, and comment controls, while the backend enforces the real permissions on every request.
 
 Fields, crop types, inventory items and health records are **archived, not deleted** (`POST …/archive`,
 `POST …/restore`); lists hide archived rows unless `?archived=true|all`. Details: [archiving](archiving.md).
