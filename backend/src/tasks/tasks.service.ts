@@ -49,7 +49,10 @@ export class TasksService {
       status: { not: TaskStatus.DONE },
     };
     if (query.overdue === true) and.push(overdueWhere);
-    if (query.overdue === false) and.push({ NOT: overdueWhere });
+    if (query.overdue === false) {
+      // SQL NOT does not include NULL dates when the task is still open.
+      and.push({ OR: [{ dueDate: null }, { NOT: overdueWhere }] });
+    }
 
     const where: Prisma.TaskWhereInput = {
       // Workers can only ever see their own tasks.
