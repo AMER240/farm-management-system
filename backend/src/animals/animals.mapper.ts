@@ -1,4 +1,5 @@
 import { HealthRecord } from '@prisma/client';
+import { toArchiveState } from '../common/archive/archive';
 import { formatDateOnly } from '../common/validation/date-only';
 import { Animal } from './domain/animal';
 import { AnimalResponseDto } from './dto/animal.dto';
@@ -28,6 +29,7 @@ export function toHealthRecordResponse(r: HealthRecord): HealthRecordResponseDto
     treatment: r.treatment,
     recordDate: formatDateOnly(r.recordDate),
     notes: r.notes,
+    ...toArchiveState(r.archivedAt),
     createdAt: r.createdAt.toISOString(),
     updatedAt: r.updatedAt.toISOString(),
   };

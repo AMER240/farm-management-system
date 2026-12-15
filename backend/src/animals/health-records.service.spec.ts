@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { AnimalGender, AnimalStatus, AnimalType, HealthRecord } from '@prisma/client';
+import { ArchivedFilter } from '../common/archive/archive';
 import { parseDateOnly } from '../common/validation/date-only';
 import { HealthRecordsRepository, AnimalTransaction } from './animals.repository';
 import { AnimalsService } from './animals.service';
@@ -30,6 +31,7 @@ const record = (overrides: Partial<HealthRecord> = {}): HealthRecord => ({
   treatment: null,
   recordDate: parseDateOnly('2026-12-10'),
   notes: null,
+  archivedAt: null,
   createdAt: new Date('2026-12-10T09:00:00Z'),
   updatedAt: new Date('2026-12-10T09:00:00Z'),
   ...overrides,
@@ -51,7 +53,11 @@ describe('HealthRecordsService', () => {
       findForAnimal: jest.fn().mockResolvedValue(record()),
       create: jest.fn().mockResolvedValue(record()),
       update: jest.fn().mockResolvedValue(record()),
-      delete: jest.fn().mockResolvedValue(undefined),
+      setArchivedAt: jest
+        .fn()
+        .mockImplementation((_tx, _id, archivedAt: Date | null) =>
+          Promise.resolve(record({ archivedAt })),
+        ),
     };
     service = new HealthRecordsService(animals as unknown as AnimalsService, repo);
     service.now = () => new Date('2026-12-13T10:00:00Z');
@@ -104,9 +110,9 @@ describe('HealthRecordsService', () => {
       ).rejects.toThrow(ConflictException);
       expect(repo.create).not.toHaveBeenCalled();
       await service.update(ANIMAL, RECORD, { notes: 'x' });
-      await service.remove(ANIMAL, RECORD);
+      await service.archive(ANIMAL, RECORD);
       expect(repo.update).toHaveBeenCalled();
-      expect(repo.delete).toHaveBeenCalledWith(tx, RECORD);
+      expect(repo.setArchivedAt).toHaveBeenCalledWith(tx, RECORD, service.now());
     },
   );
 
@@ -115,10 +121,11 @@ describe('HealthRecordsService', () => {
     await expect(service.update(OTHER_ANIMAL, RECORD, { notes: 'x' })).rejects.toThrow(
       'Health record not found for this animal',
     );
-    await expect(service.remove(OTHER_ANIMAL, RECORD)).rejects.toThrow(NotFoundException);
+    await expect(service.archive(OTHER_ANIMAL, RECORD)).rejects.toThrow(NotFoundException);
+    await expect(service.restore(OTHER_ANIMAL, RECORD)).rejects.toThrow(NotFoundException);
     expect(repo.findForAnimal).toHaveBeenCalledWith(tx, OTHER_ANIMAL, RECORD);
     expect(repo.update).not.toHaveBeenCalled();
-    expect(repo.delete).not.toHaveBeenCalled();
+    expect(repo.setArchivedAt).not.toHaveBeenCalled();
   });
 
   it('validates a new recordDate on update and clears fields with null', async () => {
@@ -134,8 +141,45 @@ describe('HealthRecordsService', () => {
     });
   });
 
-  it('deletes a record of an active animal', async () => {
-    await service.remove(ANIMAL, RECORD);
-    expect(repo.delete).toHaveBeenCalledWith(tx, RECORD);
+  it('archives instead of deleting, keeping the record and its animal link', async () => {
+    const res = await service.archive(ANIMAL, RECORD);
+    expect(repo.setArchivedAt).toHaveBeenCalledWith(tx, RECORD, new Date('2026-12-13T10:00:00Z'));
+    expect(res).toMatchObject({
+      id: RECORD,
+      animalId: ANIMAL,
+      isArchived: true,
+      archivedAt: '2026-12-13T10:00:00.000Z',
+    });
+    expect(repo).not.toHaveProperty('delete');
+  });
+
+  it('archive is idempotent and keeps the first archive timestamp', async () => {
+    const first = new Date('2026-12-11T08:00:00Z');
+    repo.findForAnimal.mockResolvedValue(record({ archivedAt: first }));
+    const res = await service.archive(ANIMAL, RECORD);
+    expect(res.archivedAt).toBe(first.toISOString());
+    expect(repo.setArchivedAt).not.toHaveBeenCalled();
+  });
+
+  it('restores an archived record and ignores restoring an active one', async () => {
+    repo.findForAnimal.mockResolvedValue(record({ archivedAt: new Date('2026-12-11T08:00:00Z') }));
+    const res = await service.restore(ANIMAL, RECORD);
+    expect(repo.setArchivedAt).toHaveBeenCalledWith(tx, RECORD, null);
+    expect(res).toMatchObject({ isArchived: false, archivedAt: null });
+
+    repo.setArchivedAt.mockClear();
+    repo.findForAnimal.mockResolvedValue(record());
+    await service.restore(ANIMAL, RECORD);
+    expect(repo.setArchivedAt).not.toHaveBeenCalled();
+  });
+
+  it('lists active records by default and passes the archived filter through', async () => {
+    await service.list(ANIMAL, { page: 1, limit: 20, archived: ArchivedFilter.ALL });
+    expect(repo.findMany).toHaveBeenCalledWith(
+      ANIMAL,
+      expect.objectContaining({ archived: ArchivedFilter.ALL }),
+      0,
+      20,
+    );
   });
 });

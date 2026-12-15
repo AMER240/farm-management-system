@@ -14,6 +14,13 @@ import {
   updateField,
   updatePlanting,
 } from "./crops";
+import {
+  createInventoryItem,
+  createStockMovement,
+  getMockInventoryItems,
+  getMockStockMovements,
+  updateInventoryItem,
+} from "./inventory";
 import * as data from "./fixtures";
 import { MockError } from "./mock-error";
 import { harvestReport, productionReport, summaryReport } from "./reports";
@@ -235,24 +242,27 @@ const routes: [method: string, path: string, handler: Handler][] = [
   [
     "GET",
     "/inventory/items",
-    list(data.inventoryItems, {
+    list(getMockInventoryItems, {
       search: (i, v) => matchesText(i.name, v),
       category: (i, v) => i.category === v,
       lowStock: (i, v) => String(i.isLowStock) === v,
     }),
   ],
-  ["GET", `/inventory/items/${ID}`, detail(data.inventoryItems)],
-  ["GET", "/inventory/alerts", list(data.inventoryItems.filter((i) => i.isLowStock))],
+  ["POST", "/inventory/items", createInventoryItem],
+  ["GET", `/inventory/items/${ID}`, detail(getMockInventoryItems)],
+  ["PATCH", `/inventory/items/${ID}`, updateInventoryItem],
+  ["GET", "/inventory/alerts", list(() => getMockInventoryItems().filter((i) => i.isLowStock))],
   [
     "GET",
     "/inventory/movements",
-    list(data.stockMovements, {
+    list(getMockStockMovements, {
       itemId: (m, v) => m.item.id === v,
       type: (m, v) => m.type === v,
       from: (m, v) => m.createdAt.slice(0, 10) >= v,
       to: (m, v) => m.createdAt.slice(0, 10) <= v,
     }),
   ],
+  ["POST", "/inventory/movements", createStockMovement],
 
   ["GET", "/tasks", listTasks],
   ["POST", "/tasks", createTask],

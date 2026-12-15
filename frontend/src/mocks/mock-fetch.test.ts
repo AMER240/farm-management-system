@@ -2,15 +2,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, setAccessToken } from "@/lib/api/client";
 import type { Paginated } from "@/types/common";
 import type { CropType, Field, Harvest, Planting } from "@/types/crops";
+import type { InventoryItem, StockMovement } from "@/types/inventory";
 import type { HarvestReport } from "@/types/reports";
 import type { Task, TaskComment } from "@/types/tasks";
 import type { AssignableUser, LoginResponse, User } from "@/types/users";
 import { resetCropsMocks } from "./crops";
 import * as fixtures from "./fixtures";
+import { resetInventoryMocks } from "./inventory";
 import { resetTasksMocks } from "./tasks";
 
 beforeEach(() => {
   resetCropsMocks();
+  resetInventoryMocks();
   resetTasksMocks();
   vi.stubEnv("NEXT_PUBLIC_API_MOCKS", "true");
   vi.stubGlobal("fetch", () => Promise.reject(new Error("mocks must not use the network")));
@@ -234,6 +237,43 @@ describe("tasks and comments mocks (BE-07 rules)", () => {
     expect(reopened.completedAt).toBeNull();
   });
 
+  it("removes worker access to task details, status and comments after reassignment", async () => {
+    const manager = await api.post<LoginResponse>("/auth/login", {
+      email: "manager@farm.local",
+      password: "demo",
+    });
+    const worker = await api.post<LoginResponse>("/auth/login", {
+      email: "worker@farm.local",
+      password: "demo",
+    });
+    setAccessToken(manager.accessToken);
+    const task = await api.post<Task>("/tasks", {
+      title: "Depo kontrolü",
+      assignedToId: worker.user.id,
+    });
+    const path = `/tasks/${task.id}`;
+    setAccessToken(worker.accessToken);
+    await api.post(`${path}/comments`, { content: "Başladım" });
+    await expect(api.patch(path, { title: "Yeni ad" })).rejects.toMatchObject({ status: 403 });
+
+    setAccessToken(manager.accessToken);
+    await api.patch(path, { assignedToId: manager.user.id });
+    setAccessToken(worker.accessToken);
+    const list = await api.get<Paginated<Task>>("/tasks");
+    expect(list.items.map((item) => item.id)).not.toContain(task.id);
+    await expect(api.get(path)).rejects.toMatchObject({
+      status: 403,
+      message: "Yalnızca size atanan görevlere erişebilirsiniz.",
+    });
+    await expect(api.get(`${path}/comments`)).rejects.toMatchObject({ status: 403 });
+    await expect(api.post(`${path}/comments`, { content: "Bitti" })).rejects.toMatchObject({
+      status: 403,
+    });
+    await expect(api.patch(`${path}/status`, { status: "IN_PROGRESS" })).rejects.toMatchObject({
+      status: 403,
+    });
+  });
+
   it("restricts WORKER to own tasks, forward transitions, and own comments", async () => {
     const workerLogin = await api.post<LoginResponse>("/auth/login", {
       email: "worker@farm.local",
@@ -278,5 +318,134 @@ describe("tasks and comments mocks (BE-07 rules)", () => {
       "Yeni conta sipariş edildi.",
       "Pompa test edildi.",
     ]);
+  });
+});
+
+describe("inventory mock writes, 409 conflicts and roles", () => {
+  it("creates and updates items without direct balance editing and blocks unit change after movements", async () => {
+    // Rejects direct currentQuantity on create
+    await expect(
+      api.post("/inventory/items", {
+        name: "Yeni Yem",
+        category: "FEED",
+        unit: "KG",
+        currentQuantity: "100",
+      }),
+    ).rejects.toMatchObject({ status: 400 });
+
+    // Rejects fractional minQuantity for PIECE
+    await expect(
+      api.post("/inventory/items", {
+        name: "Kulak Küpesi",
+        category: "OTHER",
+        unit: "PIECE",
+        minQuantity: "2.5",
+      }),
+    ).rejects.toMatchObject({ status: 400 });
+
+    const created = await api.post<InventoryItem>("/inventory/items", {
+      name: "Kulak Küpesi",
+      category: "OTHER",
+      unit: "PIECE",
+      minQuantity: "10",
+    });
+    expect(created).toMatchObject({
+      name: "Kulak Küpesi",
+      currentQuantity: "0",
+      isLowStock: true,
+    });
+
+    // Rejects duplicate name
+    await expect(
+      api.post("/inventory/items", { name: "kulak küpesi", category: "OTHER", unit: "PIECE" }),
+    ).rejects.toMatchObject({ status: 409 });
+
+    // Item with existing movements (Süt yemi) cannot change unit -> 409
+    const feed = fixtures.inventoryItems[3];
+    await expect(
+      api.patch(`/inventory/items/${feed.id}`, { unit: "LITER" }),
+    ).rejects.toMatchObject({
+      status: 409,
+      message: "Stok hareketi bulunan ürünün birimi değiştirilemez.",
+    });
+
+    // Rejects direct currentQuantity on patch
+    await expect(
+      api.patch(`/inventory/items/${feed.id}`, { currentQuantity: "999" }),
+    ).rejects.toMatchObject({ status: 400 });
+  });
+
+  it("handles IN/OUT movements, updates alerts, enforces PIECE integer and 409 insufficient stock", async () => {
+    const medicine = fixtures.inventoryItems[1]; // Mastitis ilacı: PIECE, current 4, min 10
+
+    // PIECE rejects fractional movement quantity -> 400
+    await expect(
+      api.post("/inventory/movements", {
+        itemId: medicine.id,
+        type: "IN",
+        quantity: "1.5",
+        reason: "Deneme",
+      }),
+    ).rejects.toMatchObject({ status: 400 });
+
+    // OUT exceeding available balance -> 409
+    await expect(
+      api.post("/inventory/movements", {
+        itemId: medicine.id,
+        type: "OUT",
+        quantity: "5",
+        reason: "Aşırı çıkış",
+      }),
+    ).rejects.toMatchObject({
+      status: 409,
+      details: ["Insufficient stock: requested 5, available 4"],
+    });
+
+    // IN brings stock above minQuantity -> removes from alerts
+    const inMove = await api.post<StockMovement>("/inventory/movements", {
+      itemId: medicine.id,
+      type: "IN",
+      quantity: "10",
+      reason: "Tedarik",
+    });
+    expect(inMove.balanceAfter).toBe("14");
+
+    const updated = await api.get<InventoryItem>(`/inventory/items/${medicine.id}`);
+    expect(updated).toMatchObject({ currentQuantity: "14", isLowStock: false });
+
+    const alertsAfterIn = await api.get<Paginated<InventoryItem>>("/inventory/alerts");
+    expect(alertsAfterIn.items.some((i) => i.id === medicine.id)).toBe(false);
+
+    // OUT brings stock back to <= minQuantity -> re-appears in alerts
+    const outMove = await api.post<StockMovement>("/inventory/movements", {
+      itemId: medicine.id,
+      type: "OUT",
+      quantity: "4",
+      reason: "Tedavi",
+    });
+    expect(outMove.balanceAfter).toBe("10");
+
+    const alertsAfterOut = await api.get<Paginated<InventoryItem>>("/inventory/alerts");
+    expect(alertsAfterOut.items.some((i) => i.id === medicine.id)).toBe(true);
+  });
+
+  it("blocks WORKER role from inventory writes with 403", async () => {
+    const workerLogin = await api.post<LoginResponse>("/auth/login", {
+      email: "worker@farm.local",
+      password: "demo",
+    });
+    setAccessToken(workerLogin.accessToken);
+
+    await expect(
+      api.post("/inventory/items", { name: "Test", category: "OTHER", unit: "KG" }),
+    ).rejects.toMatchObject({ status: 403 });
+    await expect(
+      api.post("/inventory/movements", {
+        itemId: fixtures.inventoryItems[0].id,
+        type: "IN",
+        quantity: "5",
+        reason: "Deneme",
+      }),
+    ).rejects.toMatchObject({ status: 403 });
   });
 });

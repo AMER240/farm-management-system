@@ -14,6 +14,8 @@ const TRANSLATIONS: Record<string, string> = {
   "At least one active ADMIN is required": "Sistemde en az bir aktif yönetici kalmalı.",
   "You can only access tasks assigned to you":
     "Yalnızca size atanan görevlere erişebilirsiniz.",
+  "Unit cannot be changed after stock movements have been recorded":
+    "Stok hareketi bulunan ürünün birimi değiştirilemez.",
 };
 
 /**

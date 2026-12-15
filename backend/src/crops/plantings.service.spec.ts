@@ -59,10 +59,15 @@ describe('PlantingsService', () => {
       harvestTotals: jest.fn().mockResolvedValue(new Map()),
     } as unknown as jest.Mocked<PlantingsRepository>;
     fields = {
-      lockForUpdate: jest.fn().mockResolvedValue(true),
+      lockForUpdate: jest.fn().mockResolvedValue({ id: FIELD, archivedAt: null }),
     } as unknown as jest.Mocked<FieldsRepository>;
     cropTypes = {
-      findById: jest.fn().mockResolvedValue({ id: CROP, name: 'Wheat', expectedGrowthDays: 120 }),
+      lock: jest.fn().mockResolvedValue({
+        id: CROP,
+        name: 'Wheat',
+        expectedGrowthDays: 120,
+        archivedAt: null,
+      }),
     } as unknown as jest.Mocked<CropTypesRepository>;
     service = new PlantingsService(prisma, plantings, fields, cropTypes);
   });
@@ -77,13 +82,33 @@ describe('PlantingsService', () => {
     });
 
     it('returns 404 for an unknown field (FK)', async () => {
-      fields.lockForUpdate.mockResolvedValue(false);
+      fields.lockForUpdate.mockResolvedValue(null);
       await expect(service.create(dto)).rejects.toBeInstanceOf(NotFoundException);
     });
 
     it('returns 404 for an unknown crop type (FK)', async () => {
-      cropTypes.findById.mockResolvedValue(null);
+      cropTypes.lock.mockResolvedValue(null);
       await expect(service.create(dto)).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('rejects an archived field with 409', async () => {
+      fields.lockForUpdate.mockResolvedValue({ id: FIELD, archivedAt: new Date() });
+      await expect(service.create(dto)).rejects.toThrow('Field is archived');
+      expect(plantings.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects an archived crop type with 409 and share-locks the crop type', async () => {
+      cropTypes.lock.mockResolvedValue({
+        id: CROP,
+        name: 'Wheat',
+        expectedGrowthDays: 120,
+        archivedAt: new Date(),
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      await expect(service.create(dto)).rejects.toBeInstanceOf(ConflictException);
+      expect(cropTypes.lock).toHaveBeenCalledWith(tx, CROP, 'share');
+      expect(plantings.create).not.toHaveBeenCalled();
     });
 
     it('rejects a second active planting on the same field with 409', async () => {
@@ -138,6 +163,15 @@ describe('PlantingsService', () => {
       await expect(
         service.createHarvest(PLANTING, { quantity: '1', harvestDate: '2026-07-12' }, now),
       ).rejects.toBeInstanceOf(ConflictException);
+      expect(plantings.createHarvest).not.toHaveBeenCalled();
+    });
+
+    it('rejects harvests on an archived field with 409', async () => {
+      plantings.findPlain.mockResolvedValue(planting({ status: PlantingStatus.HARVESTED }));
+      fields.lockForUpdate.mockResolvedValue({ id: FIELD, archivedAt: new Date() });
+      await expect(
+        service.createHarvest(PLANTING, { quantity: '1', harvestDate: '2026-07-12' }, now),
+      ).rejects.toThrow('Field is archived');
       expect(plantings.createHarvest).not.toHaveBeenCalled();
     });
 

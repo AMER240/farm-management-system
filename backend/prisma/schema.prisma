@@ -50,26 +50,34 @@ enum PlantingStatus {
 }
 
 model Field {
-  id        String   @id @default(uuid()) @db.Uuid
-  name      String   @unique
+  id         String    @id @default(uuid()) @db.Uuid
+  name       String    @unique
   /// Area in hectares, always > 0 (CHECK constraint in migration)
-  area      Decimal  @db.Decimal(10, 2)
-  location  String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  area       Decimal   @db.Decimal(10, 2)
+  location   String?
+  /// Set when archived (soft delete); null = active. Rows are never physically deleted.
+  archivedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
 
   plantings Planting[]
+
+  @@index([archivedAt])
 }
 
 model CropType {
-  id                 String   @id @default(uuid()) @db.Uuid
-  name               String   @unique
+  id                 String    @id @default(uuid()) @db.Uuid
+  name               String    @unique
   /// Positive integer (CHECK constraint in migration)
   expectedGrowthDays Int
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+  /// Set when archived (soft delete); null = active. Rows are never physically deleted.
+  archivedAt         DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 
   plantings Planting[]
+
+  @@index([archivedAt])
 }
 
 /// At most one active (PLANTED/GROWING) planting per field is enforced by the
@@ -142,12 +150,15 @@ model InventoryItem {
   minQuantity     Decimal           @default(0) @db.Decimal(14, 3)
   /// >= 0 (CHECK constraint in migration). Changed only through stock movements.
   currentQuantity Decimal           @default(0) @db.Decimal(14, 3)
+  /// Set when archived (soft delete); null = active. Rows are never physically deleted.
+  archivedAt      DateTime?
   createdAt       DateTime          @default(now())
   updatedAt       DateTime          @updatedAt
 
   movements StockMovement[]
 
   @@index([category])
+  @@index([archivedAt])
 }
 
 /// Immutable ledger entry. Corrections are made with an opposite movement.
@@ -268,14 +279,16 @@ model Animal {
 }
 
 model HealthRecord {
-  id         String   @id @default(uuid()) @db.Uuid
-  animalId   String   @db.Uuid
+  id         String    @id @default(uuid()) @db.Uuid
+  animalId   String    @db.Uuid
   diagnosis  String
   treatment  String?
-  recordDate DateTime @db.Date
+  recordDate DateTime  @db.Date
   notes      String?
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  /// Set when archived (soft delete); null = active. Rows are never physically deleted.
+  archivedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
 
   animal Animal @relation(fields: [animalId], references: [id], onDelete: Restrict)
 

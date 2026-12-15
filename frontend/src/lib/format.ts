@@ -32,23 +32,52 @@ export function addDaysUtc(date: DateOnly, days: number): DateOnly {
   return utc.toISOString().slice(0, 10);
 }
 
+function toScaledBigInt(value: DecimalString, scale: number): bigint {
+  const [integer = "0", fraction = ""] = value.split(".");
+  const normalizedInt = integer.replace(/^0+(?=\d)/, "") || "0";
+  const paddedFraction = fraction.padEnd(scale, "0").slice(0, scale);
+  return BigInt(`${normalizedInt}${paddedFraction}`);
+}
+
+function fromScaledBigInt(total: bigint, scale: number): DecimalString {
+  const factor = BigInt(10) ** BigInt(scale);
+  const whole = total / factor;
+  const fraction = (total % factor).toString().padStart(scale, "0").replace(/0+$/, "");
+  return fraction ? `${whole}.${fraction}` : whole.toString();
+}
+
 /** Sums two non-negative decimal strings using scaled BigInt arithmetic (never floating-point Number). */
 export function addDecimalStrings(
   a: DecimalString,
   b: DecimalString,
   scale = 3,
 ): DecimalString {
-  const toScaled = (value: DecimalString): bigint => {
-    const [integer = "0", fraction = ""] = value.split(".");
-    const normalizedInt = integer.replace(/^0+(?=\d)/, "") || "0";
-    const paddedFraction = fraction.padEnd(scale, "0").slice(0, scale);
-    return BigInt(`${normalizedInt}${paddedFraction}`);
-  };
-  const total = toScaled(a) + toScaled(b);
-  const factor = BigInt(10) ** BigInt(scale);
-  const whole = total / factor;
-  const fraction = (total % factor).toString().padStart(scale, "0").replace(/0+$/, "");
-  return fraction ? `${whole}.${fraction}` : whole.toString();
+  return fromScaledBigInt(toScaledBigInt(a, scale) + toScaledBigInt(b, scale), scale);
+}
+
+/** Subtracts b from a using scaled BigInt arithmetic. Returns null if a < b. */
+export function subtractDecimalStrings(
+  a: DecimalString,
+  b: DecimalString,
+  scale = 3,
+): DecimalString | null {
+  const left = toScaledBigInt(a, scale);
+  const right = toScaledBigInt(b, scale);
+  if (left < right) return null;
+  return fromScaledBigInt(left - right, scale);
+}
+
+/** Compares two non-negative decimal strings without Number (-1 if a < b, 0 if equal, 1 if a > b). */
+export function compareDecimalStrings(
+  a: DecimalString,
+  b: DecimalString,
+  scale = 3,
+): -1 | 0 | 1 {
+  const left = toScaledBigInt(a, scale);
+  const right = toScaledBigInt(b, scale);
+  if (left < right) return -1;
+  if (left > right) return 1;
+  return 0;
 }
 
 /** Removes redundant leading/trailing zeroes from a validated decimal string without Number. */

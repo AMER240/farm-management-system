@@ -26,3 +26,24 @@ export interface StockMovement {
   createdBy: UserRef;
   createdAt: Timestamp;
 }
+
+export interface CreateInventoryItemInput {
+  name: string;
+  category: InventoryCategory;
+  unit: InventoryUnit;
+  minQuantity?: DecimalString;
+}
+
+export interface UpdateInventoryItemInput {
+  name?: string;
+  category?: InventoryCategory;
+  unit?: InventoryUnit;
+  minQuantity?: DecimalString;
+}
+
+export interface CreateStockMovementInput {
+  itemId: string;
+  type: StockMovementType;
+  quantity: DecimalString;
+  reason: string;
+}

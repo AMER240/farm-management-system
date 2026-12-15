@@ -181,7 +181,7 @@ describe('BE-03 animals and health records (integration)', () => {
       base = `/api/v1/animals/${animal.id}/health-records`;
     });
 
-    it('creates, lists newest first, updates and deletes records', async () => {
+    it('creates, lists newest first, updates and archives records', async () => {
       const first = await api()
         .post(base)
         .set(as('manager'))
@@ -219,8 +219,56 @@ describe('BE-03 animals and health records (integration)', () => {
         .expect(200);
       expect(patched.body).toMatchObject({ treatment: null, notes: 'Recovered' });
 
+      // DELETE is kept for existing clients but only archives the record.
       await api().delete(`${base}/${first.body.id}`).set(as('manager')).expect(204);
-      await api().patch(`${base}/${first.body.id}`).set(as('manager')).send({}).expect(404);
+      const kept = await prisma.healthRecord.findUniqueOrThrow({ where: { id: first.body.id } });
+      expect(kept.animalId).toBe(animal.id);
+      expect(kept.archivedAt).not.toBeNull();
+      // Archived records can still be corrected.
+      await api()
+        .patch(`${base}/${first.body.id}`)
+        .set(as('manager'))
+        .send({ notes: 'Corrected' })
+        .expect(200);
+
+      const active = await api().get(base).set(as('worker')).expect(200);
+      expect(active.body.items.map((r: { diagnosis: string }) => r.diagnosis)).toEqual([
+        'Check-up',
+      ]);
+      const archived = await api().get(`${base}?archived=true`).set(as('worker')).expect(200);
+      expect(archived.body.items).toEqual([
+        expect.objectContaining({ id: first.body.id, isArchived: true, notes: 'Corrected' }),
+      ]);
+      const all = await api().get(`${base}?archived=all`).set(as('worker')).expect(200);
+      expect(all.body.total).toBe(2);
+      await api().get(`${base}?archived=yes`).set(as('worker')).expect(400);
+
+      const restored = await api()
+        .post(`${base}/${first.body.id}/restore`)
+        .set(as('manager'))
+        .expect(200);
+      expect(restored.body).toMatchObject({ isArchived: false, archivedAt: null });
+      expect((await api().get(base).set(as('worker')).expect(200)).body.total).toBe(2);
+    });
+
+    it('archives with POST .../archive idempotently and never deletes the row', async () => {
+      const rec = await api()
+        .post(base)
+        .set(as('manager'))
+        .send({ diagnosis: 'Lameness', recordDate: '2026-02-01' })
+        .expect(201);
+      const url = `${base}/${rec.body.id}/archive`;
+      await api().post(url).set(as('worker')).expect(403);
+      const first = await api().post(url).set(as('admin')).expect(200);
+      expect(first.body).toMatchObject({ id: rec.body.id, animalId: animal.id, isArchived: true });
+      const again = await api().post(url).set(as('manager')).expect(200);
+      expect(again.body.archivedAt).toBe(first.body.archivedAt);
+      await api().post(`${base}/${randomUUID()}/archive`).set(as('manager')).expect(404);
+      await api()
+        .post(`/api/v1/animals/${other.id}/health-records/${rec.body.id}/archive`)
+        .set(as('manager'))
+        .expect(404);
+      expect(await prisma.healthRecord.count({ where: { id: rec.body.id } })).toBe(1);
     });
 
     it('lets WORKER read records but not write them', async () => {
