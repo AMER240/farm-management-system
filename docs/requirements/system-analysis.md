@@ -119,10 +119,10 @@ The permission matrix in Section 7.12 reflects the reviewed backend controllers,
 ### FR-07 Planting and Harvest
 - ADMIN/MANAGER shall manage planting cycles linked to a field and crop type and record harvests; WORKER has read access.
 - Planting records include planting date, expected harvest date, status and optional notes. The expected date defaults to planting date plus crop growth days and cannot precede planting.
-- A field may have at most one active cycle (PLANTED or GROWING). New cycles cannot precede the previous cycle's planting date or latest harvest.
+- A field may have at most one active cycle (PLANTED or GROWING). The new planting date must be on or after both the latest non-cancelled planting date and the latest harvest date on the field.
 - Allowed manual transitions are PLANTED to GROWING and PLANTED/GROWING to CANCELLED; first harvest automatically sets HARVESTED.
 - HARVESTED and CANCELLED are terminal states; only notes may be corrected on closed cycles.
-- D-03: multiple harvests per cycle are supported; additional harvests after the first are allowed until a newer planting is created on the same field, provided the field is not archived.
+- D-03: multiple harvests per cycle are supported; additional harvests require an unarchived field with no newer non-cancelled planting. A later cancelled planting alone does not block another harvest.
 - Harvests have positive quantity in KG (up to three decimal places), date between planting and today (UTC), and optional notes. CANCELLED cycles cannot be harvested.
 - Field subdivisions and automatic inventory additions are outside V1.
 
@@ -133,7 +133,7 @@ The permission matrix in Section 7.12 reflects the reviewed backend controllers,
 - IN/OUT movements contain positive quantity, reason, creator, timestamp and resulting balance. Balance and immutable movement shall be committed atomically; corrections use compensating movements.
 - Stock shall never become negative, including concurrent writes. Direct balance editing is forbidden; units cannot change once movements exist.
 - Items shall support archive/restore; archived items preserve history, accept no new movements and do not contribute to low-stock alerts.
-- Low stock means an active item with current quantity less than or equal to its minimum.
+- Low stock means an active item with current quantity less than or equal to its minimum. The `lowStock=false` filter includes archived items if the archive filter permits them.
 - V1 uses one shared inventory; warehouses, transfers and automatic production/harvest stock updates are out of scope.
 
 ### FR-09 Employee Tasks
@@ -217,7 +217,7 @@ Wool, meat, slaughter and sales/customer management are excluded. SOLD only reco
 Health records support corrections and reversible soft deletion through archive/restore, including records of archived animals. Archived records remain linked and continue to constrain valid birth dates. Normal health-record workflows never physically delete records.
 
 ### 7.4 Harvest Lifecycle
-PlantingStatus values: PLANTED, GROWING, HARVESTED, CANCELLED. The first harvest sets HARVESTED and closes the active cycle. Additional harvests are allowed until the next planting is created on that field, unless the field is archived. CANCELLED cycles cannot be harvested (D-03). Harvest quantity uses KG; field area uses hectares.
+PlantingStatus values: PLANTED, GROWING, HARVESTED, CANCELLED. The first harvest sets HARVESTED and closes the active cycle. For additional harvests, FR-07 applies. `PlantingsRepository.hasNextPlanting` compares creation timestamps on the same field and excludes cancelled cycles. CANCELLED cycles cannot be harvested (D-03). Harvest quantity uses KG; field area uses hectares.
 
 ### 7.5 Field Planting Restriction
 Only PLANTED and GROWING count as active. One active planting per field is enforced by application rules and a partial unique database index. Subdivision management is excluded.
@@ -280,7 +280,7 @@ TaskPriority values: LOW, MEDIUM, HIGH. Repeating the same status is invalid. Du
 
 1. Authentication requires an active account; authorization uses current role and task ownership.
 2. New assignments require an active assignee; historical assignments are retained.
-3. Stock balances cannot become negative; stock movements and resulting balances are atomic and immutable.
+3. The current balance changes atomically with each movement and cannot become negative. Each ledger entry retains its immutable balanceAfter value.
 4. Required operational relationships shall be retained, with no ordinary physical deletion of animals, health records, fields, crop types or inventory items.
 5. Positive movement, harvest and production quantities must use their defined units; zero inventory balances and minimum thresholds are valid.
 6. A field has at most one active planting. Harvest and planting dates and terminal states follow FR-07.
@@ -301,7 +301,7 @@ The four decisions D-01–D-04 are accepted by the project owner. The animal fie
 | FE-01–FE-08 | Merged; 8/8 closed | Final demo and release review |
 | BE-10 UI | Archive/restore, historical access and employee report implemented in FE-08 | Preserve verified behavior |
 | FE-08 (#17) | Closed, PR #42 merged | Document residual QA limitations |
-| Academic documentation | Drafts prepared | Owner review, rendering and submission |
+| Academic documentation | Drafts prepared | Owner review, final export and submission |
 
 FE-08 was merged in PR #42 and issue #17 closed. The QA report records 260 backend unit, 124 PostgreSQL integration and 195 frontend tests passing (579 total) at feature head 8606c8d; Backend CI passed on both that head and merged develop c378744 (run 49860211487). Real API and Chromium checks were reported; not every CRUD path was exercised in the browser, and cross-browser, physical-device, comprehensive accessibility and load testing were not performed. No tests were rerun during this documentation update.
 
@@ -309,7 +309,8 @@ Verification findings resolved in PR #42:
 - Inventory filtering now uses the full active-only lowStock predicate for positive and negative filters; archived items are not low stock. Regression tests cover combined filters.
 - Task status and comment mutations acquire a task row lock inside a transaction, recheck current ownership and perform the mutation under the lock. PostgreSQL tests reproduce reassignment and verify rejection with 403 and no unauthorized write.
 - Harvest actions fail closed if field verification fails; production UI-kit returns HTTP 404.
-- Instructor-specific formatting and final release approval remain to be confirmed.
+
+Instructor-specific formatting and final release approval remain to be confirmed.
 
 Evidence: [FE-08 QA report](https://github.com/AMER240/farm-management-system/blob/c378744bb3bcdbbb8d0fdd075223365a4447f95c/docs/delivery/fe-08-qa-report.md); [merged develop CI](https://github.com/AMER240/farm-management-system/actions/runs/49860211487).
 
@@ -326,10 +327,10 @@ All API paths below are relative to /api/v1. Source paths refer to the reviewed 
 | FR-04 | BE-03, BE-10 (#31, PR #32) / animals/:id/health-records | animals/health-records.service.ts; animals/health-records.service.spec.ts; test/v1-compliance.int-spec.ts | Archive, restore, filters, corrections and retained relations |
 | FR-05 | BE-04 / animals/:id/production-records | production/domain/production-strategy.ts; production/production.service.spec.ts; test/production.int-spec.ts | Species/unit/date validation, whole eggs, correction and removal |
 | FR-06 | BE-05, BE-10 / fields, crop-types | crops/fields.controller.ts; crops/crop-types.controller.ts; crops/crops-archive.spec.ts; test/v1-compliance.int-spec.ts | Archive/restore and history; reject new use of archived resources |
-| FR-07 | BE-05 / plantings, plantings/:id/harvests | crops/domain/planting-policy.ts; crops/plantings.service.spec.ts; test/workflows.int-spec.ts | One active cycle, valid dates/statuses, repeated harvests before next cycle |
-| FR-08 | BE-06, BE-10 / inventory/items, movements, alerts | inventory/inventory.service.ts; inventory/inventory.service.spec.ts; test/v1-compliance.int-spec.ts | Atomic IN/OUT, insufficient stock rejection, archive/restore and alerts |
-| FR-09 | BE-07, FE-07 (PR #34) / tasks, tasks/:id/status, tasks/:id/comments | tasks/domain/task-access.policy.ts; tasks/domain/task-transition.strategy.ts; tasks/tasks.service.spec.ts; test/workflows.int-spec.ts | Role/ownership, forward/reopen transitions, comments, overdue and status conflict |
-| FR-10 | BE-08, BE-10 / reports/summary, production, harvest, tasks | reports/reports.service.ts; reports/reports.repository.ts; reports/reports.service.spec.ts; test/v1-compliance.int-spec.ts | Correct role, range, units, aggregate counts, empty data and employee report |
+| FR-07 | BE-05 / plantings, plantings/:id/harvests | crops/domain/planting-policy.ts; crops/plantings.repository.ts; crops/plantings.service.spec.ts; test/workflows.int-spec.ts | One active cycle, valid dates/statuses, additional harvests with no newer non-cancelled cycle |
+| FR-08 | BE-06, BE-10 / inventory/items, inventory/movements, inventory/alerts | inventory/inventory.service.ts; inventory/inventory.service.spec.ts; test/v1-compliance.int-spec.ts; test/workflows.int-spec.ts | Atomic IN/OUT, insufficient stock rejection, archive/restore and alerts |
+| FR-09 | BE-07, FE-07 (PR #34) / tasks, tasks/:id/status, tasks/:id/comments | tasks/domain/task-access.policy.ts; tasks/domain/task-transition.strategy.ts; tasks/tasks.service.spec.ts; tasks/tasks.repository.ts; test/workflows.int-spec.ts | Role/ownership, forward/reopen transitions, comments, overdue and status conflict |
+| FR-10 | BE-08, BE-10 / reports/summary, reports/production, reports/harvest, reports/tasks | reports/reports.service.ts; reports/reports.repository.ts; reports/reports.service.spec.ts; test/v1-compliance.int-spec.ts | Correct role, range, units, aggregate counts, empty data and employee report |
 
 Backend module paths in this table are relative to backend/src; test/ paths are relative to backend. Supporting contracts: [API documentation](../api/README.md), [archiving](../api/archiving.md), [reports](../api/reports.md).
 
@@ -363,4 +364,4 @@ Backend module paths in this table are relative to backend/src; test/ paths are 
 
 ---
 
-**Document status:** Owner-approved requirements baseline synchronized with merged FE-08; pending PR review.
+**Document status:** Requirements synchronized with merged FE-08. PR review remains pending.
