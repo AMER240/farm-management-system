@@ -13,7 +13,7 @@ PlantUML sources (actual UML use-case notation, not a flowchart):
 - [Crops and inventory](crops-inventory.puml)
 - [Access, tasks and reports](access-tasks-reports.puml)
 
-The overview includes all 40 grouped user goals. Split views retain stable UC identifiers for readability. Render with PlantUML in an editor or local renderer; source files are authoritative. No rendered image is asserted to have been verified in this change.
+The overview includes all 40 grouped user goals. Split views retain stable UC identifiers for readability. Render with PlantUML in an editor or local renderer; source files are authoritative. All four views rendered locally to SVG. The overview is intended for zooming. Use the three smaller diagrams for slides.
 
 ## 2. Actors and generalization
 
@@ -28,7 +28,7 @@ ADMIN specializes MANAGER; MANAGER and WORKER specialize the abstract Farm User.
 
 ## 3. Use-case catalogue and traceability
 
-All paths below are relative to /api/v1. Grouped labels represent user goals, not one use case per HTTP method. F = all three roles; M = ADMIN/MANAGER; A = ADMIN only; W = WORKER (own assigned tasks). Managers can perform equivalent operations on all tasks through UC-32/35/36.
+All paths below are relative to /api/v1. Grouped labels represent user goals, not one use case per HTTP method. F = all three roles; M = ADMIN/MANAGER; A = ADMIN only; W = WORKER (own assigned tasks). Managers can perform equivalent operations on all tasks through UC-32, UC-35 and UC-36.
 
 | ID | User goal | Access | Requirement | API evidence |
 |---|---|---|---|---|
@@ -68,7 +68,7 @@ All paths below are relative to /api/v1. Grouped labels represent user goals, no
 | UC-34 | Edit task including reassignment | M | FR-09 | PATCH /tasks/:id |
 | UC-35 | Advance or reopen any task | M | FR-09 | PATCH /tasks/:id/status |
 | UC-36 | View or add comments on any task | M | FR-09 | GET/POST /tasks/:id/comments |
-| UC-37 | Look up active assignees | M | FR-02/09 | GET /users/assignable |
+| UC-37 | Look up active assignees | M | FR-02, FR-09 | GET /users/assignable |
 | UC-38 | View dashboard summary | M | FR-10 | GET /reports/summary |
 | UC-39 | View production and harvest reports | M | FR-10 | GET /reports/production, /reports/harvest |
 | UC-40 | View employee task report | M | FR-10 | GET /reports/tasks |
@@ -84,9 +84,10 @@ Actor associations are undirected solid lines. Generalization uses a hollow tria
 | UC-01 Sign in | Provisioned active account | Submit credentials; system verifies password and returns token/profile | Invalid or inactive account: 401; rate limit: 429 |
 | UC-12 Archive health record | ADMIN/MANAGER; existing record under selected animal | Archive record; preserve relation; hide from default history | Already archived: unchanged; wrong parent/missing record: 404 |
 | UC-22 Create planting | ADMIN/MANAGER; active field and crop type | Enter cycle data; system validates dates and active-cycle uniqueness; save planting | Archived resource, active cycle or overlap: 409; invalid dates: 400 |
-| UC-23 Record harvest | ADMIN/MANAGER; eligible cycle and active field | Enter date and KG quantity; save event; first harvest closes cycle | Cancelled/superseded cycle or archived field: 409; invalid quantity/date: 400 |
+| UC-23 Record harvest | ADMIN/MANAGER; eligible cycle and active field | Enter date and KG quantity; save event; first harvest closes cycle | Cancelled cycle, archived field or additional harvest with a newer non-cancelled cycle on the same field: 409; invalid quantity/date: 400 |
 | UC-28 Record stock movement | ADMIN/MANAGER; active inventory item | Enter IN/OUT, quantity and reason; update balance and insert ledger atomically | Insufficient stock/archived item: 409; invalid quantity: 400 |
 | UC-30 Advance own task | WORKER; assigned task | Select allowed forward status; system checks ownership and transition; persist status | Other user's task: 403; invalid/repeated transition: 409; reassigned before lock: 403 |
+| UC-31 Add a comment | WORKER assigned to the task | Submit content. The service locks the task, checks the current assignee and saves the comment with the authenticated author in the same transaction. | Reassignment committed first gives 403 and no insert. Missing task gives 404. |
 | UC-35 Advance/reopen task | ADMIN/MANAGER; existing task | Select valid forward or reverse transition; update completion timestamp | Invalid/repeated transition: 409 |
 | UC-40 Employee report | ADMIN/MANAGER | Request current counts; display assigned/completed/open/overdue per employee | No data: empty list and zero totals; worker request: 403 |
 
@@ -99,7 +100,7 @@ Except sign-in, protected use cases require a valid token and active account. Mi
 - Inventory current-state views and alerts belong to UC-24; no separate inventory report endpoint. Harvest report is daily KG, not per-crop report. Per-animal production summaries are readable by workers; aggregate reports are not.
 - No task delete, public registration, multi-farm tenancy, warehouse management, accounting, Recent Activities or automatic inventory additions from harvest/production.
 - Sign-out is a client session action, not a server logout endpoint; the catalogue focuses on backend-supported functional goals. Health probe and Swagger are technical interfaces, not farm user goals.
-- Controllers and role metadata for every functional module, TaskAccessPolicy and TaskTransitionPolicy were inspected at the pinned commit. Backend guards enforce authorization; UI checks are usability features. Tests and rendered diagrams were not executed in this review.
+- Controllers and role metadata for every functional module, TaskAccessPolicy and TaskTransitionPolicy were inspected at the pinned commit. Backend guards enforce authorization; UI checks are usability features. The documentation audit did not rerun application tests.
 - FE-08 was merged in PR #42 and issue #17 closed. The QA report records 260 backend unit, 124 PostgreSQL integration and 195 frontend tests passing (579 total) at feature head 8606c8d; Backend CI passed on both that head and merged develop c378744 (run 49860211487). Real API and Chromium checks were reported; not every CRUD path was exercised in the browser, and cross-browser, physical-device, comprehensive accessibility and load testing were not performed. No tests were rerun during this documentation update. Both concurrency/filter findings were fixed and regression-tested; user goals and actor relationships remain unchanged.
 
 Update the catalogue and diagram sources together if accepted requirements or backend contracts change.
