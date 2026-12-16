@@ -1,6 +1,6 @@
 # OOP and SOLID — Evidence-based design assessment
 
-> Reviewed implementation: develop b48ba638b041b71eb27b6f9ecc021cc55b4153d3 (2026-12-15).
+> Reviewed implementation: develop c378744bb3bcdbbb8d0fdd075223365a4447f95c (2026-12-16).
 > Status: pending owner review. Static source assessment, not a certification or fresh test run.
 > See [design patterns](../design-patterns/patterns.md) and [class diagrams PR #38](https://github.com/AMER240/farm-management-system/pull/38).
 
@@ -64,23 +64,26 @@ These are review findings and recommendations, not application changes or newly 
 
 | Priority | Finding | Recommendation |
 |---|---|---|
-| FE-08 verification | Inventory list lowStock filter extracts only the quantity predicate; when archived rows are included this may disagree with response mapper and alert semantics | Test combined archived/lowStock filters; coordinate a narrowly scoped fix if reproduced |
-| FE-08/backend verification | Task ownership checked before a conditional status write; concurrent reassignment may race with worker mutation | Add a concurrency scenario; consider conditioning write on assignee or a transaction if reproduced |
+| Resolved in FE-08 | Inventory list and alerts now share the complete active-only low-stock predicate | Regression tests cover combined archive/lowStock filters |
+| Resolved in FE-08 | Task status/comment writes now validate ownership inside withLockedTask transaction | PostgreSQL reassignment regression tests reject former assignees with 403 |
 | Maintainability | Overdue criteria repeated across task policy, filters and report aggregates | Retain database-efficient predicates, add parity tests rather than force one in-memory implementation |
 | Maintainability | Animal snapshots and Date getters expose mutable Date references | Consider defensive copies if caller mutation becomes a concrete concern; no current exploitation asserted |
 | Deferred | Concrete repositories and Prisma-specific types in domain/application boundaries | Extract additional ports only when testing or change requirements justify cost |
 | Deferred | Reports share schema and independent aggregate queries | Document snapshot limitations; avoid a reporting database unless requirements justify it |
 
-Do not introduce late architectural refactors solely to make the SOLID table look better. FE-08 acceptance and confirmed correctness issues take priority. Existing verification items are also tracked in revised System Analysis PR #27.
+Do not introduce late architectural refactors solely to make the SOLID table look better. FE-08 resolved the two tracked correctness issues; preserve regression coverage and avoid unnecessary refactors.
 
 ## 5. Test evidence and presentation
 
 - Production strategy unit tests: units, species, integer eggs, decimal aggregation, lookup and polymorphism.
-- Task service tests: role transitions, ownership, comments and conditional status conflicts.
+- Task service tests: role transitions, ownership, comments and locked status transitions and reassignment regression cases.
 - Report service tests: empty/fake sources, grouping and employee task totals.
 - Animal domain/repository and crop/inventory service tests: business rules and archive/transaction behavior.
 - Backend integration suites in backend/test and backend-ci.yml provide intended database-backed verification; no fresh results are claimed here.
 
 For defense, show a real source excerpt, describe which change is isolated, and state the limitation. Do not claim every class meets every principle or that a high cohesion/low coupling metric was measured. Keep this document aligned with accepted requirements and actual merged code.
 
-Source: [reviewed backend](https://github.com/AMER240/farm-management-system/tree/b48ba638b041b71eb27b6f9ecc021cc55b4153d3/backend/src).
+Source: [reviewed backend](https://github.com/AMER240/farm-management-system/tree/c378744bb3bcdbbb8d0fdd075223365a4447f95c/backend/src).
+
+
+FE-08 evidence: [QA report](https://github.com/AMER240/farm-management-system/blob/c378744bb3bcdbbb8d0fdd075223365a4447f95c/docs/delivery/fe-08-qa-report.md) records 579 passing automated tests; [merged develop Backend CI](https://github.com/AMER240/farm-management-system/actions/runs/49860211487) passed. No tests or diagram rendering were rerun for this documentation change.
