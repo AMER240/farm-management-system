@@ -1,7 +1,7 @@
 # UML Class Diagrams
 
 > Status: reviewed backend source baseline; owner review pending.
-> Source: develop at [b48ba63](https://github.com/AMER240/farm-management-system/tree/b48ba638b041b71eb27b6f9ecc021cc55b4153d3/backend/src), 2026-12-15.
+> Source: develop at [c378744](https://github.com/AMER240/farm-management-system/tree/c378744bb3bcdbbb8d0fdd075223365a4447f95c/backend/src), 2026-12-16.
 > Related: [System Analysis #27](https://github.com/AMER240/farm-management-system/pull/27), [Architecture #35](https://github.com/AMER240/farm-management-system/pull/35), [Database ERD #36](https://github.com/AMER240/farm-management-system/pull/36), [Use cases #37](https://github.com/AMER240/farm-management-system/pull/37). All referenced drafts are separate from this change.
 
 ## 1. Scope and diagram index
@@ -89,6 +89,13 @@ All source paths below are relative to backend/src.
 
 ## 6. Verification and limitations
 
-Reviewed source declarations on the pinned develop commit, including the domain classes, application services, repositories and selected guards. Diagrams are selected implementation views, not exhaustive reverse-engineered signatures. They do not prove runtime object ownership, performance, correctness or full SOLID compliance. No application code was changed, no tests were executed, and no diagrams were visually rendered in this change. Verify rendered layout, reconcile FE-08 or future backend changes and review alongside design-pattern documentation before final submission.
+Reviewed source declarations on the pinned develop commit, including the domain classes, application services, repositories and selected guards. Diagrams are selected implementation views, not exhaustive reverse-engineered signatures. They do not prove runtime object ownership, performance, correctness or full SOLID compliance. No application code was changed, no tests were executed, and no diagrams were visually rendered in this change. Verify rendered layout and reconcile future backend changes and review alongside design-pattern documentation before final submission.
 
 For full database fields and relationships, use the ERD. For actors and goals, use the use-case catalogue. For interactions, refer to sequence diagrams once prepared.
+
+### FE-08 task implementation refinement
+
+TasksRepository.withLockedTask<T>(id, work) replaces updateStatusIf. Its callback receives the current Task (or null) and a Prisma.TransactionClient. update accepts an optional transaction client; createComment requires the transaction client. TasksService checks ownership and status inside the locked callback. Existing strategy and repository relationships remain unchanged.
+
+
+FE-08 evidence: [QA report](https://github.com/AMER240/farm-management-system/blob/c378744bb3bcdbbb8d0fdd075223365a4447f95c/docs/delivery/fe-08-qa-report.md) records 579 passing automated tests; [merged develop Backend CI](https://github.com/AMER240/farm-management-system/actions/runs/49860211487) passed. No tests or diagram rendering were rerun for this documentation change.
