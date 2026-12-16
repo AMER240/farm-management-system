@@ -1,7 +1,7 @@
 # Database Design
 
-> Status: Reviewed implementation baseline, pending academic review and FE-08 acceptance.
-> Source: develop at b48ba638b041b71eb27b6f9ecc021cc55b4153d3 (2026-12-15).
+> Status: Reviewed implementation baseline, pending academic review; FE-08 merged.
+> Source: develop at c378744bb3bcdbbb8d0fdd075223365a4447f95c (2026-12-16).
 > Database: PostgreSQL; ORM: Prisma. One farm per installation.
 > Companion: [Entity Relationship Diagram](../diagrams/erd/er-diagram.md).
 > Requirements: [revised System Analysis, PR #27](https://github.com/AMER240/farm-management-system/pull/27); [architecture PR #35](https://github.com/AMER240/farm-management-system/pull/35). Both pending review.
@@ -136,10 +136,10 @@ HealthRecord has a composite (animalId, recordDate) index, but no standalone arc
 | Field planting | Partial unique index; field lock; crop type shared lock | Archive eligibility, date ordering, one active cycle, conflict responses |
 | Harvest | Positive quantity CHECK, FK, transaction | Date bounds, first harvest closes cycle, block cancelled or superseded cycle |
 | Inventory movement | Item lock, conditional balance update, CHECKs and transaction | Positive amount, unit precision, archive checks, immutable ledger; correction by inverse movement |
-| Task state | Conditional status update, FK | Role-specific transitions, ownership, active assignee, completion time and overdue semantics |
+| Task state | Task row lock inside transaction, FK | Role-specific transitions, ownership, active assignee, completion time and overdue semantics |
 | Account changes | Unique email and transaction | Prevent last active admin deactivation/demotion |
 
-SQL does not independently enforce all application invariants: e.g. species/product compatibility across tables, whole-piece inventory quantities, immutable movement history, archived-parent write restrictions, task ownership and lifecycle transitions. Avoid presenting those as CHECK constraints. Shared row locks serialize animal history and archive-related operations where the reviewed services use them. Inventory balance and ledger insertion commit or roll back together. Task status compare-and-set protects against competing status changes; concurrent reassignment/worker mutation remains a verification item.
+SQL does not independently enforce all application invariants: e.g. species/product compatibility across tables, whole-piece inventory quantities, immutable movement history, archived-parent write restrictions, task ownership and lifecycle transitions. Avoid presenting those as CHECK constraints. Shared row locks serialize animal history and archive-related operations where the reviewed services use them. Inventory balance and ledger insertion commit or roll back together. Task status and comment writes lock the Task row in a transaction, then validate current ownership and transition (status only), and mutate within that transaction. Reassignment updates serialize on the same row.
 
 ## 7. Archiving and retention (BE-10)
 
@@ -184,8 +184,11 @@ Passwords and connection credentials are not part of the ERD beyond passwordHash
 Excluded: Farm tenancy, warehouses, automatic harvest/production stock additions, sales/accounting, images, field subdivisions and recent activity log.
 
 - Static source review: all 12 models, 11 FK relations, enums, four migration files and constraint/index definitions inspected.
-- Pending: actual PostgreSQL introspection/migration run and integrated FE-08 browser acceptance; no fresh tests or performance benchmark run here.
-- Known verification items remain: combined archive/low-stock list filtering and concurrent reassignment versus worker mutation (see PR #27).
+- FE-08 reports successful PostgreSQL migrations, seed idempotency, 124 integration tests and real API checks. No fresh performance benchmark or introspection was run here.
+- Combined archive/low-stock filtering and concurrent reassignment versus worker mutation were reproduced, fixed and regression-tested. No Prisma schema or migration change was required.
 - Update the ERD when schema/migrations change; update rule descriptions when accepted application behavior changes.
 
-Sources: [schema.prisma](https://github.com/AMER240/farm-management-system/blob/b48ba638b041b71eb27b6f9ecc021cc55b4153d3/backend/prisma/schema.prisma), [SQL migrations](https://github.com/AMER240/farm-management-system/tree/b48ba638b041b71eb27b6f9ecc021cc55b4153d3/backend/prisma/migrations), [API archiving](../api/archiving.md), [API reports](../api/reports.md), [backend CI](../../.github/workflows/backend-ci.yml).
+Sources: [schema.prisma](https://github.com/AMER240/farm-management-system/blob/c378744bb3bcdbbb8d0fdd075223365a4447f95c/backend/prisma/schema.prisma), [SQL migrations](https://github.com/AMER240/farm-management-system/tree/c378744bb3bcdbbb8d0fdd075223365a4447f95c/backend/prisma/migrations), [API archiving](../api/archiving.md), [API reports](../api/reports.md), [backend CI](../../.github/workflows/backend-ci.yml).
+
+
+Evidence: [FE-08 QA report](https://github.com/AMER240/farm-management-system/blob/c378744bb3bcdbbb8d0fdd075223365a4447f95c/docs/delivery/fe-08-qa-report.md); [merged develop CI](https://github.com/AMER240/farm-management-system/actions/runs/49860211487).
