@@ -1,7 +1,7 @@
 # Design Patterns — Implementation Evidence
 
 > Status: reviewed source baseline; pending owner review.
-> Source: develop at b48ba638b041b71eb27b6f9ecc021cc55b4153d3, 2026-12-15.
+> Source: develop at c378744bb3bcdbbb8d0fdd075223365a4447f95c, 2026-12-16.
 > Companion: [OOP and SOLID assessment](../architecture/oop-solid.md).
 > Related drafts: [Architecture #35](https://github.com/AMER240/farm-management-system/pull/35), [Class diagrams #38](https://github.com/AMER240/farm-management-system/pull/38).
 
@@ -216,6 +216,9 @@ Nest constructs providers and injects constructor dependencies; useClass, useExi
 - Explain concrete problem, participants, call site, alternative and cost for each.
 - Do not claim Observer, State, Abstract Factory, Builder, Facade or other GoF patterns without actual evidence. Enum transition tables are not the State pattern.
 - Test files are inspected evidence, not a fresh passing test run. PlantUML snippets are source diagrams and have not been visually rendered here; detailed editable diagrams are in PR #38.
-- No new pattern or refactoring is introduced by this documentation. FE-08 and known verification items remain pending.
+- No new pattern or refactoring is introduced by this documentation. FE-08 is merged; both known concurrency/filter findings were reproduced and fixed. Task repository locking now protects status and comment mutations while keeping role strategies and access policies separate.
 
 See the [OOP and SOLID assessment](../architecture/oop-solid.md) for strengths, limitations and prioritization.
+
+
+FE-08 evidence: [QA report](https://github.com/AMER240/farm-management-system/blob/c378744bb3bcdbbb8d0fdd075223365a4447f95c/docs/delivery/fe-08-qa-report.md) records 579 passing automated tests; [merged develop Backend CI](https://github.com/AMER240/farm-management-system/actions/runs/49860211487) passed. No tests or diagram rendering were rerun for this documentation change.
