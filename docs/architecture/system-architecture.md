@@ -204,13 +204,13 @@ One Prisma schema and SQL migrations define the relational model. PostgreSQL enf
 
 | Invariant | Mechanism |
 |---|---|
-| One active planting per field | PlantingPolicy + partial unique index + field lock |
+| One active planting per field | PlantingsService checks for an active cycle under a field lock. A partial unique index enforces the limit. |
 | Historical relations | Restrictive foreign keys and archive state; no physical deletion of core records |
 | Stock movement and balance | One transaction, locked item, conditional decrement, immutable ledger |
-| Animal lifecycle and record dates | Shared animal row lock and application policy |
+| Animal lifecycle and record dates | Animal row locked FOR UPDATE and application policy |
 | Archive versus new operations | Locks and archive checks for relevant resources |
 | Task transition consistency | Role strategy, task row lock and ownership check inside transaction |
-| Last active administrator | User repository transaction and active-admin rule |
+| Last active administrator | UsersRepository locks the User table in SHARE ROW EXCLUSIVE mode before checking the active-admin count and updating the account |
 
 Archive/restore in BE-10 uses archivedAt for HealthRecord, Field, CropType and InventoryItem; animal archiving instead uses terminal SOLD/DECEASED status. Production corrections may delete a record as agreed in D-02. Harvests and production do not create stock movements automatically.
 
@@ -222,7 +222,7 @@ main.ts composes NestExpressApplication and calls app.setup.ts. configureApp set
 
 JwtAuthGuard verifies JWT and fetches current active user and role; RolesGuard enforces controller/handler metadata. AuthController login is public and rate-limited by LoginThrottlerGuard. AuthService hashes/verifies credentials and supports legacy password upgrade; current passwords use Argon2id according to backend implementation documentation. TaskAccessPolicy restricts worker task access by ownership. DTO validation, domain checks and database constraints complement each other.
 
-Secrets and environment configuration are validated at startup. JWT signing secret and demo password belong in environment configuration. Production TLS, proxy setup, backup and operational hardening are deployment concerns, not verified deployed infrastructure.
+The API validates settings such as `JWT_SECRET`, `DATABASE_URL` and `TRUST_PROXY` at startup. The seed script separately requires `SEED_DEMO_PASSWORD`. Production TLS, proxy setup, backup and operational hardening are deployment concerns, not verified deployed infrastructure.
 
 ## 10. Deployment and verification view
 
@@ -237,7 +237,7 @@ flowchart LR
     N --> D
 ```
 
-Local development uses separate Node.js applications and a PostgreSQL Compose service with persistent volume, localhost binding and health check. Compose currently provisions the database only; it is not a complete containerized production deployment. Backend uses DATABASE_URL, JWT_SECRET, PORT and CORS_ORIGIN; frontend uses NEXT_PUBLIC_API_URL. Seed accounts and data support demonstration. See backend/README.md and frontend/README.md for commands, updated in FE-08.
+Local development uses separate Node.js applications and a PostgreSQL Compose service with persistent volume, localhost binding and health check. Compose currently provisions the database only; it is not a complete containerized production deployment. Backend uses DATABASE_URL, JWT_SECRET, PORT and CORS_ORIGIN; frontend uses NEXT_PUBLIC_API_URL. Seed accounts and data support demonstration. See backend/README.md and frontend/README.md for commands. FE-08 updated the root and frontend guides.
 
 Backend CI (.github/workflows/backend-ci.yml) configures PostgreSQL, dependency installation, Prisma validation/generation, lint/build, unit tests, migrations, repeated seed checks, API smoke and integration tests. FE-08 was merged in PR #42 and issue #17 closed. The QA report records 260 backend unit, 124 PostgreSQL integration and 195 frontend tests passing (579 total) at feature head 8606c8d; Backend CI passed on both that head and merged develop c378744 (run 49860211487). Real API and Chromium checks were reported; not every CRUD path was exercised in the browser, and cross-browser, physical-device, comprehensive accessibility and load testing were not performed. No tests were rerun during this documentation update. No dedicated frontend CI workflow or production hosting is claimed.
 
@@ -253,7 +253,9 @@ Backend CI (.github/workflows/backend-ci.yml) configures PostgreSQL, dependency 
 | Usability | Shared UI, Turkish labels, role-aware navigation | Real API and simulated mobile checks reported; broader accessibility review remains |
 | Simplicity | One backend, one relational store | Shared deployment and database failure domain |
 
-FE-08 resolves combined archive/lowStock filtering and task reassignment races. TasksRepository.withLockedTask opens a transaction and selects the task FOR UPDATE; TasksService checks current ownership and transition rules before updating status or inserting a comment in that transaction. The row lock serializes these writes with reassignment. The scope does not require distributed architecture, CQRS, event sourcing or universal abstraction.
+The production build rewrites `/ui-kit` before page rendering to return HTTP 404. Planting details require an explicitly active field before offering harvest creation. A failed field request leaves history accessible with a retry action.
+
+FE-08 resolves combined archive/lowStock filtering and task reassignment races. TasksRepository.withLockedTask opens a transaction and selects the task FOR UPDATE; TasksService checks access against the locked row before either write. Only status changes also require a valid transition. The row lock serializes these writes with reassignment. The scope does not require distributed architecture, CQRS, event sourcing or universal abstraction.
 
 ## 12. Traceability and follow-up
 

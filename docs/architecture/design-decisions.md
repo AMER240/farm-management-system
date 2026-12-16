@@ -103,7 +103,7 @@
 
 ### FE-08 implementation refinement
 
-Task mutations now use TasksRepository.withLockedTask (transaction and SELECT FOR UPDATE), checking current ownership and transition inside the transaction before writing status or comments. Low-stock lists use the same active-only predicate as alerts. These are consistency refinements within ADR-04/05, not new architectural styles.
+Status updates and comment inserts use `TasksRepository.withLockedTask` to read the current row with `SELECT FOR UPDATE` and check ownership before writing in the same transaction. Only status changes apply a transition policy. Reassignment uses an ordinary update that must acquire a conflicting row lock. Low-stock lists and alerts share the active-only predicate. These refinements implement ADR-04 and ADR-05.
 
 ## Review status
 
