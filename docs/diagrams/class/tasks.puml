@@ -21,11 +21,11 @@ class TasksRepository {
   + findById(id)
   + findPlain(id)
   + create(data)
-  + update(id, data)
-  + updateStatusIf(...)
+  + update(id, data, db?)
+  + withLockedTask<T>(id, work)
   + findUser(id)
   + findComments(taskId, skip, take)
-  + createComment(data)
+  + createComment(data, tx)
 }
 interface TaskTransitionStrategy {
   + allowedTargets(from : TaskStatus) : TaskStatus[]
