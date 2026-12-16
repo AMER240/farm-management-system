@@ -1,0 +1,106 @@
+@startuml
+title Fields, crops and planting / harvest
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+hide empty members
+class FieldsController
+class CropTypesController
+class PlantingsController
+class FieldsService {
+  - prisma : PrismaService
+  - fields : FieldsRepository
+  - plantings : PlantingsRepository
+  + list(query)
+  + get(id)
+  + create(dto)
+  + update(id, dto)
+  + archive(id)
+  + restore(id)
+}
+class CropTypesService {
+  - prisma : PrismaService
+  - cropTypes : CropTypesRepository
+  + list(query)
+  + get(id)
+  + create(dto)
+  + update(id, dto)
+  + archive(id)
+  + restore(id)
+  - setArchived(id, archive)
+}
+class PlantingsService {
+  - prisma : PrismaService
+  - plantings : PlantingsRepository
+  - fields : FieldsRepository
+  - cropTypes : CropTypesRepository
+  + list(query)
+  + get(id)
+  + create(dto)
+  + update(id, dto)
+  + listHarvests(...)
+  + createHarvest(...)
+  - lockPlanting(tx, id)
+}
+class FieldsRepository {
+  + findMany(...)
+  + findById(...)
+  + create(data)
+  + update(id, data)
+  + lockForUpdate(tx, id)
+  + setArchivedAt(...)
+}
+class CropTypesRepository {
+  + findMany(...)
+  + findById(id, db)
+  + lock(...)
+  + setArchivedAt(...)
+  + create(data)
+  + update(id, data)
+}
+class PlantingsRepository {
+  + findMany(...)
+  + findById(...)
+  + findPlain(id, db)
+  + harvestTotals(plantingIds)
+  + findActiveOnField(tx, fieldId, excludeId?)
+  + previousCycleBound(...)
+  + hasNextPlanting(tx, planting)
+  + create(tx, data)
+  + update(tx, id, data)
+  + createHarvest(...)
+  + findHarvests(plantingId, skip, take)
+}
+class PlantingPolicy {
+  {static} + resolveExpectedHarvestDate(...)
+  {static} + assertExpectedNotBeforePlanting(plantingDate, expected)
+  {static} + assertStartsAfterPreviousCycle(plantingDate, previousCycleBound)
+  {static} + assertStatusTransition(from, to)
+  {static} + assertEditable(status, changesOtherThanNotes)
+  {static} + assertHarvestDate(harvestDate, plantingDate, today)
+  {static} + assertCanRecordHarvest(status, hasNextPlanting)
+  {static} + assertFieldCanBeArchived(hasActivePlanting)
+  {static} + statusAfterHarvest() : PlantingStatus
+}
+class ArchivePolicy {
+  {static} + assertActive(archivedAt, what)
+}
+class PrismaService <<infrastructure>>
+FieldsController --> FieldsService
+CropTypesController --> CropTypesService
+PlantingsController --> PlantingsService
+FieldsService --> FieldsRepository
+FieldsService --> PlantingsRepository
+FieldsService --> PrismaService
+FieldsService ..> PlantingPolicy
+CropTypesService --> CropTypesRepository
+CropTypesService --> PrismaService
+PlantingsService --> PlantingsRepository
+PlantingsService --> FieldsRepository
+PlantingsService --> CropTypesRepository
+PlantingsService --> PrismaService
+PlantingsService ..> PlantingPolicy
+PlantingsService ..> ArchivePolicy
+FieldsRepository --> PrismaService
+CropTypesRepository --> PrismaService
+PlantingsRepository --> PrismaService
+@enduml
