@@ -65,7 +65,7 @@ The registry selects by ProductType. MILK uses LITER and supports COW/SHEEP/GOAT
 ```plantuml
 @startuml
 interface TaskTransitionStrategy {
-  + allowedTargets(from : TaskStatus) : TaskStatus[]
+  + allowedTargets(from : TaskStatus) : readonly TaskStatus[]
 }
 class WorkerTransitionStrategy
 class ManagerTransitionStrategy
@@ -215,10 +215,10 @@ Nest constructs providers and injects constructor dependencies; useClass, useExi
 - Lead with production Strategy + Template Method, then task Strategy and repository/ports evidence.
 - Explain concrete problem, participants, call site, alternative and cost for each.
 - Do not claim Observer, State, Abstract Factory, Builder, Facade or other GoF patterns without actual evidence. Enum transition tables are not the State pattern.
-- Test files are inspected evidence, not a fresh passing test run. PlantUML snippets are source diagrams and have not been visually rendered here; detailed editable diagrams are in PR #38.
+- Test files are inspected evidence, not a fresh passing test run. All five PlantUML examples rendered locally to SVG. PR #38 contains detailed class views.
 - No new pattern or refactoring is introduced by this documentation. FE-08 is merged; both known concurrency/filter findings were reproduced and fixed. Task repository locking now protects status and comment mutations while keeping role strategies and access policies separate.
 
 See the [OOP and SOLID assessment](../architecture/oop-solid.md) for strengths, limitations and prioritization.
 
 
-FE-08 evidence: [QA report](https://github.com/AMER240/farm-management-system/blob/c378744bb3bcdbbb8d0fdd075223365a4447f95c/docs/delivery/fe-08-qa-report.md) records 579 passing automated tests; [merged develop Backend CI](https://github.com/AMER240/farm-management-system/actions/runs/49860211487) passed. No tests or diagram rendering were rerun for this documentation change.
+FE-08 evidence: [QA report](https://github.com/AMER240/farm-management-system/blob/c378744bb3bcdbbb8d0fdd075223365a4447f95c/docs/delivery/fe-08-qa-report.md) records 579 passing automated tests at feature commit `8606c8d`; [merged develop Backend CI](https://github.com/AMER240/farm-management-system/actions/runs/49860211487) passed. The documentation audit did not rerun application tests.

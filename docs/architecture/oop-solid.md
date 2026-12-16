@@ -76,7 +76,7 @@ Do not introduce late architectural refactors solely to make the SOLID table loo
 ## 5. Test evidence and presentation
 
 - Production strategy unit tests: units, species, integer eggs, decimal aggregation, lookup and polymorphism.
-- Task service tests: role transitions, ownership, comments and locked status transitions and reassignment regression cases.
+- Task service unit tests cover transitions, ownership and comments with a mocked repository. The PostgreSQL reassignment regressions are in `backend/test/workflows.int-spec.ts` and verify both 403 responses and unchanged task data.
 - Report service tests: empty/fake sources, grouping and employee task totals.
 - Animal domain/repository and crop/inventory service tests: business rules and archive/transaction behavior.
 - Backend integration suites in backend/test and backend-ci.yml provide intended database-backed verification; no fresh results are claimed here.
@@ -86,4 +86,4 @@ For defense, show a real source excerpt, describe which change is isolated, and 
 Source: [reviewed backend](https://github.com/AMER240/farm-management-system/tree/c378744bb3bcdbbb8d0fdd075223365a4447f95c/backend/src).
 
 
-FE-08 evidence: [QA report](https://github.com/AMER240/farm-management-system/blob/c378744bb3bcdbbb8d0fdd075223365a4447f95c/docs/delivery/fe-08-qa-report.md) records 579 passing automated tests; [merged develop Backend CI](https://github.com/AMER240/farm-management-system/actions/runs/49860211487) passed. No tests or diagram rendering were rerun for this documentation change.
+FE-08 evidence: [QA report](https://github.com/AMER240/farm-management-system/blob/c378744bb3bcdbbb8d0fdd075223365a4447f95c/docs/delivery/fe-08-qa-report.md) records 579 passing automated tests at feature commit `8606c8d`; [merged develop Backend CI](https://github.com/AMER240/farm-management-system/actions/runs/49860211487) passed. The documentation audit did not rerun application tests.
