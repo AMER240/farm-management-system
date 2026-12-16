@@ -1,7 +1,7 @@
 # Architectural Design Decisions
 
 > Status: Proposed acceptance of implemented architecture. These records explain the reviewed code; they are not claims of historical team deliberation.
-> Evidence baseline: develop b48ba638b041b71eb27b6f9ecc021cc55b4153d3 (2026-12-15).
+> Evidence baseline: develop c378744bb3bcdbbb8d0fdd075223365a4447f95c (2026-12-16).
 > Requirements reference: PR #27 (revised baseline, pending review).
 > Companion: [System Architecture](system-architecture.md).
 
@@ -43,7 +43,7 @@
 
 ## ADR-04 — Relational persistence and transactional consistency
 
-**Context:** Foreign-key relationships, concurrent stock/planting writes and historical records.
+**Context:** Foreign-key relationships, concurrent stock/planting writes, task reassignment and historical records.
 
 **Decision reflected in code:** PostgreSQL plus Prisma, schema migrations, database constraints, transactions and targeted row locks. Store quantities as decimals; expose units explicitly.
 
@@ -61,7 +61,7 @@
 
 **Alternatives:** Physical deletion of core records (history loss); generic archive/restore for every model (ignores different business semantics).
 
-**Consequences:** Historical relationships remain accessible; lists/alerts and new operations must respect archival state. Unique catalogue names remain reserved. Additional UI filters and actions are pending FE-08.
+**Consequences:** Historical relationships remain accessible; lists/alerts and new operations must respect archival state. Unique catalogue names remain reserved. UI filters and actions were implemented in merged FE-08.
 
 **Evidence:** backend/prisma/schema.prisma; animals/domain/animal.ts; common/archive/archive.ts; docs/api/archiving.md; PR #32; requirements D-01/D-02. Supports FR-02–08 and NFR-02.
 
@@ -97,10 +97,17 @@
 
 **Alternatives:** Server-rendered templates in NestJS (simpler single app, less aligned with selected frontend); separate micro-frontends (unnecessary coordination).
 
-**Consequences:** Shared UI and API error handling; duplicated client/server type definitions need integration checks. Mock success does not prove actual API compatibility. FE-08 owns seeded real API testing and browser acceptance.
+**Consequences:** Shared UI and API error handling; duplicated client/server type definitions need integration checks. Mock success does not prove actual API compatibility. FE-08 reports seeded real API and Chromium verification; limitations remain documented.
 
 **Evidence:** frontend/src/app/layout.tsx, app/(app)/layout.tsx, lib/api/client.ts, lib/api/use-api-query.ts, lib/auth/session.tsx. Supports NFR-04/05.
+
+### FE-08 implementation refinement
+
+Task mutations now use TasksRepository.withLockedTask (transaction and SELECT FOR UPDATE), checking current ownership and transition inside the transaction before writing status or comments. Low-stock lists use the same active-only predicate as alerts. These are consistency refinements within ADR-04/05, not new architectural styles.
 
 ## Review status
 
 Decisions above describe and justify existing implementation, pending academic/owner review. No source changes, deployment changes or new functional scope are authorized by this document. Known limitations and verification items are listed in System Architecture and System Analysis. Revisit decisions only when verified requirements, implementation or evidence change.
+
+
+Evidence: [FE-08 QA report](https://github.com/AMER240/farm-management-system/blob/c378744bb3bcdbbb8d0fdd075223365a4447f95c/docs/delivery/fe-08-qa-report.md); [merged develop CI](https://github.com/AMER240/farm-management-system/actions/runs/49860211487).
