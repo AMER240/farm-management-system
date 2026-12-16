@@ -1,0 +1,37 @@
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+title Livestock use cases
+actor "Farm User" as FarmUser <<abstract>>
+actor "MANAGER" as Manager
+actor "ADMIN" as Admin
+actor "WORKER" as Worker
+FarmUser <|-- Manager
+FarmUser <|-- Worker
+Manager <|-- Admin
+rectangle "Farm Management System" {
+  package "Livestock" {
+    usecase "View animals\nUC-07" as UC07
+    usecase "Register animal\nUC-08" as UC08
+    usecase "Edit animal or change status\nUC-09" as UC09
+    usecase "View health history\nUC-10" as UC10
+    usecase "Record or correct health event\nUC-11" as UC11
+    usecase "Archive health record\nUC-12" as UC12
+    usecase "Restore health record\nUC-13" as UC13
+    usecase "View production records and animal totals\nUC-14" as UC14
+    usecase "Record or correct production\nUC-15" as UC15
+    usecase "Delete erroneous production record\nUC-16" as UC16
+  }
+}
+FarmUser -- UC07
+Manager -- UC08
+Manager -- UC09
+FarmUser -- UC10
+Manager -- UC11
+Manager -- UC12
+Manager -- UC13
+FarmUser -- UC14
+Manager -- UC15
+Manager -- UC16
+@enduml

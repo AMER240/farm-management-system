@@ -1,0 +1,59 @@
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+title Access, tasks and reporting
+actor "Farm User" as FarmUser <<abstract>>
+actor "MANAGER" as Manager
+actor "ADMIN" as Admin
+actor "WORKER" as Worker
+FarmUser <|-- Manager
+FarmUser <|-- Worker
+Manager <|-- Admin
+rectangle "Farm Management System" {
+  package "Common access" {
+    usecase "Sign in\nUC-01" as UC01
+    usecase "View own profile\nUC-02" as UC02
+  }
+  package "User administration" {
+    usecase "View user accounts\nUC-03" as UC03
+    usecase "Create user account\nUC-04" as UC04
+    usecase "Edit account or role\nUC-05" as UC05
+    usecase "Deactivate or reactivate account\nUC-06" as UC06
+  }
+  package "Employee tasks" {
+    usecase "View own assigned tasks\nUC-29" as UC29
+    usecase "Advance own task status\nUC-30" as UC30
+    usecase "View or add own task comments\nUC-31" as UC31
+    usecase "View all tasks\nUC-32" as UC32
+    usecase "Create and assign task\nUC-33" as UC33
+    usecase "Edit task including reassignment\nUC-34" as UC34
+    usecase "Advance or reopen any task\nUC-35" as UC35
+    usecase "View or add comments on any task\nUC-36" as UC36
+    usecase "Look up active assignees\nUC-37" as UC37
+  }
+  package "Dashboard and reports" {
+    usecase "View dashboard summary\nUC-38" as UC38
+    usecase "View production and harvest reports\nUC-39" as UC39
+    usecase "View employee task report\nUC-40" as UC40
+  }
+}
+FarmUser -- UC01
+FarmUser -- UC02
+Admin -- UC03
+Admin -- UC04
+Admin -- UC05
+Admin -- UC06
+Worker -- UC29
+Worker -- UC30
+Worker -- UC31
+Manager -- UC32
+Manager -- UC33
+Manager -- UC34
+Manager -- UC35
+Manager -- UC36
+Manager -- UC37
+Manager -- UC38
+Manager -- UC39
+Manager -- UC40
+@enduml
