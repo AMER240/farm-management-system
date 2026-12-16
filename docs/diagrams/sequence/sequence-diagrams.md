@@ -1,7 +1,7 @@
 # UML Sequence Diagrams
 
-> Status: reviewed implementation baseline, pending owner review and FE-08 acceptance.
-> Source: develop at [b48ba63](https://github.com/AMER240/farm-management-system/tree/b48ba638b041b71eb27b6f9ecc021cc55b4153d3/backend/src), 2026-12-15.
+> Status: reviewed implementation baseline, pending owner review; FE-08 merged.
+> Source: develop at [c378744](https://github.com/AMER240/farm-management-system/tree/c378744bb3bcdbbb8d0fdd075223365a4447f95c/backend/src), 2026-12-16.
 > Related drafts: [Requirements #27](https://github.com/AMER240/farm-management-system/pull/27), [Architecture #35](https://github.com/AMER240/farm-management-system/pull/35), [Use Cases #37](https://github.com/AMER240/farm-management-system/pull/37), [Classes #38](https://github.com/AMER240/farm-management-system/pull/38), [Patterns #39](https://github.com/AMER240/farm-management-system/pull/39).
 
 ## 1. Scope and notation
@@ -393,7 +393,7 @@ sequenceDiagram
 
 The item lock also serializes unit changes and archive/restore. Positive quantity is validated in the request and DB; StockPolicy specifically validates whole PIECE quantities. The creator is taken from authenticated user context, not from a client-supplied creator ID.
 
-## 9. SD-08 — Change task status
+## 9. SD-08 — Change task status and add comment
 
 ```mermaid
 sequenceDiagram
@@ -406,49 +406,90 @@ sequenceDiagram
     participant P as TaskTransitionPolicy
     participant T as TaskTransitionStrategy
     participant DB as PostgreSQL
-    U->>C: PATCH /tasks/:id/status (authorized, validated)
+    U->>C: PATCH /tasks/:id/status
     C->>S: updateStatus(id, dto, user)
-    S->>S: getAccessible(id, user)
-    S->>R: findPlain(id)
-    R->>DB: SELECT Task
-    R-->>S: Task or null
+    S->>R: withLockedTask(id, callback)
+    R->>DB: BEGIN; SELECT Task FOR UPDATE
+    DB-->>R: Current task or null
+    R->>S: Invoke callback(task, tx)
     alt Missing task
-        S-->>U: 404
+        S-->>R: NotFoundException
+        R->>DB: ROLLBACK
+        C-->>U: 404
     else Task exists
         S->>A: assertCanAccess(task, user)
-        alt Worker not assigned to task
-            S-->>U: 403
-        else Access allowed
+        alt Worker no longer assigned
+            A-->>S: ForbiddenException
+            S-->>R: Propagate exception
+            R->>DB: ROLLBACK
+            C-->>U: 403
+        else Authorized
             S->>P: assertTransition(role, current.status, target)
             opt Target differs from current status
                 P->>P: forRole(role)
                 P->>T: allowedTargets(current.status)
                 T-->>P: Allowed targets
             end
-            alt Repeated or invalid transition
+            alt Invalid or repeated transition
                 P-->>S: ConflictException
-                S-->>U: 409
-            else Allowed
-                S->>R: updateStatusIf(id, expectedStatus, data)
-                R->>DB: Conditional UPDATE by id and status
-                R-->>S: Updated one row?
-                alt No row updated
-                    S-->>U: 409 reload and retry
-                else Updated
-                    S->>S: get(id, user)
-                    S->>R: findById(id)
-                    R-->>S: Current task with refs
-                    S->>A: assertCanAccess(task, user)
-                    S->>S: toTaskResponse
-                    S-->>C: DTO
-                    C-->>U: 200
-                end
+                S-->>R: Propagate exception
+                R->>DB: ROLLBACK
+                C-->>U: 409
+            else Valid
+                S->>R: update(id, data, tx)
+                R->>DB: UPDATE Task within transaction
+                DB-->>R: Updated task with refs
+                R-->>S: Updated task
+                S->>S: toTaskResponse
+                S-->>R: Callback DTO
+                R->>DB: COMMIT
+                R-->>S: DTO
+                S-->>C: DTO
+                C-->>U: 200
             end
         end
     end
 ```
 
-DONE sets completedAt; other states clear it. No encompassing transaction or assignee predicate is shown because the conditional write checks only id and previous status. Concurrent reassignment can affect ownership after the first check; the final get rechecks access and may fail after a successful write. This remains a verification item, not a claim that all ownership races are prevented.
+DONE sets completedAt; other states clear it. The transaction locks the current task before checking ownership and transition. Competing reassignment and status writes serialize on the same row; a former assignee is rejected before mutation if reassignment committed first. Unexpected write failures roll back. The previous conditional status update is no longer used.
+
+```mermaid
+sequenceDiagram
+    actor U as Farm user
+    participant C as TasksController
+    participant S as TasksService
+    participant R as TasksRepository
+    participant A as TaskAccessPolicy
+    participant DB as PostgreSQL
+    U->>C: POST /tasks/:id/comments
+    C->>S: addComment(id, dto, user)
+    S->>R: withLockedTask(id, callback)
+    R->>DB: BEGIN; SELECT Task FOR UPDATE
+    R->>S: Invoke callback(task, tx)
+    alt Missing task
+        S-->>R: NotFoundException
+        R->>DB: ROLLBACK
+        C-->>U: 404
+    else Task exists
+        S->>A: assertCanAccess(task, user)
+        alt Forbidden
+            S-->>R: Propagate ForbiddenException
+            R->>DB: ROLLBACK
+            C-->>U: 403
+        else Authorized
+            S->>R: createComment(data, tx)
+            R->>DB: INSERT TaskComment
+            R-->>S: Comment with user ref
+            S-->>R: Mapped comment DTO
+            R->>DB: COMMIT
+            R-->>S: DTO
+            S-->>C: DTO
+            C-->>U: 201
+        end
+    end
+```
+
+The same row lock protects comment insertion against concurrent reassignment. PostgreSQL regression cases in FE-08 verify both former-assignee mutation paths return 403 without unauthorized changes. These diagrams summarize exception propagation through NestJS rather than direct service-to-client communication.
 
 ## 10. SD-09 — Archive or restore health record
 
@@ -567,7 +608,7 @@ sequenceDiagram
     C-->>U: 200
 ```
 
-All active users (including zero tasks) and inactive users with assigned tasks are included. No date range is applied. Overdue means open and due before today UTC. Empty results return zero totals. FE-08 UI acceptance remains pending.
+All active users (including zero tasks) and inactive users with assigned tasks are included. No date range is applied. Overdue means open and due before today UTC. Empty results return zero totals. FE-08 reports real API and browser verification of this report.
 
 ## 13. Source evidence and review
 
@@ -584,3 +625,6 @@ All active users (including zero tasks) and inactive users with assigned tasks a
 | SD-10/11 | reports/reports.controller.ts, reports.service.ts, reports.repository.ts, ports/; animals/animal-report.source.ts; production/production-report.source.ts |
 
 The selected workflows cover key security, domain polymorphism, archival, concurrency, transaction and reporting decisions. They are not exhaustive sequence diagrams for every use case. Conditional failure branches sometimes summarize sequential checks; a thrown exception aborts later calls. Unexpected database failures use framework error handling and transactional rollback where applicable, without a claimed custom error code. Review source whenever behavior changes. No application code changed, no new tests executed and no Mermaid rendering verified in this documentation task.
+
+
+FE-08 evidence: [QA report](https://github.com/AMER240/farm-management-system/blob/c378744bb3bcdbbb8d0fdd075223365a4447f95c/docs/delivery/fe-08-qa-report.md) records 579 passing automated tests; [merged develop Backend CI](https://github.com/AMER240/farm-management-system/actions/runs/49860211487) passed. No tests or diagram rendering were rerun for this documentation change.
