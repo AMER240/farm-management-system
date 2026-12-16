@@ -1,7 +1,7 @@
 # Database Entity Relationship Diagram (ERD)
 
 > Status: Reviewed schema baseline, pending owner review.
-> Source: [Prisma schema at develop b48ba63](https://github.com/AMER240/farm-management-system/blob/b48ba638b041b71eb27b6f9ecc021cc55b4153d3/backend/prisma/schema.prisma), 2026-12-15.
+> Source: [Prisma schema at develop c378744](https://github.com/AMER240/farm-management-system/blob/c378744bb3bcdbbb8d0fdd075223365a4447f95c/backend/prisma/schema.prisma), 2026-12-16.
 > Database: PostgreSQL; ORM: Prisma. Includes BE-10 archival migration.
 
 ## 1. Complete relationship overview
@@ -205,3 +205,5 @@ Task.createdById and Task.assignedToId are separate relationships to User, not a
 - There is no Farm, Warehouse, Report, Dashboard, separate Role table or general activity-log table.
 
 See [database design](../../architecture/database-design.md) for constraints, defaults, indexes and transaction semantics. This ERD describes source-defined structure, not a live database introspection or a UML class diagram.
+
+FE-08 did not change the Prisma schema or migrations. Task locking and low-stock filtering are application/query behavior, not new ER relationships.
