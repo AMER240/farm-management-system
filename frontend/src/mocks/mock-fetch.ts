@@ -29,7 +29,7 @@ import {
 } from "./inventory";
 import * as data from "./fixtures";
 import { MockError } from "./mock-error";
-import { harvestReport, productionReport, summaryReport } from "./reports";
+import { harvestReport, productionReport, summaryReport, tasksReport } from "./reports";
 import {
   createTask,
   createTaskComment,
@@ -219,9 +219,16 @@ const routes: [method: string, path: string, handler: Handler][] = [
   ["POST", "/animals", createAnimal],
   ["GET", `/animals/${ID}`, detail(data.animals)],
   ["PATCH", `/animals/${ID}`, updateAnimal],
-  ["GET", `/animals/${ID}/health-records`, children(data.healthRecords, (r) => r.animalId)],
+  [
+    "GET",
+    `/animals/${ID}/health-records`,
+    (request) =>
+      children(filterArchived(data.healthRecords, request.query), (r) => r.animalId)(request),
+  ],
   ["POST", `/animals/${ID}/health-records`, healthWrites.create],
   ["PATCH", `/animals/${ID}/health-records/${ID}`, healthWrites.update],
+  ["POST", `/animals/${ID}/health-records/${ID}/archive`, healthWrites.archive],
+  ["POST", `/animals/${ID}/health-records/${ID}/restore`, healthWrites.restore],
   ["DELETE", `/animals/${ID}/health-records/${ID}`, healthWrites.remove],
   ["GET", `/animals/${ID}/production-records`, children(data.productionRecords, (r) => r.animalId)],
   ["POST", `/animals/${ID}/production-records`, productionWrites.create],
@@ -315,6 +322,7 @@ const routes: [method: string, path: string, handler: Handler][] = [
   ["GET", "/reports/summary", ({ query }) => summaryReport(query)],
   ["GET", "/reports/harvest", ({ query }) => harvestReport(query)],
   ["GET", "/reports/production", ({ query }) => productionReport(query)],
+  ["GET", "/reports/tasks", () => tasksReport()],
 ];
 
 function findUser(init: RequestInit): User | null {

@@ -5,8 +5,11 @@ import type {
   ReportRange,
   SeriesPoint,
   SummaryReport,
+  TaskCounts,
+  TaskReport,
 } from "@/types/reports";
 import * as data from "./fixtures";
+import { getMockTasks } from "./tasks";
 import { MockError } from "./mock-error";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -118,6 +121,37 @@ export function summaryReport(query: URLSearchParams): SummaryReport {
         DONE: taskCounts.get("DONE") ?? 0,
       },
       overdue: data.tasks.filter((t) => t.isOverdue).length,
+    },
+  };
+}
+
+/** Same counting rules as GET /reports/tasks (docs/api/reports.md). */
+export function tasksReport(): TaskReport {
+  const asOf = todayUtc();
+  const tasks = getMockTasks();
+  const countsFor = (userId: string): TaskCounts => {
+    const own = tasks.filter((task) => task.assignedTo.id === userId);
+    const open = own.filter((task) => task.status !== "DONE");
+    return {
+      totalAssigned: own.length,
+      completed: own.length - open.length,
+      open: open.length,
+      overdue: open.filter((task) => task.dueDate !== null && task.dueDate < asOf).length,
+    };
+  };
+  const employees = data.users
+    .map(({ id, name, email, role, active }) => ({ id, name, email, role, active, ...countsFor(id) }))
+    .filter((employee) => employee.active || employee.totalAssigned > 0)
+    .sort((a, b) => a.name.localeCompare(b.name, "tr"));
+  const total = (key: keyof TaskCounts) => employees.reduce((sum, e) => sum + e[key], 0);
+  return {
+    asOf,
+    employees,
+    totals: {
+      totalAssigned: total("totalAssigned"),
+      completed: total("completed"),
+      open: total("open"),
+      overdue: total("overdue"),
     },
   };
 }

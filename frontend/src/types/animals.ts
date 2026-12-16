@@ -29,6 +29,11 @@ export interface HealthRecord {
   treatment: string | null;
   recordDate: DateOnly;
   notes: string | null;
+  /** Archived records are hidden from the default list but kept (docs/api/archiving.md). */
+  isArchived: boolean;
+  archivedAt: Timestamp | null;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
 }
 
 export interface ProductionRecord {
@@ -50,5 +55,8 @@ export interface AnimalInput {
   gender: AnimalGender;
 }
 
-export type HealthRecordInput = Omit<HealthRecord, "id" | "animalId">;
+export type HealthRecordInput = Pick<
+  HealthRecord,
+  "diagnosis" | "treatment" | "recordDate" | "notes"
+>;
 export type ProductionRecordInput = Omit<ProductionRecord, "id" | "animalId">;

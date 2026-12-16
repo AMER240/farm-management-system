@@ -13,6 +13,7 @@ import { lastDays } from "@/lib/report-range";
 import type { HarvestReport, ProductionReport, ReportRange, SeriesPoint } from "@/types/reports";
 import { DailyBarChart } from "./daily-bar-chart";
 import { RangeFilter } from "./range-filter";
+import { TaskReportSection } from "./task-report";
 
 export function ReportsView() {
   const [selected, setSelected] = useState(() => lastDays(30, todayUtc()));
@@ -23,7 +24,7 @@ export function ReportsView() {
     <>
       <PageHeader
         title="Raporlar"
-        description="Seçtiğiniz dönemin günlük hasat ve üretim miktarları."
+        description="Seçtiğiniz dönemin günlük hasat ve üretim miktarları, çalışanların görev durumu."
       />
       <RangeFilter value={selected} onChange={setSelected} />
 
@@ -54,6 +55,8 @@ export function ReportsView() {
           )
         }
       </ReportSection>
+
+      <TaskReportSection />
     </>
   );
 }

@@ -156,7 +156,8 @@ export const animals: Animal[] = [
 ];
 
 export const healthRecords: HealthRecord[] = [
-  { id: uuid(11, 1), animalId: uuid(10, 2), diagnosis: "Mastitis", treatment: "Antibiyotik, 5 gün", recordDate: "2026-12-03", notes: null },
+  { id: uuid(11, 1), animalId: uuid(10, 2), diagnosis: "Mastitis", treatment: "Antibiyotik, 5 gün", recordDate: "2026-12-03", notes: null, isArchived: false, archivedAt: null, ...stamps },
+  { id: uuid(11, 2), animalId: uuid(10, 2), diagnosis: "Yanlış girilen kayıt", treatment: null, recordDate: "2026-11-20", notes: null, isArchived: true, archivedAt: "2026-11-21T08:00:00.000Z", ...stamps },
 ];
 
 export const productionRecords: ProductionRecord[] = [
