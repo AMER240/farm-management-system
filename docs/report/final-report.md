@@ -3,9 +3,9 @@
 **Ders:** Yazılım Tasarımı ve Mimarisi  
 **Proje:** Farm Management System  
 **Ekip:** 5 öğrenci | **Planlanan süre:** 8 hafta  
-**Rapor tarihi:** 15 Aralık 2026  
-**Durum:** Son teslim öncesi inceleme taslağı; FE-08 kabulü beklenmektedir.  
-**İncelenen uygulama sürümü:** develop, `b48ba638b041b71eb27b6f9ecc021cc55b4153d3`  
+**Rapor tarihi:** 16 Aralık 2026  
+**Durum:** Son teslim öncesi inceleme taslağı; geliştirme ve FE-08 tamamlandı, akademik inceleme ve final release bekleniyor.  
+**İncelenen uygulama sürümü:** develop, `c378744bb3bcdbbb8d0fdd075223365a4447f95c`  
 **Depo:** https://github.com/AMER240/farm-management-system
 
 > Üniversite, öğretim elemanı, öğrenci adları ve numaraları teslim öncesinde ekip tarafından doğrulanıp kapak sayfasına eklenmelidir. Bu rapor kaynak kodu ve doğrulanmış GitHub kayıtlarını temel alır; tamamlanmamış kabul çalışmaları başarı olarak sunulmaz.
@@ -16,7 +16,7 @@
 
 Sistem Next.js ve React tabanlı kullanıcı arayüzü, NestJS tabanlı modüler monolit sunucu, Prisma ve PostgreSQL veri katmanından oluşmaktadır. Nesne yönelimli tasarım, katmanlı mimari, Strategy ve Template Method desenleri, seçili repository sözleşmeleri ve bağımlılık enjeksiyonu ile desteklenmektedir. Tasarımda veri bütünlüğü, bakım kolaylığı ve sınırlı geliştirme süresine uygun sadelik önceliklidir.
 
-İncelenen sürümde on backend ve sekiz frontend geliştirme işinden on yedisi kapalıdır. Backend CI başarılıdır; son frontend entegrasyonu ve kullanıcı kabul çalışmaları henüz tamamlanmamıştır.
+On backend ve sekiz frontend geliştirme işinin tamamı kapalıdır (18/18). FE-08 PR #42 develop dalına birleştirildi. QA raporunda 579 otomatik testin başarılı olduğu, gerçek API ve Chromium doğrulamasının yapıldığı belirtilmiştir. Birleştirme sonrasında Backend CI da başarıyla tamamlanmıştır.
 
 **Anahtar kelimeler:** Çiftlik otomasyonu, modüler monolit, katmanlı mimari, UML, Strategy, SOLID, PostgreSQL.
 
@@ -52,7 +52,7 @@ ADMIN kullanıcı yönetimi dahil tüm yetkili işlemleri yapar. MANAGER çiftli
 | NFR-01 | Güvenlik | JWT, RBAC, DTO doğrulama, hız sınırlama |
 | NFR-02 | Veri bütünlüğü | FK, UNIQUE, CHECK, transaction ve kilitler |
 | NFR-03 | Bakım kolaylığı | Modüller, politikalar, desenler ve ayrılmış sorumluluklar |
-| NFR-04 | Kullanılabilirlik | Türkçe arayüz; responsive ve erişilebilirlik kabulü FE-08 |
+| NFR-04 | Kullanılabilirlik | Türkçe arayüz; FE-08 kapsamında responsive ve temel erişilebilirlik doğrulaması |
 | NFR-05 | Güvenilirlik ve test edilebilirlik | Birim/entegrasyon testleri, CI, hata durumları |
 | NFR-06 | Dokümantasyon | API sözleşmeleri, UML, mimari kararlar ve kurulum |
 
@@ -367,7 +367,7 @@ sequenceDiagram
  end
 ```
 
-Bu özet akışta guard ve DTO doğrulaması önkoşuldur. Yetkisiz, eksik veya arşivli kaynaklar ayrıntılı eklerde gösterilir. Üretim ve sağlık kayıtları ortak hayvan kilidi kullanır. Ekim/hasat işlemleri tarla kilidi ve transaction kullanır. İlk hasatta durum güncellemesi ve hasat kaydı beraber tamamlanır. Görev durumu compare-and-set ile korunur, ancak atama değişikliğiyle yarış durumu ayrıca doğrulanmalıdır.
+Bu özet akışta guard ve DTO doğrulaması önkoşuldur. Yetkisiz, eksik veya arşivli kaynaklar ayrıntılı eklerde gösterilir. Üretim ve sağlık kayıtları ortak hayvan kilidi kullanır. Ekim/hasat işlemleri tarla kilidi ve transaction kullanır. İlk hasatta durum güncellemesi ve hasat kaydı beraber tamamlanır. Görev durum güncellemesi ve yorum ekleme, TasksRepository.withLockedTask ile açılan transaction içinde SELECT FOR UPDATE satır kilidi altında gerçekleştirilir. Service güncel sahipliği ve durum güncellemesi için geçiş kuralını kilit altında doğrular. Yeniden atama önce tamamlanmışsa eski görevli 403 ile reddedilir. PostgreSQL regresyon testleri yetkisiz veri değişikliğinin oluşmadığını doğrulamıştır.
 
 Dashboard bağımsız toplulaştırma sorgularını Promise.all ile başlatır; tek atomik rapor snapshot'ı garantisi verilmez. Çalışan raporunda tarih aralığı uygulanmaz. alt, opt ve par parçaları alternatif, koşullu ve paralel akışları gösterir.
 
@@ -383,42 +383,43 @@ Dashboard bağımsız toplulaştırma sorgularını Promise.all ile başlatır; 
 | PostgreSQL | İlişkisel kayıt ve bütünlük |
 | GitHub | Issues, PR, branch koruma ve CI |
 
-Yerel geliştirme iki Node uygulaması ve Compose ile PostgreSQL kullanır. Compose tüm üretim sistemini kapsayan bir dağıtım değildir. Kurulum komutları için [backend README](../../backend/README.md), [frontend README](../../frontend/README.md) ve [API belgeleri](../api/README.md) esas alınmalıdır. Frontend README'nin teslim sürümü bilgileri FE-08 kapsamında kontrol edilmelidir.
+Yerel geliştirme iki Node uygulaması ve Compose ile PostgreSQL kullanır. Compose tüm üretim sistemini kapsayan bir dağıtım değildir. Kurulum komutları için [backend README](../../backend/README.md), [frontend README](../../frontend/README.md) ve [API belgeleri](../api/README.md) esas alınmalıdır. Frontend README ve teslim kontrol listesi FE-08 kapsamında güncellenmiştir.
 
 ## 12. Test ve kalite güvencesi
 
-### 12.1 Doğrulanmış CI kanıtı
+### 12.1 Otomatik testler ve CI
 
-15 Aralık 2026 tarihli [Backend CI run 49472474640](https://github.com/AMER240/farm-management-system/actions/runs/49472474640), incelenen develop SHA üzerinde success sonucunu vermiştir. İş adımları da başarı durumundadır.
+[FE-08 QA raporu](https://github.com/AMER240/farm-management-system/blob/c378744bb3bcdbbb8d0fdd075223365a4447f95c/docs/delivery/fe-08-qa-report.md), 8606c8d061e996fd4ad963f4c582341a081411fa commit'i üzerinde aşağıdaki sonuçları kaydeder:
 
-| Kontrol | Durum |
-|---|---|
-| npm ci | Başarılı |
-| Prisma validate/generate | Başarılı |
-| Lint/build | Başarılı |
-| Unit tests | Başarılı |
-| Boş DB migration | Başarılı |
-| İki kez seed/idempotency | Başarılı |
-| Seed edilmiş API smoke | Başarılı |
-| Integration tests | Başarılı |
+| Test grubu | Başarılı | Başarısız |
+|---|---:|---:|
+| Backend birim testleri (15 suite) | 260 | 0 |
+| PostgreSQL entegrasyon testleri (6 suite) | 124 | 0 |
+| Frontend testleri (21 dosya) | 195 | 0 |
+| **Toplam** | **579** | **0** |
 
-Bu raporda yeni test çalıştırılmamıştır. CI adım sonuçları doğrulanmıştır; güncel test sayısı veya kapsama yüzdesi doğrulanmadığı için sayı verilmemektedir. Önceki çalıştırmaların sayıları bu SHA'nın sonucu olarak sunulmaz.
+Backend npm ci, Prisma validate/generate, migration, iki kez seed, lint ve build; frontend npm ci, typecheck, lint ve production build başarılı olarak raporlanmıştır. Seed idempotency 12 modelin sayımlarıyla doğrulanmıştır. Production UI-kit HTTP 404 kontrolü de başarılıdır; bu bağımsız kontrol 579 test toplamına eklenmemiştir.
 
-### 12.2 Test örnekleri ve kalan kabul
+[PR Backend CI](https://github.com/AMER240/farm-management-system/actions/runs/49857197170) ve [birleştirme sonrası develop Backend CI](https://github.com/AMER240/farm-management-system/actions/runs/49860211487) başarıyla tamamlanmıştır. CI sonuçları GitHub üzerinden doğrulanmıştır; bu dokümantasyon güncellemesinde testler yeniden çalıştırılmamıştır. Test sayıları QA raporundaki feature head'e aittir, birleştirme sonrası CI için ayrı test sayısı iddia edilmemektedir.
 
-ProductionStrategy testleri tür, birim, kesirli süt, tam yumurta, decimal toplama ve registry davranışını kapsar. TasksService testleri sahiplik, durum ve eşzamanlı durum değişikliği hatalarını; ReportsService testleri boş veriler, birim gruplama ve çalışan toplamlarını içerir. Bunlar test kaynaklarında gözlenen senaryolardır.
+### 12.2 Gerçek API ve tarayıcı doğrulaması
 
-FE-08 [#17](https://github.com/AMER240/farm-management-system/issues/17) açıktır. Aşağıdaki sonuçlar henüz teslim kanıtı değildir:
+İzole PostgreSQL, seed edilmiş NestJS ve production Next.js uygulaması NEXT_PUBLIC_API_MOCKS=false ile çalıştırılmıştır. QA raporuna göre ADMIN, MANAGER ve WORKER rollerinin kimlik doğrulama, kullanıcı, hayvan, sağlık, üretim, tarla, ekim/hasat, stok, görev ve rapor iş akışları gerçek API üzerinden doğrulanmıştır. Chromium/Playwright ile 1440, 375 ve 390 piksel görünüm boyutları denenmiş; yedi görünümde yatay sayfa taşması görülmemiştir. Klavye, giriş etiketi, mobil navigasyon, Türkçe doğrulama ve yetki kontrolleri raporlanmıştır.
 
-| Kabul alanı | Durum |
-|---|---|
-| Seed edilmiş gerçek API ile üç rolün tarayıcı akışları | Bekliyor |
-| Arşiv/geri alma, geçmiş, çalışan raporu UI | Bekliyor |
-| Responsive, erişilebilirlik, loading/empty/error | Bekliyor |
-| Entegre frontend typecheck/lint/test/build | Bekliyor |
-| Güncel kurulum/demo ve ekran görüntüleri | Bekliyor |
+Bazı CRUD ve negatif senaryolar tarayıcı yerine API ve entegrasyon testleriyle doğrulanmıştır. Fiziksel mobil cihaz, diğer tarayıcılar, kapsamlı ekran okuyucu denetimi ve yük/stres testi yapılmamıştır.
 
-Arayüz ekran görüntüleri gerçek uygulama üzerinde çekilip rol, senaryo ve sürüm bilgileriyle eklenmelidir. Şu anda doğrulanmış ekran görüntüsü veya üretim URL'si sunulmamaktadır.
+### 12.3 Regresyon bulguları
+
+| Önem | Bulgu | Çözüm |
+|---|---|---|
+| Yüksek | Yeniden atama sırasında eski WORKER durum değiştirebilir veya yorum ekleyebilir | Transaction ve Task satır kilidi; güncel sahiplik kontrolü |
+| Orta | Arşivlenmiş stok lowStock=true sonucuna girebilir | Liste ve uyarılarda ortak aktif stok koşulu |
+| Orta | Tarla doğrulaması başarısızken hasat butonları açık kalabilir | Aktif tarla doğrulanmadan hasat ekleme kapalı |
+| Düşük | Production /ui-kit HTTP 200 döndürür | Production routing düzeltmesi ve HTTP 404 kontrolü |
+
+Dört bulgu yeniden üretilmiş ve düzeltilmiştir. Beş otomatik regresyon vakası ve bağımsız UI-kit kontrolü eklenmiştir. Şema ve bağımlılıklar değişmemiştir. QA sonucu: READY WITH MINOR LIMITATIONS. PR #42 develop dalına birleştirilmiş, FE-08 (#17) kapatılmıştır.
+
+Teslim ekran görüntüleri ve canlı demo provası henüz tamamlanmamıştır. Gerçek uygulama görüntüleri rol, senaryo ve sürüm bilgileriyle eklenmelidir.
 
 ## 13. Proje yönetimi ve ekip katkıları
 
@@ -426,17 +427,17 @@ Beş kişilik ekipte AMER240 proje sahibi ve Scrum Master olarak planlama, mimar
 
 GitHub Issues ve Projects ile işler izlenir. main stabil sürüm, develop entegrasyon, feature/* ve docs/* çalışma dallarıdır. Korunan dallara doğrudan commit yerine PR ve inceleme uygulanır. Resmî sprint takvimi iddia edilmemektedir.
 
-15 Aralık 2026 kontrolü: BE-01–10 kapalı (10/10), FE-01–07 kapalı (7/8), FE-08 açık. Toplam 17/18 kapalı geliştirme işi (%94,4). Bu oran görev kapanışını gösterir, uygulamanın yüzde 94,4 test edildiği veya akademik notu anlamına gelmez. Dokümantasyon PR'ları ayrı inceleme taslaklarıdır.
+16 Aralık 2026 kontrolü: BE-01–10 kapalı (10/10), FE-01–08 kapalı (8/8). Toplam 18/18 geliştirme işi kapalıdır (%100). PR #42 onaylanarak develop dalına birleştirilmiş ve Issue #17 tamamlandı olarak kapatılmıştır. Bu oran görev kapanışını gösterir; kusursuzluk, test kapsamı veya akademik not anlamına gelmez.
 
 ## 14. Kısıtlar ve gelecek çalışmalar
 
-Öncelikli doğrulama: arşivli stoklarla lowStock filtrelerinin tutarlılığı ve görev yeniden atamasıyla worker durum güncellemesinin eşzamanlılığı. Birinci durumda liste filtresi ile mapper/uyarı anlamı ayrışabilir; ikinci durumda koşullu güncelleme yalnız id ve önceki durumu kontrol eder. Bunlar kaynak incelemesi bulgularıdır, yeniden üretilmiş test hataları olarak sunulmaz.
+FE-08 kapsamında arşivli stokların lowStock filtresi ve görev yeniden atamasıyla worker durum/yorum değişiklikleri arasındaki yarış koşulu yeniden üretilmiş, düzeltilmiş ve regresyon testleriyle doğrulanmıştır. Hasat butonlarının fail-closed davranışı ve production UI-kit HTTP 404 sonucu da düzeltilmiştir. Bu bulgular artık açık hata olarak değerlendirilmez.
 
-Overdue kurallarının sorgular arası eşitliği için parity testleri, ihtiyaç halinde Animal tarihleri için defensive copy ve gerekçeli port çıkarımı değerlendirilebilir. Üretim dağıtımı, TLS, yedekleme, performans ölçümü ve tam frontend kabulü doğrulanmış değildir. Yeni modüller mevcut teslim kapsamına dahil edilmez.
+Overdue kurallarının sorgular arası eşitliği için parity testleri, ihtiyaç halinde Animal tarihleri için defensive copy ve gerekçeli port çıkarımı değerlendirilebilir. Üretim dağıtımı, TLS, yedekleme ve yük/stres ölçümleri doğrulanmış değildir. Chromium dışındaki tarayıcılar, fiziksel mobil cihazlar ve kapsamlı erişilebilirlik denetimi test edilmemiştir. Bazı CRUD ve negatif senaryolar tarayıcı yerine gerçek API ve PostgreSQL üzerinden doğrulanmıştır. Yeni modüller mevcut teslim kapsamına dahil edilmez.
 
 ## 15. Sonuç, değerlendirme ve kaynakça
 
-Proje, modüler monolit ve pragmatik katmanlı mimari ile çiftlik operasyonlarının ortak bir ilişkisel modelde yönetilmesini sağlar. Strategy ve Template Method gerçek değişken iş kurallarına uygulanmış; repository sözleşmeleri ve DI seçili sınırları güçlendirmiştir. UML modelleri kaynak koduyla ilişkilendirilmiştir. Backend CI kanıtı mevcuttur; nihai ürün kabulü FE-08 ve doküman incelemesine bağlıdır.
+Proje, modüler monolit ve pragmatik katmanlı mimari ile çiftlik operasyonlarının ortak bir ilişkisel modelde yönetilmesini sağlar. Strategy ve Template Method gerçek değişken iş kurallarına uygulanmış; repository sözleşmeleri ve DI seçili sınırları güçlendirmiştir. UML modelleri kaynak koduyla ilişkilendirilmiştir. FE-08 tamamlanmış, 579 otomatik testin başarılı olduğu raporlanmış ve birleştirme sonrası Backend CI başarılı olmuştur. Akademik doküman incelemesi, ekran görüntüleri, sunum ve main dalına final release ayrıca tamamlanmalıdır.
 
 ### 15.1 Ders değerlendirme ölçütleriyle izlenebilirlik
 
@@ -457,23 +458,23 @@ Aşağıdaki teknik ekler ayrı PR'larda hazırlanmıştır; henüz develop'a da
 
 | Ek | Belge | İnceleme |
 |---|---|---|
-| A1 | [System Analysis](https://github.com/AMER240/farm-management-system/blob/3f1dc0431ac311adaff0a6b961bfbfbbc7fa574c/docs/requirements/system-analysis.md) | #27 |
-| A2 | [System Architecture](https://github.com/AMER240/farm-management-system/blob/6c31b36827e9e03d7c25b192be3005351434977e/docs/architecture/system-architecture.md) | #35 |
-| A3 | [Design Decisions](https://github.com/AMER240/farm-management-system/blob/6c31b36827e9e03d7c25b192be3005351434977e/docs/architecture/design-decisions.md) | #35 |
-| A4 | [Database Design](https://github.com/AMER240/farm-management-system/blob/docs/database-erd-v1/docs/architecture/database-design.md) | #36 |
-| A5 | [ERD](https://github.com/AMER240/farm-management-system/blob/docs/database-erd-v1/docs/diagrams/erd/er-diagram.md) | #36 |
-| A6 | [Use Case](https://github.com/AMER240/farm-management-system/tree/docs/use-case-v1/docs/diagrams/use-case) | #37 |
-| A7 | [Class Diagrams](https://github.com/AMER240/farm-management-system/tree/2026a53d32234e1ccc44966994427f6f8b485f25/docs/diagrams/class) | #38 |
-| A8 | [Design Patterns](https://github.com/AMER240/farm-management-system/blob/081328a4f7f05cafc1fca7d46bb756c8dc587a3e/docs/design-patterns/patterns.md) | #39 |
-| A9 | [OOP & SOLID](https://github.com/AMER240/farm-management-system/blob/081328a4f7f05cafc1fca7d46bb756c8dc587a3e/docs/architecture/oop-solid.md) | #39 |
-| A10 | [Sequence Diagrams](https://github.com/AMER240/farm-management-system/blob/9af45a94d51f642f97ae6627e2c065ed93045918/docs/diagrams/sequence/sequence-diagrams.md) | #40 |
+| A1 | [System Analysis](https://github.com/AMER240/farm-management-system/blob/bc75e00ef1329cddcb0e098723738e15113715ed/docs/requirements/system-analysis.md) | #27 |
+| A2 | [System Architecture](https://github.com/AMER240/farm-management-system/blob/bedfa6bac56b3d67bbd058b548997ea7e37fc5fc/docs/architecture/system-architecture.md) | #35 |
+| A3 | [Design Decisions](https://github.com/AMER240/farm-management-system/blob/bedfa6bac56b3d67bbd058b548997ea7e37fc5fc/docs/architecture/design-decisions.md) | #35 |
+| A4 | [Database Design](https://github.com/AMER240/farm-management-system/blob/522cdb08077be7273b887e78d35e6ecec5f5a110/docs/architecture/database-design.md) | #36 |
+| A5 | [ERD](https://github.com/AMER240/farm-management-system/blob/522cdb08077be7273b887e78d35e6ecec5f5a110/docs/diagrams/erd/er-diagram.md) | #36 |
+| A6 | [Use Case](https://github.com/AMER240/farm-management-system/tree/ff0190121d23587f024d18e2da2b61849466395b/docs/diagrams/use-case) | #37 |
+| A7 | [Class Diagrams](https://github.com/AMER240/farm-management-system/tree/a903f5f94909565f5242d14e6e9c51a730349a47/docs/diagrams/class) | #38 |
+| A8 | [Design Patterns](https://github.com/AMER240/farm-management-system/blob/33e0697f4b4195bb95fe8f5b8be8baac3a9b5b53/docs/design-patterns/patterns.md) | #39 |
+| A9 | [OOP & SOLID](https://github.com/AMER240/farm-management-system/blob/33e0697f4b4195bb95fe8f5b8be8baac3a9b5b53/docs/architecture/oop-solid.md) | #39 |
+| A10 | [Sequence Diagrams](https://github.com/AMER240/farm-management-system/blob/efa60ace0296029c65853ea3f9211164e0276139/docs/diagrams/sequence/sequence-diagrams.md) | #40 |
 
-Birincil kaynaklar: [backend kaynak kodu](https://github.com/AMER240/farm-management-system/tree/b48ba638b041b71eb27b6f9ecc021cc55b4153d3/backend/src), [frontend kaynak kodu](https://github.com/AMER240/farm-management-system/tree/b48ba638b041b71eb27b6f9ecc021cc55b4153d3/frontend/src), [Prisma şeması ve migration](https://github.com/AMER240/farm-management-system/tree/b48ba638b041b71eb27b6f9ecc021cc55b4153d3/backend/prisma), [CI](https://github.com/AMER240/farm-management-system/actions/runs/49472474640), [geliştirme işleri](https://github.com/AMER240/farm-management-system/issues?q=is%3Aissue).
+Birincil kaynaklar: [backend kaynak kodu](https://github.com/AMER240/farm-management-system/tree/c378744bb3bcdbbb8d0fdd075223365a4447f95c/backend/src), [frontend kaynak kodu](https://github.com/AMER240/farm-management-system/tree/c378744bb3bcdbbb8d0fdd075223365a4447f95c/frontend/src), [Prisma şeması ve migration](https://github.com/AMER240/farm-management-system/tree/c378744bb3bcdbbb8d0fdd075223365a4447f95c/backend/prisma), [CI](https://github.com/AMER240/farm-management-system/actions/runs/49860211487), [geliştirme işleri](https://github.com/AMER240/farm-management-system/issues?q=is%3Aissue).
 
 ### 15.3 Teslim öncesi kontrol
 
 - [ ] Kapak bilgileri ve varsa öğretim elemanının özel biçim kuralları doğrulandı.
-- [ ] FE-08 tamamlandı ve gerçek API kabul kanıtı eklendi.
+- [x] FE-08 tamamlandı ve gerçek API kabul kanıtı eklendi.
 - [ ] Son sürüm SHA, test sonuçları ve ekran görüntüleri güncellendi.
 - [ ] Mermaid ve PlantUML görünümleri render edilip okunabilirliği kontrol edildi.
 - [ ] Teknik ekler gözden geçirildi; bağlantılar teslim sürümüne sabitlendi.
