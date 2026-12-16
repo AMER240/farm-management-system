@@ -1,7 +1,7 @@
 # UML Use Case Diagram
 
-> Status: Reviewed requirements and backend capability baseline; owner review and FE-08 acceptance pending.
-> Source: develop at b48ba638b041b71eb27b6f9ecc021cc55b4153d3 (2026-12-15).
+> Status: Reviewed requirements and backend capability baseline; owner review pending; FE-08 merged.
+> Source: develop at c378744bb3bcdbbb8d0fdd075223365a4447f95c (2026-12-16).
 > Requirements: [System Analysis PR #27](https://github.com/AMER240/farm-management-system/pull/27), revised commit 3f1dc04.
 > Boundary: Farm Management System, one farm per installation.
 
@@ -86,20 +86,23 @@ Actor associations are undirected solid lines. Generalization uses a hollow tria
 | UC-22 Create planting | ADMIN/MANAGER; active field and crop type | Enter cycle data; system validates dates and active-cycle uniqueness; save planting | Archived resource, active cycle or overlap: 409; invalid dates: 400 |
 | UC-23 Record harvest | ADMIN/MANAGER; eligible cycle and active field | Enter date and KG quantity; save event; first harvest closes cycle | Cancelled/superseded cycle or archived field: 409; invalid quantity/date: 400 |
 | UC-28 Record stock movement | ADMIN/MANAGER; active inventory item | Enter IN/OUT, quantity and reason; update balance and insert ledger atomically | Insufficient stock/archived item: 409; invalid quantity: 400 |
-| UC-30 Advance own task | WORKER; assigned task | Select allowed forward status; system checks ownership and transition; persist status | Other user's task: 403; invalid/repeated/concurrent status: 409 |
-| UC-35 Advance/reopen task | ADMIN/MANAGER; existing task | Select valid forward or reverse transition; update completion timestamp | Invalid/repeated/concurrent status: 409 |
+| UC-30 Advance own task | WORKER; assigned task | Select allowed forward status; system checks ownership and transition; persist status | Other user's task: 403; invalid/repeated transition: 409; reassigned before lock: 403 |
+| UC-35 Advance/reopen task | ADMIN/MANAGER; existing task | Select valid forward or reverse transition; update completion timestamp | Invalid/repeated transition: 409 |
 | UC-40 Employee report | ADMIN/MANAGER | Request current counts; display assigned/completed/open/overdue per employee | No data: empty list and zero totals; worker request: 403 |
 
 Except sign-in, protected use cases require a valid token and active account. Missing resource may return 404; unauthorized role returns 403. Specific domain rules in FR-03–10 apply. These specifications describe backend contracts, not verified completed browser journeys.
 
 ## 6. Scope and verification
 
-- BE-10 archive/restore and employee reporting are included in the required use-case model because backend endpoints exist; UI completion is pending FE-08.
+- BE-10 archive/restore and employee reporting are included in the required use-case model because backend endpoints exist; UI implementation was merged in FE-08.
 - Animal terminal status changes are part of UC-09; no independent animal archive/restore exists. Production deletion is explicitly permitted for correction; health DELETE is a deprecated archive alias, not another goal.
 - Inventory current-state views and alerts belong to UC-24; no separate inventory report endpoint. Harvest report is daily KG, not per-crop report. Per-animal production summaries are readable by workers; aggregate reports are not.
 - No task delete, public registration, multi-farm tenancy, warehouse management, accounting, Recent Activities or automatic inventory additions from harvest/production.
 - Sign-out is a client session action, not a server logout endpoint; the catalogue focuses on backend-supported functional goals. Health probe and Swagger are technical interfaces, not farm user goals.
 - Controllers and role metadata for every functional module, TaskAccessPolicy and TaskTransitionPolicy were inspected at the pinned commit. Backend guards enforce authorization; UI checks are usability features. Tests and rendered diagrams were not executed in this review.
-- FE-08 must verify all role flows, archive filters/actions, employee report UI and error states. Known concurrency/filter verification notes from PR #27 remain open.
+- FE-08 was merged in PR #42 and issue #17 closed. The QA report records 260 backend unit, 124 PostgreSQL integration and 195 frontend tests passing (579 total) at feature head 8606c8d; Backend CI passed on both that head and merged develop c378744 (run 49860211487). Real API and Chromium checks were reported; not every CRUD path was exercised in the browser, and cross-browser, physical-device, comprehensive accessibility and load testing were not performed. No tests were rerun during this documentation update. Both concurrency/filter findings were fixed and regression-tested; user goals and actor relationships remain unchanged.
 
 Update the catalogue and diagram sources together if accepted requirements or backend contracts change.
+
+
+Evidence: [FE-08 QA report](https://github.com/AMER240/farm-management-system/blob/c378744bb3bcdbbb8d0fdd075223365a4447f95c/docs/delivery/fe-08-qa-report.md); [merged develop CI](https://github.com/AMER240/farm-management-system/actions/runs/49860211487).
