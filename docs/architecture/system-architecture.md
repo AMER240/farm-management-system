@@ -1,8 +1,8 @@
 # System Architecture
 
-> Status: Reviewed implementation baseline, pending owner review and FE-08 acceptance.
-> Reviewed source: develop at b48ba638b041b71eb27b6f9ecc021cc55b4153d3 (2026-12-15).
-> Requirements: revised System Analysis, PR #27, commit 3f1dc0431ac311adaff0a6b961bfbfbbc7fa574c; not yet merged.
+> Status: Reviewed implementation baseline, pending owner review; FE-08 merged.
+> Reviewed source: develop at c378744bb3bcdbbb8d0fdd075223365a4447f95c (2026-12-16).
+> Requirements: revised System Analysis, PR #27, updated draft; not yet merged.
 > Scope: one farm per deployment; five-person team, eight-week delivery.
 
 ## 1. Architectural style and rationale
@@ -160,7 +160,7 @@ Next.js App Router and React with TypeScript and Tailwind provide the Turkish br
 
 SessionProvider and API client keep tokens in browser memory, not persistent storage; reload requires login. A 401 for the active token clears the session. AuthGate redirects signed-out users to login and workers away from manager-only dashboard/report pages. Backend remains the authorization boundary.
 
-The API client reads NEXT_PUBLIC_API_URL, sends JSON and bearer credentials, normalizes failures into ApiError, and uses development mocks only when enabled outside production. TypeScript generics describe expected response shapes; they do not provide runtime schema validation. FE-08 must verify real API compatibility, not assume matching types.
+The API client reads NEXT_PUBLIC_API_URL, sends JSON and bearer credentials, normalizes failures into ApiError, and uses development mocks only when enabled outside production. TypeScript generics describe expected response shapes; they do not provide runtime schema validation. FE-08 reports real API compatibility checks; TypeScript types alone remain insufficient.
 
 ## 7. Request/data flow example: stock movement (FR-08)
 
@@ -209,7 +209,7 @@ One Prisma schema and SQL migrations define the relational model. PostgreSQL enf
 | Stock movement and balance | One transaction, locked item, conditional decrement, immutable ledger |
 | Animal lifecycle and record dates | Shared animal row lock and application policy |
 | Archive versus new operations | Locks and archive checks for relevant resources |
-| Task transition consistency | Role strategy and conditional status write |
+| Task transition consistency | Role strategy, task row lock and ownership check inside transaction |
 | Last active administrator | User repository transaction and active-admin rule |
 
 Archive/restore in BE-10 uses archivedAt for HealthRecord, Field, CropType and InventoryItem; animal archiving instead uses terminal SOLD/DECEASED status. Production corrections may delete a record as agreed in D-02. Harvests and production do not create stock movements automatically.
@@ -237,23 +237,23 @@ flowchart LR
     N --> D
 ```
 
-Local development uses separate Node.js applications and a PostgreSQL Compose service with persistent volume, localhost binding and health check. Compose currently provisions the database only; it is not a complete containerized production deployment. Backend uses DATABASE_URL, JWT_SECRET, PORT and CORS_ORIGIN; frontend uses NEXT_PUBLIC_API_URL. Seed accounts and data support demonstration. See backend/README.md and frontend/README.md for commands, noting older frontend README module-status text needs updating during FE-08.
+Local development uses separate Node.js applications and a PostgreSQL Compose service with persistent volume, localhost binding and health check. Compose currently provisions the database only; it is not a complete containerized production deployment. Backend uses DATABASE_URL, JWT_SECRET, PORT and CORS_ORIGIN; frontend uses NEXT_PUBLIC_API_URL. Seed accounts and data support demonstration. See backend/README.md and frontend/README.md for commands, updated in FE-08.
 
-Backend CI (.github/workflows/backend-ci.yml) configures PostgreSQL, dependency installation, Prisma validation/generation, lint/build, unit tests, migrations, repeated seed checks, API smoke and integration tests. This review verified configuration, not a fresh CI result. Frontend has local checks; no dedicated frontend workflow was found at the pinned tree. FE-08 must provide integrated browser and build/test evidence. No production hosting is claimed.
+Backend CI (.github/workflows/backend-ci.yml) configures PostgreSQL, dependency installation, Prisma validation/generation, lint/build, unit tests, migrations, repeated seed checks, API smoke and integration tests. FE-08 was merged in PR #42 and issue #17 closed. The QA report records 260 backend unit, 124 PostgreSQL integration and 195 frontend tests passing (579 total) at feature head 8606c8d; Backend CI passed on both that head and merged develop c378744 (run 49860211487). Real API and Chromium checks were reported; not every CRUD path was exercised in the browser, and cross-browser, physical-device, comprehensive accessibility and load testing were not performed. No tests were rerun during this documentation update. No dedicated frontend CI workflow or production hosting is claimed.
 
 ## 11. Architecture quality assessment and limits
 
 | Attribute | Supporting design | Limitation / next check |
 |---|---|---|
 | Maintainability | Feature modules, DTOs, policies, mappers | Shared schema and some concrete dependencies |
-| Security | Global guards, role policies, validation, rate limit | Browser and deployment acceptance pending |
-| Integrity | Constraints, transactions, locks, archive lifecycle | Verify concurrent task reassignment vs worker mutation |
-| Testability | Injected providers, focused policies, unit/integration suites | Not every module depends on interfaces; fresh integrated tests pending |
+| Security | Global guards, role policies, validation, rate limit | Role/browser checks reported; deployment and comprehensive accessibility pending |
+| Integrity | Constraints, transactions, locks, archive lifecycle | Task row lock and combined inventory filters fixed and regression-tested in FE-08 |
+| Testability | Injected providers, focused policies, unit/integration suites | Not every module depends on interfaces; integrated QA evidence available |
 | Performance | Aggregation, pagination, parallel report queries | No load benchmark or throughput guarantee |
-| Usability | Shared UI, Turkish labels, role-aware navigation | Real backend, mobile and accessibility checks pending |
+| Usability | Shared UI, Turkish labels, role-aware navigation | Real API and simulated mobile checks reported; broader accessibility review remains |
 | Simplicity | One backend, one relational store | Shared deployment and database failure domain |
 
-Known verification item: inventory list lowStock predicate with archived rows may disagree with response mapper and alert semantics; see revised System Analysis. No backend fix is made here. The scope does not require distributed architecture, CQRS, event sourcing, or a universal abstraction layer.
+FE-08 resolves combined archive/lowStock filtering and task reassignment races. TasksRepository.withLockedTask opens a transaction and selects the task FOR UPDATE; TasksService checks current ownership and transition rules before updating status or inserting a comment in that transaction. The row lock serializes these writes with reassignment. The scope does not require distributed architecture, CQRS, event sourcing or universal abstraction.
 
 ## 12. Traceability and follow-up
 
@@ -262,8 +262,11 @@ Known verification item: inventory list lowStock predicate with archived rows ma
 - FR-06/07: Crops; FR-08: Inventory; FR-09: Tasks; FR-10: Reports.
 - NFR-01/02: Sections 8–9; NFR-03: Sections 3–5 and 11; NFR-04: Section 6; NFR-05/06: Sections 10–12.
 
-Evidence: [pinned backend source](https://github.com/AMER240/farm-management-system/tree/b48ba638b041b71eb27b6f9ecc021cc55b4153d3/backend/src), [pinned frontend source](https://github.com/AMER240/farm-management-system/tree/b48ba638b041b71eb27b6f9ecc021cc55b4153d3/frontend/src), [schema](../../backend/prisma/schema.prisma), [API contracts](../api/README.md), [revised requirements PR #27](https://github.com/AMER240/farm-management-system/pull/27).
+Evidence: [pinned backend source](https://github.com/AMER240/farm-management-system/tree/c378744bb3bcdbbb8d0fdd075223365a4447f95c/backend/src), [pinned frontend source](https://github.com/AMER240/farm-management-system/tree/c378744bb3bcdbbb8d0fdd075223365a4447f95c/frontend/src), [schema](../../backend/prisma/schema.prisma), [API contracts](../api/README.md), [revised requirements PR #27](https://github.com/AMER240/farm-management-system/pull/27).
 
-Next deliverables: database ERD from schema plus migrations; use case diagram from verified permissions; class diagram from actual domain classes, services and contracts; detailed design-pattern/SOLID evidence; representative sequence diagrams. Keep them synchronized with FE-08 and accepted requirements.
+Companion ERD, UML and pattern drafts are prepared; keep them aligned with this baseline.
 
-**Conclusion:** Modular Monolith + pragmatic Layered Architecture + NestJS DI is supported by merged code. The backend architecture is established; integrated release acceptance and academic review remain pending.
+**Conclusion:** Modular Monolith + pragmatic Layered Architecture + NestJS DI is supported by merged code. The backend architecture is established; FE-08 has been merged; academic review and final release remain pending.
+
+
+Evidence: [FE-08 QA report](https://github.com/AMER240/farm-management-system/blob/c378744bb3bcdbbb8d0fdd075223365a4447f95c/docs/delivery/fe-08-qa-report.md); [merged develop CI](https://github.com/AMER240/farm-management-system/actions/runs/49860211487).
