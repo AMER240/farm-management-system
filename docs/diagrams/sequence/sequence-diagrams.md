@@ -6,7 +6,7 @@
 
 ## 1. Scope and notation
 
-These diagrams represent selected implemented backend interaction paths, not a new proposed design or proof of browser integration. All routes are relative to /api/v1. UI denotes the requesting client; rendering, refetch and error presentation are abstracted. For protected operations, the common guard/pipeline sequence in SD-02 is a precondition. Each service call below occurs only after authorization and DTO/parameter validation. Errors propagate through the Nest HTTP exception boundary; arrows returning HTTP status to the client summarize this boundary, not direct service-to-browser communication. Transaction groups describe the logical callback scope; repositories use the same transaction client where indicated. Database arrows summarize actual query effects; BEGIN/COMMIT/ROLLBACK are transaction-manager operations, not manual SQL calls in services. Mermaid source is editable and GitHub-compatible in principle; actual rendering has not been verified here.
+These diagrams represent selected implemented backend interaction paths, not a new proposed design or proof of browser integration. All routes are relative to /api/v1. UI denotes the requesting client; rendering, refetch and error presentation are abstracted. For protected operations, the common guard/pipeline sequence in SD-02 is a precondition. On protected routes, guards and validation run before the controller delegates to a service. Task ownership is checked inside the service. Errors propagate through the Nest HTTP exception boundary; arrows returning HTTP status to the client summarize this boundary, not direct service-to-browser communication. Transaction groups describe the logical callback scope; repositories use the same transaction client where indicated. Database arrows summarize actual query effects; BEGIN/COMMIT/ROLLBACK are transaction-manager operations, not manual SQL calls in services. The 12 Mermaid diagrams cover 11 scenario groups. SD-08 has separate status and comment flows.
 
 | ID | Scenario | Use case | Requirement | Endpoint |
 |---|---|---|---|---|
@@ -17,7 +17,8 @@ These diagrams represent selected implemented backend interaction paths, not a n
 | SD-05 | Create planting | UC-22 | FR-07 | POST /plantings |
 | SD-06 | Record harvest | UC-23 | FR-07 | POST /plantings/:id/harvests |
 | SD-07 | Record stock movement | UC-28 | FR-08 | POST /inventory/movements |
-| SD-08 | Change task status | UC-30/35 | FR-09 | PATCH /tasks/:id/status |
+| SD-08a | Change task status | UC-30, UC-35 | FR-09 | PATCH /tasks/:id/status |
+| SD-08b | Add a task comment | UC-31, UC-36 | FR-09 | POST /tasks/:id/comments |
 | SD-09 | Archive/restore health record | UC-12/13 | FR-04 | POST /animals/:animalId/health-records/:recordId/archive or restore |
 | SD-10 | Dashboard summary | UC-38 | FR-10 | GET /reports/summary |
 | SD-11 | Employee task report | UC-40 | FR-10 | GET /reports/tasks |
@@ -88,9 +89,13 @@ sequenceDiagram
     participant C as Controller
     participant S as Application service
     U->>A: Request with Bearer token
+    A->>A: Check Bearer scheme and token presence
+    break Missing token or wrong scheme
+        A-->>U: 401
+    end
     A->>J: verifyAsync(token)
-    Note over A,J: Also validate scheme, subject UUID and role claim
-    alt Missing/invalid/expired token or invalid payload
+    Note over A,J: On verified payload check subject UUID and role claim
+    alt Invalid or expired token or invalid payload
         A-->>U: 401
     else Valid token
         A->>DB: Find active account by subject
@@ -182,8 +187,9 @@ sequenceDiagram
     G-->>S: Milk or Egg strategy
     S->>A: withLockedAnimal(animalId, callback)
     A->>R: withAnimalLock(id, work)
-    R->>DB: BEGIN; SELECT Animal FOR UPDATE
+    R->>DB: BEGIN, then SELECT Animal FOR UPDATE
     R->>A: Invoke work(tx)
+    A->>A: getDomainAnimal(id, tx)
     A->>R: findById(id, tx)
     R->>DB: SELECT Animal
     R-->>A: Row or null
@@ -199,7 +205,7 @@ sequenceDiagram
         S->>D: assertValidRecordDate(date, todayUtc)
         S->>T: validate(animal.type, quantity, unit)
         alt Archived animal or invalid date/species/unit/quantity
-            Note over S,T: First failed check throws; later checks skipped
+            Note over S,T: First failure skips later checks
             S-->>R: Exception propagates
             R->>DB: ROLLBACK
             S-->>U: 409 archived / 400 invalid
@@ -219,7 +225,7 @@ sequenceDiagram
     end
 ```
 
-Unlike the old draft, production creation selects the strategy before opening the shared animal transaction. The same parent lock serializes lifecycle changes and health/production writes. Existing production corrections/deletion are allowed on terminal animals, unlike creation. Any persistence failure rolls back.
+Production creation selects the strategy before opening the shared animal transaction. The same parent lock serializes lifecycle changes and health/production writes. Existing production corrections/deletion are allowed on terminal animals, unlike creation. Any persistence failure rolls back.
 
 ## 6. SD-05 — Create planting
 
@@ -331,7 +337,7 @@ sequenceDiagram
     end
 ```
 
-The first read identifies the field; the field lock is acquired before re-reading the cycle. CANCELLED cycles are rejected; HARVESTED cycles may accept further harvests subject to hasNextPlanting. The status update precedes harvest insertion inside the same transaction. Archived crop types do not prevent an existing cycle from completing. No automatic stock movement is performed.
+The first read identifies the field; the field lock is acquired before re-reading the cycle. CANCELLED cycles are rejected; HARVESTED cycles may accept further harvests only if no newer non-cancelled cycle exists on the same field. The repository compares createdAt values in hasNextPlanting. The status update precedes harvest insertion inside the same transaction. Archived crop types do not prevent an existing cycle from completing. No automatic stock movement is performed.
 
 ## 8. SD-07 — Record stock movement
 
@@ -350,7 +356,7 @@ sequenceDiagram
     S->>S: Convert quantity to Decimal
     S->>DB: BEGIN transaction via PrismaService
     S->>R: lockItem(tx, itemId)
-    R->>DB: SELECT FOR UPDATE; read item
+    R->>DB: SELECT id FOR UPDATE, then read item via findItem
     R-->>S: Item or null
     alt Missing item
         S->>DB: ROLLBACK via Prisma
@@ -395,6 +401,8 @@ The item lock also serializes unit changes and archive/restore. Positive quantit
 
 ## 9. SD-08 — Change task status and add comment
 
+### SD-08a — Change task status
+
 ```mermaid
 sequenceDiagram
     autonumber
@@ -409,7 +417,7 @@ sequenceDiagram
     U->>C: PATCH /tasks/:id/status
     C->>S: updateStatus(id, dto, user)
     S->>R: withLockedTask(id, callback)
-    R->>DB: BEGIN; SELECT Task FOR UPDATE
+    R->>DB: BEGIN, then SELECT Task FOR UPDATE
     DB-->>R: Current task or null
     R->>S: Invoke callback(task, tx)
     alt Missing task
@@ -453,8 +461,11 @@ sequenceDiagram
 
 DONE sets completedAt; other states clear it. The transaction locks the current task before checking ownership and transition. Competing reassignment and status writes serialize on the same row; a former assignee is rejected before mutation if reassignment committed first. Unexpected write failures roll back. The previous conditional status update is no longer used.
 
+### SD-08b — Add a task comment
+
 ```mermaid
 sequenceDiagram
+    autonumber
     actor U as Farm user
     participant C as TasksController
     participant S as TasksService
@@ -464,7 +475,8 @@ sequenceDiagram
     U->>C: POST /tasks/:id/comments
     C->>S: addComment(id, dto, user)
     S->>R: withLockedTask(id, callback)
-    R->>DB: BEGIN; SELECT Task FOR UPDATE
+    R->>DB: BEGIN, then SELECT Task FOR UPDATE
+    DB-->>R: Current task or null
     R->>S: Invoke callback(task, tx)
     alt Missing task
         S-->>R: NotFoundException
@@ -472,7 +484,8 @@ sequenceDiagram
         C-->>U: 404
     else Task exists
         S->>A: assertCanAccess(task, user)
-        alt Forbidden
+        alt Worker no longer assigned
+            A-->>S: ForbiddenException
             S-->>R: Propagate ForbiddenException
             R->>DB: ROLLBACK
             C-->>U: 403
@@ -507,8 +520,9 @@ sequenceDiagram
     C->>S: archive or restore(animalId, recordId)
     S->>A: withLockedAnimal(animalId, callback)
     A->>R: withAnimalLock(id, work)
-    R->>DB: BEGIN; lock Animal row
+    R->>DB: BEGIN, then SELECT Animal FOR UPDATE
     R->>A: Invoke work(tx)
+    A->>A: getDomainAnimal(id, tx)
     A->>R: findById(id, tx)
     R-->>A: Animal row or null
     alt Missing animal
@@ -578,7 +592,7 @@ sequenceDiagram
             R->>DB: Independent aggregate queries
             R-->>S: Counts, quantities and alerts
         end
-        S->>S: Assemble summary; format decimal quantities
+        S->>S: Assemble summary and format decimal quantities
         S-->>C: SummaryReportDto
         C-->>U: 200
     end
@@ -608,7 +622,7 @@ sequenceDiagram
     C-->>U: 200
 ```
 
-All active users (including zero tasks) and inactive users with assigned tasks are included. No date range is applied. Overdue means open and due before today UTC. Empty results return zero totals. FE-08 reports real API and browser verification of this report.
+All active users (including zero tasks) and inactive users with assigned tasks are included. No date range is applied. Overdue means open and due before today UTC. Empty results return zero totals. FE-08 compared these counts with task data through the live API and checked the reports page in Chromium.
 
 ## 13. Source evidence and review
 
@@ -620,11 +634,11 @@ All active users (including zero tasks) and inactive users with assigned tasks a
 | SD-04 | production/production.service.ts, production.repository.ts, domain/production-strategy.ts, domain/production-strategy.registry.ts; animals/animals.service.ts, animals.repository.ts |
 | SD-05/06 | crops/plantings.service.ts, fields.repository.ts, crop-types.repository.ts, plantings.repository.ts, domain/planting-policy.ts; common/archive/archive.ts |
 | SD-07 | inventory/inventory.service.ts, inventory.repository.ts, domain/stock-policy.ts |
-| SD-08 | tasks/tasks.service.ts, tasks.repository.ts, domain/task-access.policy.ts, domain/task-transition.strategy.ts |
+| SD-08a/b | tasks/tasks.service.ts, tasks.repository.ts, domain/task-access.policy.ts, domain/task-transition.strategy.ts |
 | SD-09 | animals/health-records.controller.ts, health-records.service.ts, animals.service.ts, animals.repository.ts |
 | SD-10/11 | reports/reports.controller.ts, reports.service.ts, reports.repository.ts, ports/; animals/animal-report.source.ts; production/production-report.source.ts |
 
-The selected workflows cover key security, domain polymorphism, archival, concurrency, transaction and reporting decisions. They are not exhaustive sequence diagrams for every use case. Conditional failure branches sometimes summarize sequential checks; a thrown exception aborts later calls. Unexpected database failures use framework error handling and transactional rollback where applicable, without a claimed custom error code. Review source whenever behavior changes. No application code changed, no new tests executed and no Mermaid rendering verified in this documentation task.
+The selected workflows cover key security, domain polymorphism, archival, concurrency, transaction and reporting decisions. They are not exhaustive sequence diagrams for every use case. Conditional failure branches sometimes summarize sequential checks; a thrown exception aborts later calls. Unexpected database failures use framework error handling and transactional rollback where applicable, without a claimed custom error code. Review source whenever behavior changes. All 12 sequences rendered locally to SVG. For print, place long flows on separate pages and keep the vector originals available for zoom.
 
 
-FE-08 evidence: [QA report](https://github.com/AMER240/farm-management-system/blob/c378744bb3bcdbbb8d0fdd075223365a4447f95c/docs/delivery/fe-08-qa-report.md) records 579 passing automated tests; [merged develop Backend CI](https://github.com/AMER240/farm-management-system/actions/runs/49860211487) passed. No tests or diagram rendering were rerun for this documentation change.
+FE-08 evidence: [QA report](https://github.com/AMER240/farm-management-system/blob/c378744bb3bcdbbb8d0fdd075223365a4447f95c/docs/delivery/fe-08-qa-report.md) records 579 passing automated tests at feature commit `8606c8d`; [merged develop Backend CI](https://github.com/AMER240/farm-management-system/actions/runs/49860211487) passed. The documentation audit did not rerun application tests.
