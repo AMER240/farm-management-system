@@ -10,9 +10,9 @@ class TasksService {
   + get(id, user)
   + create(dto, user)
   + update(id, dto)
-  + updateStatus(...)
+  + updateStatus(id, dto, user)
   + listComments(...)
-  + addComment(...)
+  + addComment(taskId, dto, user)
   - getAccessible(id, user)
   - assertActiveAssignee(userId)
 }
@@ -22,19 +22,19 @@ class TasksRepository {
   + findPlain(id)
   + create(data)
   + update(id, data, db?)
-  + withLockedTask<T>(id, work)
+  + withLockedTask<T>(id, work) : Promise<T>
   + findUser(id)
   + findComments(taskId, skip, take)
   + createComment(data, tx)
 }
 interface TaskTransitionStrategy {
-  + allowedTargets(from : TaskStatus) : TaskStatus[]
+  + allowedTargets(from : TaskStatus) : readonly TaskStatus[]
 }
 class WorkerTransitionStrategy {
-  + allowedTargets(from : TaskStatus) : TaskStatus[]
+  + allowedTargets(from : TaskStatus) : readonly TaskStatus[]
 }
 class ManagerTransitionStrategy {
-  + allowedTargets(from : TaskStatus) : TaskStatus[]
+  + allowedTargets(from : TaskStatus) : readonly TaskStatus[]
 }
 class TaskTransitionPolicy {
   {static} - strategies : Record<Role, TaskTransitionStrategy>

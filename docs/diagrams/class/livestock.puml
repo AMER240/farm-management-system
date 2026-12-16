@@ -9,7 +9,7 @@ class Animal {
   {static} + fromPersistence(props : AnimalProps) : Animal
   {static} + assertValidBirthDate(birthDate : Date, today : Date) : void
   {static} + isArchivedStatus(status : AnimalStatus) : boolean
-  {static} + allowedTransitions(from : AnimalStatus) : AnimalStatus[]
+  {static} + allowedTransitions(from : AnimalStatus) : readonly AnimalStatus[]
   + id : string <<get>>
   + tagNumber : string <<get>>
   + type : AnimalType <<get>>

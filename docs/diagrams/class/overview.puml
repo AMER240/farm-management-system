@@ -107,4 +107,10 @@ note bottom of PrismaService
   Repository and transaction dependencies
   detailed in module views.
 end note
+' Invisible constraints arrange the packages without adding UML relationships.
+InventoryRepository -[hidden]down-> TasksController
+TaskAccessPolicy -[hidden]down-> ReportsController
+PlantingPolicy -[hidden]down-> AuthController
+PrismaService -[hidden]down-> ProductionController
+ReportsRepository -[hidden]down-> AnimalsController
 @enduml

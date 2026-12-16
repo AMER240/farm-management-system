@@ -6,7 +6,7 @@
 
 ## 1. Scope and diagram index
 
-These are code-oriented UML class diagrams, not a conceptual redesign or database ERD. The overview emphasizes principal application classes; seven detail views show selected members, domain contracts and actual dependencies. Controllers are shown without member compartments in order to focus on behavior behind the API. DTOs, enum definitions, mappers, Nest module classes, helper functions, test doubles and most external framework classes are omitted unless essential. Type annotations, async wrappers, generics and long argument lists are selectively abbreviated; ellipses denote omitted arguments, not variadic declarations. Consult source for exact signatures. PlantUML source is the editable artifact; rendering has not yet been independently validated.
+These are code-oriented UML class diagrams, not a conceptual redesign or database ERD. The overview emphasizes principal application classes; seven detail views show selected members, domain contracts and actual dependencies. Controllers are shown without member compartments in order to focus on behavior behind the API. DTOs, enum definitions, mappers, Nest module classes, helper functions, test doubles and most external framework classes are omitted unless essential. Type annotations, async wrappers, generics and long argument lists are selectively abbreviated; ellipses denote omitted arguments, not variadic declarations. Consult source for exact signatures. PlantUML source is the editable artifact; all eight views rendered locally to SVG. Use the seven detail views for reading method signatures.
 
 | View | Source | Requirements | Principal evidence |
 |---|---|---|---|
@@ -89,13 +89,13 @@ All source paths below are relative to backend/src.
 
 ## 6. Verification and limitations
 
-Reviewed source declarations on the pinned develop commit, including the domain classes, application services, repositories and selected guards. Diagrams are selected implementation views, not exhaustive reverse-engineered signatures. They do not prove runtime object ownership, performance, correctness or full SOLID compliance. No application code was changed, no tests were executed, and no diagrams were visually rendered in this change. Verify rendered layout and reconcile future backend changes and review alongside design-pattern documentation before final submission.
+Reviewed source declarations on the pinned develop commit, including the domain classes, application services, repositories and selected guards. Diagrams are selected implementation views, not exhaustive reverse-engineered signatures. They do not prove runtime object ownership, performance, correctness or full SOLID compliance. The overview is a navigation aid. Use the module views for presentation and recheck layout in the final export.
 
 For full database fields and relationships, use the ERD. For actors and goals, use the use-case catalogue. For interactions, refer to sequence diagrams once prepared.
 
 ### FE-08 task implementation refinement
 
-TasksRepository.withLockedTask<T>(id, work) replaces updateStatusIf. Its callback receives the current Task (or null) and a Prisma.TransactionClient. update accepts an optional transaction client; createComment requires the transaction client. TasksService checks ownership and status inside the locked callback. Existing strategy and repository relationships remain unchanged.
+Both `TasksService.updateStatus` and `TasksService.addComment` call `TasksRepository.withLockedTask<T>(id, work)`. The callback receives the row selected with `FOR UPDATE` (or null) and a `Prisma.TransactionClient`. Both paths check access to the locked row. Only status changes consult `TaskTransitionPolicy`. The service passes the same client to `update(id, data, tx)` or `createComment(data, tx)`. Ordinary edits, including reassignment, use `update(id, data)` and contend for the same row. See SD-08a and SD-08b in PR #40.
 
 
-FE-08 evidence: [QA report](https://github.com/AMER240/farm-management-system/blob/c378744bb3bcdbbb8d0fdd075223365a4447f95c/docs/delivery/fe-08-qa-report.md) records 579 passing automated tests; [merged develop Backend CI](https://github.com/AMER240/farm-management-system/actions/runs/49860211487) passed. No tests or diagram rendering were rerun for this documentation change.
+FE-08 evidence: [QA report](https://github.com/AMER240/farm-management-system/blob/c378744bb3bcdbbb8d0fdd075223365a4447f95c/docs/delivery/fe-08-qa-report.md) records 579 passing automated tests at feature commit `8606c8d`; [merged develop Backend CI](https://github.com/AMER240/farm-management-system/actions/runs/49860211487) passed. The documentation audit did not rerun application tests.
