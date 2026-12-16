@@ -1,12 +1,12 @@
 # System Analysis and Requirements
 
-> Status: Revised requirements baseline — pending PR review and FE-08 acceptance  
+> Status: Revised requirements baseline — pending PR review; FE-08 merged  
 > Project: Farm Management System (Çiftlik Otomasyonu)  
 > Course: Yazılım Tasarımı ve Mimarisi  
 > Stack: NestJS, Next.js (React), TypeScript, PostgreSQL, Prisma  
 > Team size: 5  
 > Delivery window: 8 weeks  
-> Reviewed implementation baseline: `develop` at `b48ba638b041b71eb27b6f9ecc021cc55b4153d3` (2026-12-15)
+> Reviewed implementation baseline: `develop` at `c378744bb3bcdbbb8d0fdd075223365a4447f95c` (2026-12-16)
 
 ## 1. Problem Definition
 
@@ -65,7 +65,7 @@ The following are not baseline requirements unless the instructor or team explic
 | Manager | Farm manager | Manage farm records, operations, inventory, employee tasks, and reports. |
 | Worker | Farm employee | View permitted operational information, access assigned tasks, update allowed task status, and comment on tasks. |
 
-The permission matrix in Section 7.12 reflects the reviewed backend controllers, role guards and task ownership policies. Frontend enforcement and end-to-end acceptance remain part of FE-08.
+The permission matrix in Section 7.12 reflects the reviewed backend controllers, role guards and task ownership policies. Frontend role and real API checks are recorded in the FE-08 QA report.
 
 ## 5. Functional Requirements
 
@@ -265,7 +265,7 @@ For the four BE-10 resources, archive/restore is idempotent and retains existing
 | Task status | Forward and reopen | Forward and reopen | Forward only, own tasks |
 | Dashboard and aggregate reports | Read | Read | None |
 
-Manage means only operations supported by the applicable domain rules, not unrestricted deletion or state changes. The matrix is verified against controller role metadata, RolesGuard, JwtAuthGuard and task access/transition policies at the reviewed commit. UI enforcement and real API role-flow testing remain pending in FE-08.
+Manage means only operations supported by the applicable domain rules, not unrestricted deletion or state changes. The matrix is verified against controller role metadata, RolesGuard, JwtAuthGuard and task access/transition policies at the reviewed commit. FE-08 reports verification of all three roles against the real API.
 
 ### 7.13 Task Status Transitions
 | From | ADMIN/MANAGER | WORKER (own tasks) |
@@ -297,18 +297,21 @@ The four decisions D-01–D-04 are accepted by the project owner. The animal fie
 
 | Area | Reviewed status at baseline | Remaining work |
 |---|---|---|
-| BE-01–BE-10 | Merged backend implementation; source and test files available | Resolve verified defects found during integration |
-| FE-01–FE-07 | Merged frontend modules | Real API integration and full browser acceptance |
-| BE-10 UI | Backend archive/restore and employee report available | FE-08 archive filters/actions, historical access, employee report UI |
-| FE-08 (#17) | Open integration and QA task | Seeded backend smoke tests, role flows, mobile/desktop, accessibility, error/loading/empty states, build/test and setup/demo evidence |
-| Academic documentation | Requirements revised; architecture/UML/report still pending | Review this baseline and derive diagrams from actual code |
+| BE-01–BE-10 | Merged | Maintain regression coverage |
+| FE-01–FE-08 | Merged; 8/8 closed | Final demo and release review |
+| BE-10 UI | Archive/restore, historical access and employee report implemented in FE-08 | Preserve verified behavior |
+| FE-08 (#17) | Closed, PR #42 merged | Document residual QA limitations |
+| Academic documentation | Drafts prepared | Owner review, rendering and submission |
 
-The implementation review is static source inspection, not a fresh execution of tests. Backend test suites and CI configuration exist; prior reported test counts are not a substitute for a new run against the integrated head. No full browser acceptance is claimed.
+FE-08 was merged in PR #42 and issue #17 closed. The QA report records 260 backend unit, 124 PostgreSQL integration and 195 frontend tests passing (579 total) at feature head 8606c8d; Backend CI passed on both that head and merged develop c378744 (run 49860211487). Real API and Chromium checks were reported; not every CRUD path was exercised in the browser, and cross-browser, physical-device, comprehensive accessibility and load testing were not performed. No tests were rerun during this documentation update.
 
-Verification notes:
-- The inventory list combines archive and low-stock filters. With archived rows included, the current list predicate compares quantities without the active-only condition used by the response mapper and alerts. Verify combined filters in FE-08 and coordinate a backend correction if needed; the intended requirement remains that archived items are not low stock.
-- Task status updates use a conditional status write. Ownership is checked before the write; concurrent reassignment versus worker mutation should be verified if relevant. No claim of comprehensive concurrency acceptance is made.
-- Any additional instructor-specific diagram/report expectations beyond the supplied rubric remain to be confirmed; they do not block the requirements baseline.
+Verification findings resolved in PR #42:
+- Inventory filtering now uses the full active-only lowStock predicate for positive and negative filters; archived items are not low stock. Regression tests cover combined filters.
+- Task status and comment mutations acquire a task row lock inside a transaction, recheck current ownership and perform the mutation under the lock. PostgreSQL tests reproduce reassignment and verify rejection with 403 and no unauthorized write.
+- Harvest actions fail closed if field verification fails; production UI-kit returns HTTP 404.
+- Instructor-specific formatting and final release approval remain to be confirmed.
+
+Evidence: [FE-08 QA report](https://github.com/AMER240/farm-management-system/blob/c378744bb3bcdbbb8d0fdd075223365a4447f95c/docs/delivery/fe-08-qa-report.md); [merged develop CI](https://github.com/AMER240/farm-management-system/actions/runs/49860211487).
 
 ## 10. Acceptance Criteria and Requirements Traceability
 
@@ -342,7 +345,7 @@ Backend module paths in this table are relative to backend/src; test/ paths are 
 
 ### 10.3 Baseline and release acceptance
 - Baseline review: agreed scope, permissions, domain rules and traceability are documented; unresolved discrepancies remain visible.
-- Release acceptance: FE-08 real API smoke tests, archival UI, employee report, role-specific workflows and integrated quality checks must be verified before release.
+- Release acceptance: FE-08 evidence is recorded and merged CI passed; final release approval, demo and academic review remain separate.
 - Architecture and UML shall use this accepted baseline and the actual implementation, not hypothetical patterns or features.
 
 ## 11. Traceability to the Course Evaluation Rubric
@@ -360,4 +363,4 @@ Backend module paths in this table are relative to backend/src; test/ paths are 
 
 ---
 
-**Document status:** Revised baseline with owner-approved D-01–D-04, pending PR review. Backend source reviewed at the pinned develop commit; full FE-08 integration and release acceptance remain pending. Update this document if verified implementation or approved requirements change.
+**Document status:** Owner-approved requirements baseline synchronized with merged FE-08; pending PR review.
