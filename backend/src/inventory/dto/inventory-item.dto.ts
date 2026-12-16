@@ -49,7 +49,7 @@ export class ListInventoryItemsQueryDto extends ArchivableListQueryDto {
   @IsOptional()
   search?: string;
 
-  @ApiPropertyOptional({ description: 'Only items with currentQuantity <= minQuantity' })
+  @ApiPropertyOptional({ description: 'Filter by isLowStock. Archived items are never low stock.' })
   @ToBoolean()
   @IsBoolean()
   @IsOptional()

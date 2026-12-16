@@ -288,6 +288,53 @@ describe('Critical workflows and security (integration)', () => {
     expect(done.body.completedAt).toEqual(expect.any(String));
     expect((await call('get', '/api/v1/tasks', 'worker2')).body.total).toBe(0);
   });
+  it.each(['all', 'true'])(
+    'excludes archived items from low stock (archived=%s)',
+    async (filter) => {
+      const url = '/api/v1/inventory/items';
+      const item = await call('post', url, 'manager', {
+        name: `Archived feed ${filter}`,
+        category: 'FEED',
+        unit: 'KG',
+        minQuantity: '2',
+      });
+      const archived = await call('post', `${url}/${item.body.id}/archive`, 'manager');
+      expect(archived.body.isLowStock).toBe(false);
+      for (const low of [true, false]) {
+        const list = await call('get', `${url}?archived=${filter}&lowStock=${low}`, 'manager');
+        expect(list.body.items.some((row: { id: string }) => row.id === item.body.id)).toBe(!low);
+      }
+    },
+  );
+
+  it.each(['status', 'comments'])('rejects worker %s during reassignment', async (action) => {
+    const { id } = await prisma.task.create({
+      data: { title: 'Reassign', assignedToId: ids.worker, createdById: ids.manager },
+    });
+    const url = `/api/v1/tasks/${id}/${action}`;
+    let pending: Promise<request.Response>;
+    await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "Task" WHERE id = ${id}::uuid FOR UPDATE`;
+      await tx.task.update({ where: { id }, data: { assignedToId: ids.worker2 } });
+      pending =
+        action === 'status'
+          ? call('patch', url, 'worker', { status: 'IN_PROGRESS' })
+          : call('post', url, 'worker', { content: 'Former owner' });
+      // Commit only once the competing HTTP request is waiting on this transaction.
+      for (let i = 0; i < 150; i++) {
+        const blocked = await tx.$queryRaw`
+          SELECT pid FROM pg_stat_activity WHERE pg_backend_pid() = ANY(pg_blocking_pids(pid))`;
+        if (Array.isArray(blocked) && blocked.length) return;
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      throw new Error('Worker request did not reach the task lock');
+    });
+    const response = await pending!;
+    expect(
+      await prisma.task.findUnique({ where: { id }, include: { comments: true } }),
+    ).toMatchObject({ assignedToId: ids.worker2, status: 'TODO', comments: [] });
+    expect(response.status).toBe(403);
+  });
 
   it('uses the standard error shape for 400/401/403/404/409', async () => {
     const results = await Promise.all([

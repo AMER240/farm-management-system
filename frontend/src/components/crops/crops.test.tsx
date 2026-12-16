@@ -501,6 +501,7 @@ describe("harvest history preservation and refetch", () => {
 
     fetchMock.mockImplementation(async (input, init) => {
       const url = String(input);
+      if (url.includes("/fields/field-1")) return jsonResponse(sampleField);
       if (url.endsWith("/plantings/planting-1/harvests") && init?.method === "POST") {
         const body = JSON.parse(String(init.body)) as {
           quantity: string;
@@ -641,6 +642,25 @@ describe("archiving and restoring fields and crop types", () => {
     await waitFor(() =>
       expect(screen.queryByRole("link", { name: "Boş Tarla" })).not.toBeInTheDocument(),
     );
+  });
+
+  it("keeps history but hides harvest actions until a failed field check succeeds", async () => {
+    const user = userEvent.setup();
+    let unavailable = true;
+    fetchMock.mockImplementation(async (input) => {
+      const path = new URL(String(input)).pathname;
+      if (path.endsWith("/harvests")) {
+        return jsonResponse({ items: [sampleHarvest], total: 1, page: 1, limit: 10 });
+      }
+      if (path.endsWith("/plantings/planting-1")) return jsonResponse(samplePlanting);
+      return unavailable ? jsonResponse({}, 500) : jsonResponse(sampleField);
+    });
+    renderWithToast(<PlantingDetailView id="planting-1" role="ADMIN" />);
+    expect(await screen.findByText("İlk biçim")).toBeInTheDocument();
+    expect(screen.queryAllByRole("button", { name: "Hasat ekle" })).toHaveLength(0);
+    unavailable = false;
+    await user.click(screen.getByRole("button", { name: "Yeniden dene" }));
+    expect((await screen.findAllByRole("button", { name: "Hasat ekle" })).length).toBeGreaterThan(0);
   });
 
   it("blocks new plantings/harvests on archived fields and supports CropTypesView archiving", async () => {

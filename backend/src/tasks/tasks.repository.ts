@@ -46,21 +46,25 @@ export class TasksRepository {
     return this.prisma.task.create({ data, include: taskRefs });
   }
 
-  update(id: string, data: Prisma.TaskUncheckedUpdateInput): Promise<TaskWithRefs> {
-    return this.prisma.task.update({ where: { id }, data, include: taskRefs });
+  update(
+    id: string,
+    data: Prisma.TaskUncheckedUpdateInput,
+    db: Prisma.TransactionClient = this.prisma,
+  ): Promise<TaskWithRefs> {
+    return db.task.update({ where: { id }, data, include: taskRefs });
   }
 
-  /**
-   * Compare-and-set status update: succeeds only if the status is still the one
-   * the transition was validated against (protects against concurrent changes).
-   */
-  async updateStatusIf(
+  // Serialize authorization and mutation with reassignment on the same row.
+  withLockedTask<T>(
     id: string,
-    expected: Task['status'],
-    data: Prisma.TaskUncheckedUpdateInput,
-  ): Promise<boolean> {
-    const res = await this.prisma.task.updateMany({ where: { id, status: expected }, data });
-    return res.count === 1;
+    work: (task: Task | null, tx: Prisma.TransactionClient) => Promise<T>,
+  ): Promise<T> {
+    return this.prisma.$transaction(async (tx) => {
+      const [task] = await tx.$queryRaw<
+        Task[]
+      >`SELECT * FROM "Task" WHERE id = ${id}::uuid FOR UPDATE`;
+      return work(task ?? null, tx);
+    });
   }
 
   findUser(id: string): Promise<Pick<User, 'id' | 'isActive'> | null> {
@@ -81,7 +85,10 @@ export class TasksRepository {
     ]);
   }
 
-  createComment(data: Prisma.TaskCommentUncheckedCreateInput): Promise<CommentWithUser> {
-    return this.prisma.taskComment.create({ data, include: commentRefs });
+  createComment(
+    data: Prisma.TaskCommentUncheckedCreateInput,
+    tx: Prisma.TransactionClient,
+  ): Promise<CommentWithUser> {
+    return tx.taskComment.create({ data, include: commentRefs });
   }
 }

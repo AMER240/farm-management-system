@@ -105,7 +105,7 @@ export function PlantingDetailView({ id, role }: PlantingDetailViewProps) {
 
   const planting = plantingQuery.data;
   const isFieldArchived = Boolean(fieldQuery.data?.isArchived);
-  const canRecordHarvest = planting.status !== "CANCELLED" && !isFieldArchived;
+  const canRecordHarvest = planting.status !== "CANCELLED" && fieldQuery.data?.isArchived === false;
   const closeModal = () => {
     if (!isSaving) setModalMode(null);
   };
@@ -138,6 +138,9 @@ export function PlantingDetailView({ id, role }: PlantingDetailViewProps) {
         <p className="rounded-lg border border-line bg-canvas px-4 py-3 text-sm text-ink-muted">
           Bu ekim iptal edilmiştir. Geçmiş kayıtlar korunur; yeni hasat kaydı eklenemez.
         </p>
+      )}
+      {canManage && fieldQuery.error && (
+        <ErrorState error={fieldQuery.error} onRetry={fieldQuery.refetch} />
       )}
       {isFieldArchived && (
         <p className="rounded-lg border border-line bg-warning-soft/50 px-4 py-3 text-sm text-ink">

@@ -115,7 +115,7 @@ describe('TasksService', () => {
       findPlain: jest.fn().mockResolvedValue(task()),
       create: jest.fn((data) => Promise.resolve(withRefs(task(data)))),
       update: jest.fn().mockResolvedValue(withRefs(task())),
-      updateStatusIf: jest.fn().mockResolvedValue(true),
+      withLockedTask: jest.fn(async (id, work) => work(await repo.findPlain(id), {})),
       findUser: jest.fn().mockResolvedValue({ id: worker.id, isActive: true }),
       findComments: jest.fn().mockResolvedValue([[], 0]),
       createComment: jest.fn((data) =>
@@ -180,10 +180,14 @@ describe('TasksService', () => {
   it('lets the assignee move their task forward and sets completedAt on DONE', async () => {
     repo.findPlain.mockResolvedValue(task({ status: TaskStatus.IN_PROGRESS }));
     await service.updateStatus(TASK, { status: TaskStatus.DONE }, worker);
-    expect(repo.updateStatusIf).toHaveBeenCalledWith(TASK, TaskStatus.IN_PROGRESS, {
-      status: TaskStatus.DONE,
-      completedAt: new Date('2026-12-06T10:00:00Z'),
-    });
+    expect(repo.update).toHaveBeenCalledWith(
+      TASK,
+      {
+        status: TaskStatus.DONE,
+        completedAt: new Date('2026-12-06T10:00:00Z'),
+      },
+      {},
+    );
   });
 
   it('forbids status changes on tasks of other workers', async () => {
@@ -193,7 +197,7 @@ describe('TasksService', () => {
   });
 
   it('returns 409 when the status changed concurrently', async () => {
-    repo.updateStatusIf.mockResolvedValue(false);
+    repo.findPlain.mockResolvedValue(task({ status: TaskStatus.IN_PROGRESS }));
     await expect(
       service.updateStatus(TASK, { status: TaskStatus.IN_PROGRESS }, worker),
     ).rejects.toBeInstanceOf(ConflictException);

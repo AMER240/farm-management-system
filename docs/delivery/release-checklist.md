@@ -48,7 +48,7 @@ Run with PostgreSQL and the seeded backend on `http://localhost:3000/api/v1` and
 
 1. **Automated frontend verification (from `frontend/`):**
    - [ ] `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build` all pass with zero errors.
-   - [ ] Verify `/ui-kit` returns `404` when running a production build (`npm run start`).
+   - [x] Verify `/ui-kit` returns `404` when running a production build (`npm run start`).
 2. **Authentication & Fail-Closed Access:**
    - [ ] Unauthenticated visit to `/fields`, `/inventory`, or `/tasks` redirects to `/login` without flashing write buttons.
    - [ ] Sign in as `admin@farm.local`, `manager@farm.local`, and `worker@farm.local` using `SEED_DEMO_PASSWORD` from `backend/.env`.
@@ -88,7 +88,8 @@ Record each run: date, branch and commit, who ran it, what passed and what was n
 
 | Date | Branch / commit | By | Covered | Result | Not covered |
 |---|---|---|---|---|---|
-| 2026-12-16 | `feature/fe-08-integration-qa` @ `00e4f21` | reyyandemir07 | Section 7 against the seeded API (`NEXT_PUBLIC_API_MOCKS=false`): `MANAGER` dashboard and reports (including the employee task report), health record archive → `Arşivlenenler` → restore on `TR-0001`, production list; `WORKER` menu without dashboard/reports, read-only health tab with archive filter, `403` on `/reports/tasks`; health tab at `390px` without horizontal overflow. API checked directly: archive/restore `200`, `archived=false/true/all` counts, `WORKER` archive `403`. Automated: typecheck, lint, 194 tests, build | Pass, no console errors | `ADMIN` login (same permissions as `MANAGER`), animal create/edit and status flow against the real API (covered by unit tests with mocks), sections 3–6 and 8
+| 2026-12-16 | `feature/fe-08-integration-qa` @ `00e4f21` | reyyandemir07 | Section 7 against the seeded API (`NEXT_PUBLIC_API_MOCKS=false`): `MANAGER` dashboard and reports (including the employee task report), health record archive → `Arşivlenenler` → restore on `TR-0001`, production list; `WORKER` menu without dashboard/reports, read-only health tab with archive filter, `403` on `/reports/tasks`; health tab at `390px` without horizontal overflow. API checked directly: archive/restore `200`, `archived=false/true/all` counts, `WORKER` archive `403`. Automated: typecheck, lint, 194 tests, build | Pass, no console errors | `ADMIN` login (same permissions as `MANAGER`), animal create/edit and status flow against the real API (covered by unit tests with mocks), sections 3–6 and 8 |
+| 2026-12-16 | `feature/fe-08-integration-qa` from `59cf448` plus QA fixes | Codex | [Independent QA evidence](fe-08-qa-report.md) · PostgreSQL migrations and two seeds, live API for three roles, Chromium at 1440/375/390, production `node scripts/check-ui-kit.mjs` | 260 unit, 124 integration and 195 frontend tests passed. Both builds, lint, typecheck and production 404 passed | Physical devices, other engines, full screen-reader and load testing |
 
 ## 4. Release `develop` → `main`
 
