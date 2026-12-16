@@ -249,7 +249,7 @@ describe('BE-10 V1 compliance (integration)', () => {
       const list = await api().get('/api/v1/inventory/items').set(as('worker')).expect(200);
       expect(list.body.items.map((i: { id: string }) => i.id)).not.toContain(item.id);
       const archivedList = await api()
-        .get('/api/v1/inventory/items?archived=true&lowStock=true')
+        .get('/api/v1/inventory/items?archived=true&lowStock=false')
         .set(as('worker'))
         .expect(200);
       expect(archivedList.body.items.map((i: { id: string }) => i.id)).toEqual([item.id]);

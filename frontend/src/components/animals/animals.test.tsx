@@ -74,7 +74,7 @@ describe("animal details", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("bulunamadı");
   });
 
-  it("adds, edits and deletes a health record", async () => {
+  it("adds, edits, archives and restores a health record", async () => {
     await renderAs("MANAGER", <AnimalView id={idOf(COW)} />);
     await openTab("Sağlık");
     expect(await screen.findByText("Henüz sağlık kaydı yok")).toBeInTheDocument();
@@ -91,9 +91,31 @@ describe("animal details", () => {
     await userEvent.click(dialog().getByRole("button", { name: "Kaydet" }));
     expect(await screen.findByRole("cell", { name: "Dinlenme" })).toBeInTheDocument();
 
-    await click(/^Sil: Topallık/);
-    await userEvent.click(dialog().getByRole("button", { name: "Kaydı sil" }));
+    // Health records are archived, never deleted (BE-10).
+    expect(screen.queryByRole("button", { name: /^Sil:/ })).not.toBeInTheDocument();
+    await click(/^Arşivle: Topallık/);
+    await userEvent.click(dialog().getByRole("button", { name: "Kaydı arşivle" }));
     expect(await screen.findByText("Henüz sağlık kaydı yok")).toBeInTheDocument();
+
+    await userEvent.selectOptions(screen.getByLabelText("Arşiv durumu"), "Arşivlenenler");
+    expect(await screen.findByText("Arşivlendi")).toBeInTheDocument();
+    await click(/^Geri yükle: Topallık/);
+    await userEvent.click(dialog().getByRole("button", { name: "Kaydı geri yükle" }));
+    expect(await screen.findByText("Arşivlenmiş sağlık kaydı yok")).toBeInTheDocument();
+
+    await userEvent.selectOptions(screen.getByLabelText("Arşiv durumu"), "Aktif");
+    expect(await screen.findByRole("cell", { name: /Topallık/ })).toBeInTheDocument();
+  });
+
+  it("lets workers see archived health records but not change them", async () => {
+    await renderAs("WORKER", <AnimalView id={idOf("TR-0002")} />);
+    await openTab("Sağlık");
+    expect(await screen.findByText("Mastitis")).toBeInTheDocument();
+    expect(screen.queryByText("Yanlış girilen kayıt")).not.toBeInTheDocument();
+
+    await userEvent.selectOptions(screen.getByLabelText("Arşiv durumu"), "Tümü");
+    expect(await screen.findByText("Yanlış girilen kayıt")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Arşivle|Geri yükle/ })).not.toBeInTheDocument();
   });
 
   it("records milk in litres as a decimal string", async () => {

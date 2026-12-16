@@ -2,6 +2,7 @@ import type { DateOnly, DecimalString } from "./common";
 import type { PlantingStatus } from "./crops";
 import type { InventoryUnit } from "./inventory";
 import type { TaskStatus } from "./tasks";
+import type { Role } from "./users";
 
 export interface ReportRange {
   from: DateOnly;
@@ -59,4 +60,30 @@ export interface ProductionReport {
     total: DecimalString;
     points: SeriesPoint[];
   }[];
+}
+
+/** Counts of one employee's tasks. completed + open = totalAssigned. */
+export interface TaskCounts {
+  totalAssigned: number;
+  /** Status DONE. */
+  completed: number;
+  /** Status TODO or IN_PROGRESS. */
+  open: number;
+  /** Open tasks whose dueDate is before asOf. */
+  overdue: number;
+}
+
+/** GET /reports/tasks: current state, from/to are not used. */
+export interface TaskReport {
+  /** Today (UTC), the date overdue is measured against. */
+  asOf: DateOnly;
+  /** Every active user plus inactive users who still have tasks, by name. */
+  employees: (TaskCounts & {
+    id: string;
+    name: string;
+    email: string;
+    role: Role;
+    active: boolean;
+  })[];
+  totals: TaskCounts;
 }

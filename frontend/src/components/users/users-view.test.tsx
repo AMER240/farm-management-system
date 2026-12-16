@@ -36,7 +36,12 @@ it("validates the form and shows a duplicate email from the server", async () =>
   await userEvent.type(dialog().getByLabelText(/Ad soyad/), "Kopya");
   await userEvent.type(dialog().getByLabelText(/E-posta/), "worker@farm.local");
   await userEvent.selectOptions(dialog().getByLabelText(/Rol/), "Çalışan");
-  await userEvent.type(dialog().getByLabelText(/Şifre/), "x");
+  await userEvent.type(dialog().getByLabelText(/Şifre/), "kisa");
+  await submit();
+  expect(dialog().getByLabelText(/Şifre/)).toHaveAccessibleDescription(/en az 8 karakter/i);
+
+  await userEvent.clear(dialog().getByLabelText(/Şifre/));
+  await userEvent.type(dialog().getByLabelText(/Şifre/), "demo-password");
   await submit();
   expect(await dialog().findByRole("alert")).toHaveTextContent("başka bir kullanıcıda kayıtlı");
 });

@@ -140,6 +140,8 @@ export function createField({ body, user }: CropMockRequest): Field {
     area: areaCheck.value,
     location,
     activePlanting: null,
+    isArchived: false,
+    archivedAt: null,
     createdAt: now,
     updatedAt: now,
   };
@@ -224,6 +226,8 @@ export function createCropType({ body, user }: CropMockRequest): CropType {
     id: crypto.randomUUID(),
     name,
     expectedGrowthDays: days,
+    isArchived: false,
+    archivedAt: null,
     createdAt: now,
     updatedAt: now,
   };
@@ -277,13 +281,94 @@ export function updateCropType({ params: [id], body, user }: CropMockRequest): C
   return updated;
 }
 
+export function archiveField({ params: [id], user }: CropMockRequest): Field {
+  assertCanWrite(user);
+  const index = mockFields.findIndex((f) => f.id === id);
+  if (index === -1) throw new MockError(404, "Field not found");
+  const current = mockFields[index];
+  if (current.isArchived) return current;
+  const hasActive = mockPlantings.some(
+    (p) => p.field.id === id && isActivePlantingStatus(p.status),
+  );
+  if (hasActive) {
+    throw new MockError(
+      409,
+      "This field has an active planting (PLANTED or GROWING); harvest or cancel it first",
+    );
+  }
+  const now = new Date().toISOString();
+  const updated: Field = {
+    ...current,
+    isArchived: true,
+    archivedAt: now,
+    updatedAt: now,
+  };
+  mockFields[index] = updated;
+  return updated;
+}
+
+export function restoreField({ params: [id], user }: CropMockRequest): Field {
+  assertCanWrite(user);
+  const index = mockFields.findIndex((f) => f.id === id);
+  if (index === -1) throw new MockError(404, "Field not found");
+  const current = mockFields[index];
+  if (!current.isArchived) return current;
+  const updated: Field = {
+    ...current,
+    isArchived: false,
+    archivedAt: null,
+    updatedAt: new Date().toISOString(),
+  };
+  mockFields[index] = updated;
+  return updated;
+}
+
+export function archiveCropType({ params: [id], user }: CropMockRequest): CropType {
+  assertCanWrite(user);
+  const index = mockCropTypes.findIndex((c) => c.id === id);
+  if (index === -1) throw new MockError(404, "Crop type not found");
+  const current = mockCropTypes[index];
+  if (current.isArchived) return current;
+  const now = new Date().toISOString();
+  const updated: CropType = {
+    ...current,
+    isArchived: true,
+    archivedAt: now,
+    updatedAt: now,
+  };
+  mockCropTypes[index] = updated;
+  return updated;
+}
+
+export function restoreCropType({ params: [id], user }: CropMockRequest): CropType {
+  assertCanWrite(user);
+  const index = mockCropTypes.findIndex((c) => c.id === id);
+  if (index === -1) throw new MockError(404, "Crop type not found");
+  const current = mockCropTypes[index];
+  if (!current.isArchived) return current;
+  const updated: CropType = {
+    ...current,
+    isArchived: false,
+    archivedAt: null,
+    updatedAt: new Date().toISOString(),
+  };
+  mockCropTypes[index] = updated;
+  return updated;
+}
+
 export function createPlanting({ body, user }: CropMockRequest): Planting {
   assertCanWrite(user);
   const input = (body ?? {}) as Partial<CreatePlantingInput>;
   const field = mockFields.find((f) => f.id === input.fieldId);
   if (!field) throw new MockError(404, "Field not found");
+  if (field.isArchived) {
+    throw new MockError(409, "Field is archived and cannot be used for new records");
+  }
   const cropType = mockCropTypes.find((c) => c.id === input.cropTypeId);
   if (!cropType) throw new MockError(404, "Crop type not found");
+  if (cropType.isArchived) {
+    throw new MockError(409, "Crop type is archived and cannot be used for new records");
+  }
 
   if (!input.plantingDate || !DATE_RE.test(input.plantingDate)) {
     throw new MockError(400, "plantingDate must be a valid YYYY-MM-DD date");
@@ -420,6 +505,10 @@ export function createHarvest({ params: [plantingId], body, user }: CropMockRequ
   const index = mockPlantings.findIndex((p) => p.id === plantingId);
   if (index === -1) throw new MockError(404, "Planting not found");
   const planting = mockPlantings[index];
+  const field = mockFields.find((f) => f.id === planting.field.id);
+  if (field?.isArchived) {
+    throw new MockError(409, "Field is archived and cannot be used for new records");
+  }
 
   if (planting.status === "CANCELLED") {
     throw new MockError(409, "Cannot record a harvest for a cancelled planting");

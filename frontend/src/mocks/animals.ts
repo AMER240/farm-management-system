@@ -110,6 +110,8 @@ interface StoredRecord {
 function recordWrites<T extends StoredRecord, I extends { recordDate: string }>(
   records: T[],
   check: (animal: Animal, input: Partial<I>, isNew: boolean) => void = () => {},
+  /** Fields the backend adds to a new record, such as timestamps. */
+  extraFields: () => Partial<T> = () => ({}),
 ) {
   // Newest first, as the backend lists them.
   const sort = () => records.sort((a, b) => b.recordDate.localeCompare(a.recordDate));
@@ -127,7 +129,12 @@ function recordWrites<T extends StoredRecord, I extends { recordDate: string }>(
       }
       assertRecordDate(animal, input.recordDate);
       check(animal, input, true);
-      const record = { ...input, id: crypto.randomUUID(), animalId } as unknown as T;
+      const record = {
+        ...input,
+        ...extraFields(),
+        id: crypto.randomUUID(),
+        animalId,
+      } as unknown as T;
       records.push(record);
       sort();
       return record;
@@ -146,12 +153,47 @@ function recordWrites<T extends StoredRecord, I extends { recordDate: string }>(
     remove({ params: [animalId, recordId] }: WriteRequest): void {
       records.splice(findIndex(animalId, recordId), 1);
     },
+    findIndex,
   };
 }
 
-export const healthWrites = recordWrites<(typeof healthRecords)[number], HealthRecordInput>(
+type StoredHealthRecord = (typeof healthRecords)[number];
+
+const baseHealthWrites = recordWrites<StoredHealthRecord, HealthRecordInput>(
   healthRecords,
+  undefined,
+  () => {
+    const now = new Date().toISOString();
+    return { isArchived: false, archivedAt: null, createdAt: now, updatedAt: now };
+  },
 );
+
+/**
+ * Health records are archived, never deleted (BE-10). Archiving is idempotent and
+ * also works for SOLD or DECEASED animals; the first archivedAt is kept.
+ */
+function setHealthArchived(isArchived: boolean) {
+  return ({ params: [animalId, recordId] }: WriteRequest): StoredHealthRecord => {
+    const index = baseHealthWrites.findIndex(animalId, recordId);
+    const record = healthRecords[index];
+    if (record.isArchived === isArchived) return record;
+    const now = new Date().toISOString();
+    const updated = { ...record, isArchived, archivedAt: isArchived ? now : null, updatedAt: now };
+    healthRecords[index] = updated;
+    return updated;
+  };
+}
+
+export const healthWrites = {
+  create: baseHealthWrites.create,
+  update: baseHealthWrites.update,
+  archive: setHealthArchived(true),
+  restore: setHealthArchived(false),
+  /** Deprecated DELETE: archives the record and answers 204. */
+  remove: (request: WriteRequest): void => {
+    setHealthArchived(true)(request);
+  },
+};
 
 export const productionWrites = recordWrites<
   (typeof productionRecords)[number],

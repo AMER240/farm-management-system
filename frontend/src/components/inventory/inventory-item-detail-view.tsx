@@ -1,16 +1,18 @@
 "use client";
 
-import { ArrowDownUp, ArrowLeft, Pencil } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowDownUp, ArrowLeft, Pencil } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { Modal } from "@/components/ui/modal";
 import { Pagination } from "@/components/ui/pagination";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
+import { api } from "@/lib/api/client";
 import { useApiQuery } from "@/lib/api/use-api-query";
 import { formatDateTime, formatDecimal } from "@/lib/format";
 import { inventoryCategoryLabels, stockMovementTypeLabels, unitLabels } from "@/lib/labels";
@@ -72,7 +74,9 @@ export function InventoryItemDetailView({ id, role }: InventoryItemDetailViewPro
   const toast = useToast();
   const canManage = useCanManage(role);
   const [movementsPage, setMovementsPage] = useState(1);
-  const [modalMode, setModalMode] = useState<"edit" | "movement" | null>(null);
+  const [modalMode, setModalMode] = useState<"edit" | "movement" | "archive" | "restore" | null>(
+    null,
+  );
   const [isSaving, setIsSaving] = useState(false);
 
   const itemQuery = useApiQuery<InventoryItem>(`/inventory/items/${id}`);
@@ -137,17 +141,40 @@ export function InventoryItemDetailView({ id, role }: InventoryItemDetailViewPro
                 <Pencil aria-hidden className="size-4" />
                 Ürünü düzenle
               </Button>
-              <Button onClick={() => setModalMode("movement")}>
-                <ArrowDownUp aria-hidden className="size-4" />
-                Stok hareketi ekle
-              </Button>
+              {item.isArchived ? (
+                <Button variant="secondary" onClick={() => setModalMode("restore")}>
+                  <ArchiveRestore aria-hidden className="size-4" />
+                  Geri yükle
+                </Button>
+              ) : (
+                <>
+                  <Button variant="secondary" onClick={() => setModalMode("archive")}>
+                    <Archive aria-hidden className="size-4" />
+                    Arşivle
+                  </Button>
+                  <Button onClick={() => setModalMode("movement")}>
+                    <ArrowDownUp aria-hidden className="size-4" />
+                    Stok hareketi ekle
+                  </Button>
+                </>
+              )}
             </>
           )
         }
       />
 
+      {item.isArchived && (
+        <p className="rounded-lg border border-line bg-warning-soft/50 px-4 py-3 text-sm text-ink">
+          Bu envanter kalemi arşivlenmiştir. Geçmiş stok hareketleri okunabilir ve ürün bilgileri
+          düzeltilebilir; ancak yeni stok hareketi eklenemez.
+        </p>
+      )}
+
       <section className="rounded-lg border border-line bg-surface p-5">
-        <h2 className="mb-4 text-base font-semibold">Ürün bilgileri</h2>
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <h2 className="text-base font-semibold">Ürün bilgileri</h2>
+          {item.isArchived && <Badge>Arşivlendi</Badge>}
+        </div>
         <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           <div className="flex flex-col gap-1">
             <dt className="text-xs font-medium text-ink-muted">Kategori</dt>
@@ -168,7 +195,9 @@ export function InventoryItemDetailView({ id, role }: InventoryItemDetailViewPro
           <div className="flex flex-col gap-1">
             <dt className="text-xs font-medium text-ink-muted">Durum</dt>
             <dd>
-              {item.isLowStock ? (
+              {item.isArchived ? (
+                <Badge>Arşivlendi</Badge>
+              ) : item.isLowStock ? (
                 <Badge tone="warning">Stok düşük</Badge>
               ) : (
                 <Badge tone="success">Yeterli</Badge>
@@ -201,9 +230,13 @@ export function InventoryItemDetailView({ id, role }: InventoryItemDetailViewPro
           empty={
             <EmptyState
               title="Bu ürün için henüz stok hareketi yok"
-              description="İlk açılış stoğunu Giriş (IN) hareketi ile kaydedebilirsiniz."
+              description={
+                item.isArchived
+                  ? "Arşivlenmiş ürün için yeni stok hareketi eklenemez."
+                  : "İlk açılış stoğunu Giriş (IN) hareketi ile kaydedebilirsiniz."
+              }
               action={
-                canManage ? (
+                canManage && !item.isArchived ? (
                   <Button size="sm" onClick={() => setModalMode("movement")}>
                     Stok hareketi ekle
                   </Button>
@@ -239,7 +272,7 @@ export function InventoryItemDetailView({ id, role }: InventoryItemDetailViewPro
       </Modal>
 
       <Modal
-        open={modalMode === "movement"}
+        open={modalMode === "movement" && !item.isArchived}
         onClose={closeModal}
         isBusy={isSaving}
         title="Stok hareketi ekle"
@@ -261,6 +294,36 @@ export function InventoryItemDetailView({ id, role }: InventoryItemDetailViewPro
           }}
         />
       </Modal>
+
+      <ConfirmDialog
+        open={modalMode === "archive"}
+        title="Ürün arşivlensin mi?"
+        description={`${item.name} ürünü aktif listeden ve düşük stok uyarılarından çıkarılır; geçmiş stok hareketleri korunur. Arşivlenmiş ürüne yeni stok hareketi eklenemez.`}
+        confirmLabel="Arşivle"
+        variant="danger"
+        onClose={() => setModalMode(null)}
+        onConfirm={async () => {
+          const updated = await api.post<InventoryItem>(`/inventory/items/${item.id}/archive`);
+          setModalMode(null);
+          toast.success(`${updated.name} ürünü arşivlendi.`);
+          itemQuery.refetch();
+        }}
+      />
+
+      <ConfirmDialog
+        open={modalMode === "restore"}
+        title="Ürün geri yüklensin mi?"
+        description={`${item.name} ürünü yeniden aktif envanter listesine alınır.`}
+        confirmLabel="Geri yükle"
+        variant="primary"
+        onClose={() => setModalMode(null)}
+        onConfirm={async () => {
+          const updated = await api.post<InventoryItem>(`/inventory/items/${item.id}/restore`);
+          setModalMode(null);
+          toast.success(`${updated.name} ürünü geri yüklendi.`);
+          itemQuery.refetch();
+        }}
+      />
     </>
   );
 }

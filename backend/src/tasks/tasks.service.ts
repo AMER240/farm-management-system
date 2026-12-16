@@ -1,9 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, Task, TaskStatus } from '@prisma/client';
 import { AuthUser, isManagerRole } from '../common/auth/auth-user';
 import {
@@ -121,15 +116,20 @@ export class TasksService {
     dto: UpdateTaskStatusDto,
     user: AuthUser,
   ): Promise<TaskResponseDto> {
-    const current = await this.getAccessible(id, user);
-    TaskTransitionPolicy.assertTransition(user.role, current.status, dto.status);
-    const ok = await this.repo.updateStatusIf(id, current.status, {
-      status: dto.status,
-      completedAt: dto.status === TaskStatus.DONE ? this.now() : null,
+    return this.repo.withLockedTask(id, async (current, tx) => {
+      if (!current) throw new NotFoundException('Task not found');
+      TaskAccessPolicy.assertCanAccess(current, user);
+      TaskTransitionPolicy.assertTransition(user.role, current.status, dto.status);
+      const task = await this.repo.update(
+        id,
+        {
+          status: dto.status,
+          completedAt: dto.status === TaskStatus.DONE ? this.now() : null,
+        },
+        tx,
+      );
+      return toTaskResponse(task, todayUtc(this.now()));
     });
-    if (!ok)
-      throw new ConflictException('Task status was changed by someone else; reload and retry');
-    return this.get(id, user);
   }
 
   async listComments(
@@ -148,13 +148,15 @@ export class TasksService {
     dto: CreateTaskCommentDto,
     user: AuthUser,
   ): Promise<TaskCommentResponseDto> {
-    await this.getAccessible(taskId, user);
-    const comment = await this.repo.createComment({
-      taskId,
-      userId: user.id,
-      content: dto.content,
+    return this.repo.withLockedTask(taskId, async (task, tx) => {
+      if (!task) throw new NotFoundException('Task not found');
+      TaskAccessPolicy.assertCanAccess(task, user);
+      const comment = await this.repo.createComment(
+        { taskId, userId: user.id, content: dto.content },
+        tx,
+      );
+      return toCommentResponse(comment);
     });
-    return toCommentResponse(comment);
   }
 
   private async getAccessible(id: string, user: AuthUser): Promise<Task> {

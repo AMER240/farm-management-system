@@ -41,7 +41,57 @@ Manual smoke test in Swagger (`/docs`, use **Authorize** with the login token):
 - [ ] No response contains `passwordHash`
 - [ ] Frontend runs against this API with `CORS_ORIGIN` set to its origin
 
-## 3. Release `develop` → `main`
+## 3. Frontend–Backend E2E & Smoke Test Checklist (`NEXT_PUBLIC_API_MOCKS=false`)
+
+Run with PostgreSQL and the seeded backend on `http://localhost:3000/api/v1` and the frontend on
+`http://localhost:3001` (`frontend/.env.local` has `NEXT_PUBLIC_API_MOCKS=false`):
+
+1. **Automated frontend verification (from `frontend/`):**
+   - [ ] `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build` all pass with zero errors.
+   - [x] Verify `/ui-kit` returns `404` when running a production build (`npm run start`).
+2. **Authentication & Fail-Closed Access:**
+   - [ ] Unauthenticated visit to `/fields`, `/inventory`, or `/tasks` redirects to `/login` without flashing write buttons.
+   - [ ] Sign in as `admin@farm.local`, `manager@farm.local`, and `worker@farm.local` using `SEED_DEMO_PASSWORD` from `backend/.env`.
+   - [ ] Wrong password returns `401` with Turkish error feedback and clears the password input; exceeding `LOGIN_RATE_LIMIT` shows the Turkish `429` rate-limit message.
+   - [ ] Reloading the browser clears the in-memory JWT and returns to `/login`.
+3. **User Management (`ADMIN` only):**
+   - [ ] `ADMIN` can create a user (client validates 8–128 char password), edit details, and deactivate/reactivate another account.
+   - [ ] Attempting to demote or deactivate the last active `ADMIN` fails with `409` inside the dialog.
+   - [ ] `MANAGER` and `WORKER` do not see `/users` in the sidebar and receive a `403` error state if opening `/users` directly.
+4. **Fields, Crop Types, Plantings & Archiving (BE-05 / BE-10):**
+   - [ ] `ADMIN`/`MANAGER` can create/edit fields and crop types, start a planting, and record a harvest (history stays preserved and totals update without `Number` arithmetic).
+   - [ ] Archiving a field with an active `PLANTED`/`GROWING` planting fails with `409` inside the confirmation dialog.
+   - [ ] Archiving an idle field (`POST /fields/:id/archive`) and a crop type hides them from the default `Aktif` filter, displays the `"Arşivlendi"` badge under `Arşivlenenler`/`Tümü`, keeps historical plantings readable, and restores cleanly (`POST .../restore`).
+   - [ ] Archived fields and crop types are excluded from new planting dropdowns, `"Yeni ekim"` / `"Hasat ekle"` are blocked on archived fields, and API `409` responses render inside the modal.
+   - [ ] `WORKER` sees fields, crop types, plantings, and harvests as strictly read-only.
+5. **Inventory & Immutable Stock Movements (BE-06 / BE-10):**
+   - [ ] `ADMIN`/`MANAGER` can create/edit items (no direct balance input; `PIECE` items enforce whole numbers) and record `IN`/`OUT` movements; balances and `/inventory/alerts` refresh automatically.
+   - [ ] Movement history has no edit or delete actions; an `OUT` exceeding balance warns in the form and handles server `409`.
+   - [ ] Archiving an inventory item (`POST /inventory/items/:id/archive`) removes it from `/inventory/alerts`, displays the `"Arşivlendi"` badge, keeps movement history readable, excludes it from `StockMovementForm` (blocking new `IN`/`OUT` movements), and restores cleanly.
+   - [ ] `WORKER` sees inventory, alerts, and movement history as strictly read-only.
+6. **Tasks & Comments (BE-07):**
+   - [ ] `ADMIN`/`MANAGER` creates and edits tasks using active assignees (`GET /users/assignable`, never `/users`), filters by status/priority/assignee/overdue/due date, and can reopen a `DONE` task.
+   - [ ] `WORKER` sees only own tasks, moves status forward (`TODO → IN_PROGRESS → DONE`), cannot reopen `DONE` tasks, and adds comments; `403`/`404` responses keep the server state (no unrolled-back optimistic updates).
+7. **Animals, Health, Production, Dashboard & Reports (BE-03 / BE-04 / BE-08 / BE-10):**
+   - [ ] `ADMIN`/`MANAGER` can add and edit animals; tags are stored upper-case and a duplicate tag returns `409` inside the dialog.
+   - [ ] Status changes offer only allowed transitions (`ACTIVE ↔ SICK`, `ACTIVE`/`SICK → SOLD`/`DECEASED`); a `SOLD`/`DECEASED` animal is read-only and blocks new health and production records, while existing records stay correctable.
+   - [ ] Archiving a health record (`POST /animals/:id/health-records/:recordId/archive`) hides it from the default `Aktif` filter, shows it with the `"Arşivlendi"` badge under `Arşivlenenler`/`Tümü`, and `"Geri yükle"` restores it. Health records have no delete action; production records keep delete.
+   - [ ] Milk is recorded in litres (max 3 decimals) and eggs as whole pieces; record dates before the birth date or in the future are refused.
+   - [ ] Dashboard shows the seeded figures; `/reports` shows harvest and production charts for the chosen range and the employee task report (`GET /reports/tasks`), which ignores the range.
+   - [ ] `WORKER` has no dashboard or reports in the menu (`/reports/tasks` returns `403`) and sees animals, health (including the archive filter) and production as strictly read-only.
+8. **Responsive & Mobile Smoke Test:**
+   - [ ] At mobile viewport width (`375px`), navigation collapses into the mobile drawer menu, tables scroll horizontally without page overflow, and modals/dialogs remain usable inside the viewport.
+
+### Smoke test log
+
+Record each run: date, branch and commit, who ran it, what passed and what was not covered.
+
+| Date | Branch / commit | By | Covered | Result | Not covered |
+|---|---|---|---|---|---|
+| 2026-12-16 | `feature/fe-08-integration-qa` @ `00e4f21` | reyyandemir07 | Section 7 against the seeded API (`NEXT_PUBLIC_API_MOCKS=false`): `MANAGER` dashboard and reports (including the employee task report), health record archive → `Arşivlenenler` → restore on `TR-0001`, production list; `WORKER` menu without dashboard/reports, read-only health tab with archive filter, `403` on `/reports/tasks`; health tab at `390px` without horizontal overflow. API checked directly: archive/restore `200`, `archived=false/true/all` counts, `WORKER` archive `403`. Automated: typecheck, lint, 194 tests, build | Pass, no console errors | `ADMIN` login (same permissions as `MANAGER`), animal create/edit and status flow against the real API (covered by unit tests with mocks), sections 3–6 and 8 |
+| 2026-12-16 | `feature/fe-08-integration-qa` from `59cf448` plus QA fixes | Codex | [Independent QA evidence](fe-08-qa-report.md) · PostgreSQL migrations and two seeds, live API for three roles, Chromium at 1440/375/390, production `node scripts/check-ui-kit.mjs` | 260 unit, 124 integration and 195 frontend tests passed. Both builds, lint, typecheck and production 404 passed | Physical devices, other engines, full screen-reader and load testing |
+
+## 4. Release `develop` → `main`
 
 1. Open a PR from `develop` to `main` titled `release: vX.Y.Z`, listing the merged PRs.
 2. Wait for **Backend CI** and a review from AMER240.

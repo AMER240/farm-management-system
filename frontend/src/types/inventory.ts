@@ -12,6 +12,8 @@ export interface InventoryItem {
   minQuantity: DecimalString;
   currentQuantity: DecimalString;
   isLowStock: boolean;
+  isArchived: boolean;
+  archivedAt: Timestamp | null;
   createdAt: Timestamp;
   updatedAt: Timestamp;
 }

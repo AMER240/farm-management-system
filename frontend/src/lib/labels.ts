@@ -1,3 +1,4 @@
+import type { ArchivedFilter } from "@/types/common";
 import type { AnimalGender, AnimalStatus, AnimalType, ProductType } from "@/types/animals";
 import type { PlantingStatus } from "@/types/crops";
 import type { InventoryCategory, InventoryUnit, StockMovementType } from "@/types/inventory";
@@ -81,6 +82,12 @@ export const taskPriorityLabels: Record<TaskPriority, StatusLabel> = {
   LOW: { label: "Düşük", tone: "neutral" },
   MEDIUM: { label: "Orta", tone: "info" },
   HIGH: { label: "Yüksek", tone: "danger" },
+};
+
+export const archivedFilterLabels: Record<ArchivedFilter, string> = {
+  false: "Aktif",
+  true: "Arşivlenenler",
+  all: "Tümü",
 };
 
 /** Options for <Select> from any label map above. */

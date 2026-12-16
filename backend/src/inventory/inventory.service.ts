@@ -37,12 +37,12 @@ export class InventoryService {
   ) {}
 
   async listItems(query: ListInventoryItemsQueryDto): Promise<Paginated<InventoryItemResponseDto>> {
-    const lowStock = { currentQuantity: this.repo.lowStockWhere().currentQuantity };
+    const lowStock = this.repo.lowStockWhere();
     const where: Prisma.InventoryItemWhereInput = {
       ...archivedWhere(query.archived),
       category: query.category,
       ...(query.search ? { name: { contains: query.search, mode: 'insensitive' } } : {}),
-      ...(query.lowStock === true ? lowStock : {}),
+      ...(query.lowStock === true ? { AND: lowStock } : {}),
       ...(query.lowStock === false ? { NOT: lowStock } : {}),
     };
     const { skip, take } = toSkipTake(query);

@@ -1,5 +1,6 @@
 "use client";
 
+import { Badge } from "@/components/ui/badge";
 import type { Column } from "@/components/ui/data-table";
 import { Input, Textarea } from "@/components/ui/form-fields";
 import { ModalForm } from "@/components/ui/modal-form";
@@ -18,7 +19,15 @@ import { RecordList, type RecordFormProps } from "./record-list";
 
 const columns: Column<HealthRecord>[] = [
   { header: "Tarih", cell: (record) => formatDate(record.recordDate) },
-  { header: "Teşhis", cell: (record) => <span className="font-medium">{record.diagnosis}</span> },
+  {
+    header: "Teşhis",
+    cell: (record) => (
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-medium">{record.diagnosis}</span>
+        {record.isArchived && <Badge>Arşivlendi</Badge>}
+      </div>
+    ),
+  },
   { header: "Tedavi", cell: (record) => record.treatment ?? "Belirtilmemiş" },
   { header: "Not", cell: (record) => record.notes },
 ];
@@ -31,6 +40,7 @@ export function HealthRecords({ animal, canEdit }: { animal: Animal; canEdit: bo
       columns={columns}
       describe={(record) => `${record.diagnosis}, ${formatDate(record.recordDate)}`}
       canEdit={canEdit}
+      archivable
       addBlockedReason={
         canReceiveRecords(animal)
           ? undefined

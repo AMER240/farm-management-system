@@ -1,27 +1,30 @@
 "use client";
 
-import { AlertTriangle, ArrowDownUp, Pencil, Plus } from "lucide-react";
+import { AlertTriangle, Archive, ArchiveRestore, ArrowDownUp, Pencil, Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { Input, Select } from "@/components/ui/form-fields";
 import { Modal } from "@/components/ui/modal";
 import { Pagination } from "@/components/ui/pagination";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
+import { api } from "@/lib/api/client";
 import { useApiQuery } from "@/lib/api/use-api-query";
 import { formatDateTime, formatDecimal } from "@/lib/format";
 import {
+  archivedFilterLabels,
   inventoryCategoryLabels,
   stockMovementTypeLabels,
   toOptions,
   unitLabels,
 } from "@/lib/labels";
 import { useCanManage } from "@/lib/use-can-manage";
-import type { Paginated } from "@/types/common";
+import type { ArchivedFilter, Paginated } from "@/types/common";
 import type { InventoryItem, StockMovement, StockMovementType } from "@/types/inventory";
 import type { Role } from "@/types/users";
 import { InventoryItemForm } from "./inventory-item-form";
@@ -30,10 +33,16 @@ import { useInventoryOptions } from "./use-inventory-options";
 
 const PAGE_SIZE = 10;
 
-const NO_ITEM_FILTERS = {
+const NO_ITEM_FILTERS: {
+  search: string;
+  category: string;
+  lowStock: string;
+  archived: ArchivedFilter;
+} = {
   search: "",
   category: "",
   lowStock: "",
+  archived: "false",
 };
 
 const NO_MOVEMENT_FILTERS = {
@@ -46,6 +55,8 @@ const NO_MOVEMENT_FILTERS = {
 type InventoryModal =
   | { kind: "create-item" }
   | { kind: "edit-item"; item: InventoryItem }
+  | { kind: "archive-item"; item: InventoryItem }
+  | { kind: "restore-item"; item: InventoryItem }
   | { kind: "movement"; initialItemId?: string; initialType?: StockMovementType }
   | null;
 
@@ -122,11 +133,12 @@ export function InventoryView({ role }: InventoryViewProps) {
     search: trimmedSearch,
     category: itemFilters.category,
     lowStock: itemFilters.lowStock,
+    archived: itemFilters.archived,
     page: itemsPage,
     limit: PAGE_SIZE,
   });
 
-  const allItemsQuery = useInventoryOptions(true);
+  const allItemsQuery = useInventoryOptions(true, "all");
 
   const alertsQuery = useApiQuery<Paginated<InventoryItem>>("/inventory/alerts", {
     limit: 20,
@@ -153,7 +165,12 @@ export function InventoryView({ role }: InventoryViewProps) {
     movementsQuery.refetch();
   }
 
-  const isItemFiltered = Object.values(itemFilters).some(Boolean);
+  const isItemFiltered =
+    Boolean(trimmedSearch) ||
+    Boolean(itemFilters.category) ||
+    Boolean(itemFilters.lowStock) ||
+    itemFilters.archived !== "false";
+
   const resetItemFilters = () => {
     setItemFilters(NO_ITEM_FILTERS);
     setItemsPage(1);
@@ -185,12 +202,15 @@ export function InventoryView({ role }: InventoryViewProps) {
     {
       header: "Ürün",
       cell: (item) => (
-        <Link
-          href={`/inventory/${item.id}`}
-          className="font-semibold text-brand hover:underline"
-        >
-          {item.name}
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href={`/inventory/${item.id}`}
+            className="font-semibold text-brand hover:underline"
+          >
+            {item.name}
+          </Link>
+          {item.isArchived && <Badge>Arşivlendi</Badge>}
+        </div>
       ),
     },
     {
@@ -222,7 +242,9 @@ export function InventoryView({ role }: InventoryViewProps) {
     {
       header: "Durum",
       cell: (item) =>
-        item.isLowStock ? (
+        item.isArchived ? (
+          <Badge>Arşivlendi</Badge>
+        ) : item.isLowStock ? (
           <Badge tone="warning">Stok düşük</Badge>
         ) : (
           <Badge tone="success">Yeterli</Badge>
@@ -241,17 +263,19 @@ export function InventoryView({ role }: InventoryViewProps) {
           </Link>
           {canManage && (
             <>
-              <Button
-                variant="ghost"
-                size="sm"
-                aria-label={`${item.name} için stok hareketi ekle`}
-                onClick={() =>
-                  setModal({ kind: "movement", initialItemId: item.id, initialType: "IN" })
-                }
-              >
-                <ArrowDownUp aria-hidden className="size-4" />
-                Hareket
-              </Button>
+              {!item.isArchived && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={`${item.name} için stok hareketi ekle`}
+                  onClick={() =>
+                    setModal({ kind: "movement", initialItemId: item.id, initialType: "IN" })
+                  }
+                >
+                  <ArrowDownUp aria-hidden className="size-4" />
+                  Hareket
+                </Button>
+              )}
               <Button
                 variant="ghost"
                 size="sm"
@@ -261,6 +285,27 @@ export function InventoryView({ role }: InventoryViewProps) {
                 <Pencil aria-hidden className="size-4" />
                 Düzenle
               </Button>
+              {item.isArchived ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={`${item.name} ürününü geri yükle`}
+                  onClick={() => setModal({ kind: "restore-item", item })}
+                >
+                  <ArchiveRestore aria-hidden className="size-4" />
+                  Geri yükle
+                </Button>
+              ) : (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={`${item.name} ürününü arşivle`}
+                  onClick={() => setModal({ kind: "archive-item", item })}
+                >
+                  <Archive aria-hidden className="size-4" />
+                  Arşivle
+                </Button>
+              )}
             </>
           )}
         </div>
@@ -273,6 +318,7 @@ export function InventoryView({ role }: InventoryViewProps) {
   };
 
   const alerts = alertsQuery.data?.items ?? [];
+  const activeItems = allItemsQuery.items.filter((item) => !item.isArchived);
 
   return (
     <>
@@ -317,7 +363,7 @@ export function InventoryView({ role }: InventoryViewProps) {
               variant="ghost"
               size="sm"
               onClick={() => {
-                setItemFilters((prev) => ({ ...prev, lowStock: "true" }));
+                setItemFilters((prev) => ({ ...prev, lowStock: "true", archived: "false" }));
                 setItemsPage(1);
               }}
             >
@@ -335,7 +381,7 @@ export function InventoryView({ role }: InventoryViewProps) {
           </div>
         ) : alerts.length === 0 ? (
           <p className="text-sm text-ink-muted">
-            Tüm ürünlerin mevcut stoğu minimum seviyenin üzerinde.
+            Tüm aktif ürünlerin mevcut stoğu minimum seviyenin üzerinde.
           </p>
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -376,7 +422,7 @@ export function InventoryView({ role }: InventoryViewProps) {
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold">Envanter listesi</h2>
         <div className="rounded-lg border border-line bg-surface p-4">
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Input
               label="Ürün ara"
               type="search"
@@ -394,6 +440,11 @@ export function InventoryView({ role }: InventoryViewProps) {
               placeholder="Tümü"
               options={[{ value: "true", label: "Yalnızca düşük stok" }]}
               {...bindItemFilter("lowStock")}
+            />
+            <Select
+              label="Arşiv durumu"
+              options={toOptions(archivedFilterLabels)}
+              {...bindItemFilter("archived")}
             />
           </div>
           {isItemFiltered && (
@@ -459,7 +510,7 @@ export function InventoryView({ role }: InventoryViewProps) {
               placeholder="Tümü"
               options={allItemsQuery.items.map((item) => ({
                 value: item.id,
-                label: item.name,
+                label: item.isArchived ? `${item.name} (Arşivlendi)` : item.name,
               }))}
               {...bindMovementFilter("itemId")}
             />
@@ -559,7 +610,7 @@ export function InventoryView({ role }: InventoryViewProps) {
           <StockMovementForm
             initialItemId={modal.initialItemId}
             initialType={modal.initialType}
-            items={allItemsQuery.items}
+            items={activeItems}
             onPendingChange={setIsSaving}
             onCancel={closeModal}
             onSaved={(saved) => {
@@ -574,6 +625,50 @@ export function InventoryView({ role }: InventoryViewProps) {
           />
         )}
       </Modal>
+
+      <ConfirmDialog
+        open={modal?.kind === "archive-item"}
+        title="Ürün arşivlensin mi?"
+        description={
+          modal?.kind === "archive-item"
+            ? `${modal.item.name} ürünü aktif listeden ve düşük stok uyarılarından çıkarılır; geçmiş stok hareketleri korunur. Arşivlenmiş ürüne yeni stok hareketi eklenemez.`
+            : ""
+        }
+        confirmLabel="Arşivle"
+        variant="danger"
+        onClose={() => setModal(null)}
+        onConfirm={async () => {
+          if (modal?.kind !== "archive-item") return;
+          const updated = await api.post<InventoryItem>(
+            `/inventory/items/${modal.item.id}/archive`,
+          );
+          setModal(null);
+          toast.success(`${updated.name} ürünü arşivlendi.`);
+          refetchAll();
+        }}
+      />
+
+      <ConfirmDialog
+        open={modal?.kind === "restore-item"}
+        title="Ürün geri yüklensin mi?"
+        description={
+          modal?.kind === "restore-item"
+            ? `${modal.item.name} ürünü yeniden aktif envanter listesine alınır.`
+            : ""
+        }
+        confirmLabel="Geri yükle"
+        variant="primary"
+        onClose={() => setModal(null)}
+        onConfirm={async () => {
+          if (modal?.kind !== "restore-item") return;
+          const updated = await api.post<InventoryItem>(
+            `/inventory/items/${modal.item.id}/restore`,
+          );
+          setModal(null);
+          toast.success(`${updated.name} ürünü geri yüklendi.`);
+          refetchAll();
+        }}
+      />
     </>
   );
 }

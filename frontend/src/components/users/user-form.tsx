@@ -12,6 +12,9 @@ type Values = { name: string; email: string; role: Role | ""; password: string }
 
 const roleOptions = toOptions(roleLabels);
 
+const PASSWORD_MIN_LENGTH = 8;
+const PASSWORD_MAX_LENGTH = 128;
+
 function validate(values: Values, isNew: boolean): FormErrors<Values> {
   const errors: FormErrors<Values> = {};
   if (!values.name.trim()) errors.name = "Ad girin.";
@@ -19,7 +22,13 @@ function validate(values: Values, isNew: boolean): FormErrors<Values> {
     errors.email = "Geçerli bir e-posta adresi girin, örneğin ad@ciftlik.com.";
   }
   if (!values.role) errors.role = "Rol seçin.";
-  if (isNew && !values.password) errors.password = "Şifre girin.";
+  if (isNew && !values.password) {
+    errors.password = "Şifre girin.";
+  } else if (values.password && values.password.length < PASSWORD_MIN_LENGTH) {
+    errors.password = `Şifre en az ${PASSWORD_MIN_LENGTH} karakter olmalıdır.`;
+  } else if (values.password.length > PASSWORD_MAX_LENGTH) {
+    errors.password = `Şifre en fazla ${PASSWORD_MAX_LENGTH} karakter olabilir.`;
+  }
   return errors;
 }
 
@@ -78,7 +87,11 @@ export function UserForm({ user, onSaved, onCancel }: UserFormProps) {
         type="password"
         required={!user}
         autoComplete="new-password"
-        hint={user ? "Boş bırakırsanız şifre değişmez." : undefined}
+        hint={
+          user
+            ? "Boş bırakırsanız şifre değişmez (en az 8 karakter)."
+            : "En az 8 karakter girin."
+        }
         {...bind("password")}
       />
     </ModalForm>

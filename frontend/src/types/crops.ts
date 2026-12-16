@@ -15,6 +15,8 @@ export interface Field {
     plantingDate: DateOnly;
     expectedHarvestDate: DateOnly;
   } | null;
+  isArchived: boolean;
+  archivedAt: Timestamp | null;
   createdAt: Timestamp;
   updatedAt: Timestamp;
 }
@@ -23,6 +25,8 @@ export interface CropType {
   id: string;
   name: string;
   expectedGrowthDays: number;
+  isArchived: boolean;
+  archivedAt: Timestamp | null;
   createdAt: Timestamp;
   updatedAt: Timestamp;
 }

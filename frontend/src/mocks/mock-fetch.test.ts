@@ -449,3 +449,105 @@ describe("inventory mock writes, 409 conflicts and roles", () => {
     ).rejects.toMatchObject({ status: 403 });
   });
 });
+
+describe("BE-10 archiving and restore rules in mocks", () => {
+  it("supports archive/restore, ?archived=false|true|all, and blocks operations on archived fields/crop-types/items", async () => {
+    const activeField = fixtures.fields[0]; // Değirmen Altı has active planting
+    const idleField = fixtures.fields[1]; // Dere Kenarı has HARVESTED planting
+    const crop = fixtures.cropTypes[0];
+    const feed = fixtures.inventoryItems[3]; // Süt yemi (isLowStock: true)
+
+    // Field with active planting cannot be archived -> 409
+    await expect(api.post(`/fields/${activeField.id}/archive`)).rejects.toMatchObject({
+      status: 409,
+    });
+
+    // Idle field can be archived and stays readable via GET /fields/:id
+    const archivedField = await api.post<Field>(`/fields/${idleField.id}/archive`);
+    expect(archivedField.isArchived).toBe(true);
+    expect(archivedField.archivedAt).not.toBeNull();
+    await expect(api.get<Field>(`/fields/${idleField.id}`)).resolves.toMatchObject({
+      id: idleField.id,
+      isArchived: true,
+    });
+
+    // Default list hides archived; ?archived=true shows only archived; invalid -> 400
+    const activeFields = await api.get<Paginated<Field>>("/fields");
+    expect(activeFields.items.some((f) => f.id === idleField.id)).toBe(false);
+    const archivedFields = await api.get<Paginated<Field>>("/fields", {
+      query: { archived: "true" },
+    });
+    expect(archivedFields.items.map((f) => f.id)).toEqual([idleField.id]);
+    await expect(api.get("/fields", { query: { archived: "bad" } })).rejects.toMatchObject({
+      status: 400,
+    });
+
+    // Archived field blocks new plantings and harvests -> 409
+    await expect(
+      api.post("/plantings", {
+        fieldId: idleField.id,
+        cropTypeId: crop.id,
+        plantingDate: "2026-10-01",
+      }),
+    ).rejects.toMatchObject({ status: 409 });
+
+    const harvestedPlanting = fixtures.plantings[2]; // on Dere Kenarı
+    await expect(
+      api.post(`/plantings/${harvestedPlanting.id}/harvests`, {
+        quantity: "100",
+        harvestDate: "2026-10-01",
+      }),
+    ).rejects.toMatchObject({ status: 409 });
+
+    // Restore field makes it active again
+    const restoredField = await api.post<Field>(`/fields/${idleField.id}/restore`);
+    expect(restoredField).toMatchObject({ isArchived: false, archivedAt: null });
+
+    // Crop type archive/restore and 409 on new planting
+    const archivedCrop = await api.post<CropType>(`/crop-types/${crop.id}/archive`);
+    expect(archivedCrop.isArchived).toBe(true);
+    await expect(api.get<CropType>(`/crop-types/${crop.id}`)).resolves.toMatchObject({
+      isArchived: true,
+    });
+    await expect(
+      api.post("/plantings", {
+        fieldId: idleField.id,
+        cropTypeId: crop.id,
+        plantingDate: "2026-10-01",
+      }),
+    ).rejects.toMatchObject({ status: 409 });
+    await expect(api.post<CropType>(`/crop-types/${crop.id}/restore`)).resolves.toMatchObject({
+      isArchived: false,
+    });
+
+    // Inventory item archive clears isLowStock, removes from alerts, and blocks movements -> 409
+    const archivedFeed = await api.post<InventoryItem>(`/inventory/items/${feed.id}/archive`);
+    expect(archivedFeed).toMatchObject({ isArchived: true, isLowStock: false });
+    const alertsAfterArchive = await api.get<Paginated<InventoryItem>>("/inventory/alerts");
+    expect(alertsAfterArchive.items.some((i) => i.id === feed.id)).toBe(false);
+    await expect(
+      api.post("/inventory/movements", {
+        itemId: feed.id,
+        type: "IN",
+        quantity: "10",
+        reason: "Deneme",
+      }),
+    ).rejects.toMatchObject({ status: 409 });
+
+    // Restore brings low-stock item back to alerts
+    const restoredFeed = await api.post<InventoryItem>(`/inventory/items/${feed.id}/restore`);
+    expect(restoredFeed).toMatchObject({ isArchived: false, isLowStock: true });
+
+    // WORKER cannot archive or restore
+    const workerLogin = await api.post<LoginResponse>("/auth/login", {
+      email: "worker@farm.local",
+      password: "demo",
+    });
+    setAccessToken(workerLogin.accessToken);
+    await expect(api.post(`/fields/${idleField.id}/archive`)).rejects.toMatchObject({ status: 403 });
+    await expect(api.post(`/crop-types/${crop.id}/archive`)).rejects.toMatchObject({ status: 403 });
+    await expect(api.post(`/inventory/items/${feed.id}/archive`)).rejects.toMatchObject({
+      status: 403,
+    });
+  });
+});

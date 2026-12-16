@@ -5,10 +5,11 @@ import { api } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import { todayUtc } from "@/lib/format";
 import { lastDays } from "@/lib/report-range";
-import type { SummaryReport } from "@/types/reports";
+import type { SummaryReport, TaskReport } from "@/types/reports";
 import { DailyBarChart } from "./daily-bar-chart";
 import { DashboardView } from "./dashboard-view";
 import { ReportsView } from "./reports-view";
+import { completionRate, TaskReportSection } from "./task-report";
 
 // Example from docs/api/reports.md.
 const summary: SummaryReport = {
@@ -102,7 +103,7 @@ describe("reports", () => {
     render(<ReportsView />);
     await waitFor(async () => expect(await findCharts()).toHaveLength(3));
     const { from, to } = lastDays(30, todayUtc());
-    expect(get.mock.calls[0][0]).toBe(`/reports/harvest?from=${from}&to=${to}`);
+    expect(get).toHaveBeenCalledWith(`/reports/harvest?from=${from}&to=${to}`, expect.anything());
     expect(screen.getByRole("button", { name: "Son 30 gün" })).toHaveAttribute(
       "aria-pressed",
       "true",
@@ -128,7 +129,9 @@ describe("reports", () => {
       Promise.resolve(
         path.startsWith("/reports/harvest")
           ? { range, unit: "KG", total: "0", points: [{ date: "2026-12-01", quantity: "0" }] }
-          : { range, series: [] },
+          : path.startsWith("/reports/tasks")
+            ? { asOf: "2026-12-01", employees: [], totals: taskReport.totals }
+            : { range, series: [] },
       ) as never,
     );
     render(<ReportsView />);
@@ -156,5 +159,69 @@ describe("daily chart", () => {
     const table = screen.getByRole("table", { name: "Hasat", hidden: true });
     expect(within(table).getAllByRole("row", { hidden: true })).toHaveLength(3);
     expect(table).toHaveTextContent("1.250,5");
+  });
+});
+
+// Example from docs/api/reports.md, plus an inactive user who still has a task.
+const taskReport: TaskReport = {
+  asOf: "2026-12-14",
+  employees: [
+    { id: "w", name: "Ali Worker", email: "worker@farm.local", role: "WORKER", active: true,
+      totalAssigned: 6, completed: 2, open: 4, overdue: 2 },
+    { id: "m", name: "Mia Manager", email: "manager@farm.local", role: "MANAGER", active: true,
+      totalAssigned: 0, completed: 0, open: 0, overdue: 0 },
+    { id: "o", name: "Old Worker", email: "old@farm.local", role: "WORKER", active: false,
+      totalAssigned: 1, completed: 1, open: 0, overdue: 0 },
+  ],
+  totals: { totalAssigned: 7, completed: 3, open: 4, overdue: 2 },
+};
+
+describe("employee task report", () => {
+  const rowOf = (name: string) => screen.getByRole("cell", { name: new RegExp(name) }).closest("tr")!;
+
+  it("shows each employee's counts, overdue tasks and the totals", async () => {
+    const get = vi.spyOn(api, "get").mockResolvedValue(taskReport);
+    render(<TaskReportSection />);
+    expect(await screen.findByText(/14\.12\.2026 itibarıyla/)).toBeInTheDocument();
+    expect(get).toHaveBeenCalledWith("/reports/tasks", expect.anything());
+
+    const ali = within(rowOf("Ali Worker"));
+    expect(ali.getByText("Çalışan")).toBeInTheDocument();
+    expect(ali.getByText("%33")).toBeInTheDocument();
+    expect(ali.getAllByText("2")).toHaveLength(2); // completed and overdue (badge)
+    expect(within(rowOf("Mia Manager")).getByText("—")).toBeInTheDocument();
+    expect(within(rowOf("Old Worker")).getByText("Pasif kullanıcı")).toBeInTheDocument();
+
+    const totals = screen.getByText("Atanan görev").parentElement!;
+    expect(totals).toHaveTextContent("7");
+  });
+
+  it("explains a forbidden role", async () => {
+    vi.spyOn(api, "get").mockRejectedValue(new ApiError(403));
+    render(<TaskReportSection />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("yetkiniz yok");
+  });
+
+  it("handles a farm without users", async () => {
+    vi.spyOn(api, "get").mockResolvedValue({
+      asOf: "2026-12-14",
+      employees: [],
+      totals: { totalAssigned: 0, completed: 0, open: 0, overdue: 0 },
+    });
+    render(<TaskReportSection />);
+    expect(await screen.findByText("Gösterilecek çalışan yok")).toBeInTheDocument();
+    expect(screen.queryByText("Atanan görev")).not.toBeInTheDocument();
+  });
+
+  it("is part of the reports page and works with the mock backend", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_MOCKS", "true");
+    render(<ReportsView />);
+    expect(await screen.findByRole("heading", { name: "Çalışan görevleri" })).toBeInTheDocument();
+    expect(await screen.findByRole("table", { name: "Çalışanlara göre görev durumu" })).toBeInTheDocument();
+  });
+
+  it("rounds the completion rate and has none without tasks", () => {
+    expect(completionRate({ totalAssigned: 3, completed: 2, open: 1, overdue: 0 })).toBe(67);
+    expect(completionRate({ totalAssigned: 0, completed: 0, open: 0, overdue: 0 })).toBeNull();
   });
 });

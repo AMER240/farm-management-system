@@ -16,7 +16,7 @@ import { formatDate, formatDateTime, formatDecimal } from "@/lib/format";
 import { plantingStatusLabels } from "@/lib/labels";
 import { useCanManage } from "@/lib/use-can-manage";
 import type { Paginated } from "@/types/common";
-import type { Harvest, Planting } from "@/types/crops";
+import type { Field, Harvest, Planting } from "@/types/crops";
 import type { Role } from "@/types/users";
 import { HarvestForm } from "./harvest-form";
 import { PlantingEditForm } from "./planting-form";
@@ -58,6 +58,9 @@ export function PlantingDetailView({ id, role }: PlantingDetailViewProps) {
   const [isSaving, setIsSaving] = useState(false);
 
   const plantingQuery = useApiQuery<Planting>(`/plantings/${id}`);
+  const fieldQuery = useApiQuery<Field>(
+    plantingQuery.data ? `/fields/${plantingQuery.data.field.id}` : null,
+  );
   const harvestsQuery = useApiQuery<Paginated<Harvest>>(
     plantingQuery.data ? `/plantings/${id}/harvests` : null,
     { page: harvestsPage, limit: HARVESTS_PAGE_SIZE },
@@ -101,6 +104,8 @@ export function PlantingDetailView({ id, role }: PlantingDetailViewProps) {
   }
 
   const planting = plantingQuery.data;
+  const isFieldArchived = Boolean(fieldQuery.data?.isArchived);
+  const canRecordHarvest = planting.status !== "CANCELLED" && fieldQuery.data?.isArchived === false;
   const closeModal = () => {
     if (!isSaving) setModalMode(null);
   };
@@ -118,7 +123,7 @@ export function PlantingDetailView({ id, role }: PlantingDetailViewProps) {
                 <Pencil aria-hidden className="size-4" />
                 Ekimi düzenle
               </Button>
-              {planting.status !== "CANCELLED" && (
+              {canRecordHarvest && (
                 <Button onClick={() => setModalMode("harvest")}>
                   <Plus aria-hidden className="size-4" />
                   Hasat ekle
@@ -132,6 +137,15 @@ export function PlantingDetailView({ id, role }: PlantingDetailViewProps) {
       {planting.status === "CANCELLED" && (
         <p className="rounded-lg border border-line bg-canvas px-4 py-3 text-sm text-ink-muted">
           Bu ekim iptal edilmiştir. Geçmiş kayıtlar korunur; yeni hasat kaydı eklenemez.
+        </p>
+      )}
+      {canManage && fieldQuery.error && (
+        <ErrorState error={fieldQuery.error} onRetry={fieldQuery.refetch} />
+      )}
+      {isFieldArchived && (
+        <p className="rounded-lg border border-line bg-warning-soft/50 px-4 py-3 text-sm text-ink">
+          Bu ekimin ait olduğu tarla arşivlenmiştir. Geçmiş hasat kayıtları korunur; yeni hasat
+          kaydı eklenemez.
         </p>
       )}
 
@@ -196,7 +210,7 @@ export function PlantingDetailView({ id, role }: PlantingDetailViewProps) {
               Tüm hasat kayıtları silinmeden saklanır.
             </p>
           </div>
-          {canManage && planting.status !== "CANCELLED" && (
+          {canManage && canRecordHarvest && (
             <Button size="sm" onClick={() => setModalMode("harvest")}>
               <Plus aria-hidden className="size-4" />
               Hasat ekle
@@ -218,10 +232,12 @@ export function PlantingDetailView({ id, role }: PlantingDetailViewProps) {
               description={
                 planting.status === "CANCELLED"
                   ? "İptal edilen ekim için hasat kaydı bulunmamaktadır."
-                  : "İlk hasat kaydını eklediğinizde ekim durumu otomatik olarak Hasat edildi olur."
+                  : isFieldArchived
+                    ? "Arşivlenmiş tarla için yeni hasat kaydı eklenemez."
+                    : "İlk hasat kaydını eklediğinizde ekim durumu otomatik olarak Hasat edildi olur."
               }
               action={
-                canManage && planting.status !== "CANCELLED" ? (
+                canManage && canRecordHarvest ? (
                   <Button size="sm" onClick={() => setModalMode("harvest")}>
                     Hasat ekle
                   </Button>
@@ -256,7 +272,7 @@ export function PlantingDetailView({ id, role }: PlantingDetailViewProps) {
       </Modal>
 
       <Modal
-        open={modalMode === "harvest" && planting.status !== "CANCELLED"}
+        open={modalMode === "harvest" && canRecordHarvest}
         onClose={closeModal}
         isBusy={isSaving}
         title="Hasat ekle"

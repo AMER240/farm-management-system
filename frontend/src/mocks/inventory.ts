@@ -105,6 +105,8 @@ export function createInventoryItem({ body, user }: InventoryMockRequest): Inven
     minQuantity: minCheck.value,
     currentQuantity: "0",
     isLowStock: isLowStock("0", minCheck.value),
+    isArchived: false,
+    archivedAt: null,
     createdAt: now,
     updatedAt: now,
   };
@@ -179,7 +181,7 @@ export function updateInventoryItem({
     category,
     unit,
     minQuantity: minCheck.value,
-    isLowStock: isLowStock(current.currentQuantity, minCheck.value),
+    isLowStock: !current.isArchived && isLowStock(current.currentQuantity, minCheck.value),
     updatedAt: new Date().toISOString(),
   };
   mockItems[index] = updated;
@@ -194,6 +196,41 @@ export function updateInventoryItem({
   return updated;
 }
 
+export function archiveInventoryItem({ params: [id], user }: InventoryMockRequest): InventoryItem {
+  assertCanWrite(user);
+  const index = mockItems.findIndex((item) => item.id === id);
+  if (index === -1) throw new MockError(404, "Inventory item not found");
+  const current = mockItems[index];
+  if (current.isArchived) return current;
+  const now = new Date().toISOString();
+  const updated: InventoryItem = {
+    ...current,
+    isLowStock: false,
+    isArchived: true,
+    archivedAt: now,
+    updatedAt: now,
+  };
+  mockItems[index] = updated;
+  return updated;
+}
+
+export function restoreInventoryItem({ params: [id], user }: InventoryMockRequest): InventoryItem {
+  assertCanWrite(user);
+  const index = mockItems.findIndex((item) => item.id === id);
+  if (index === -1) throw new MockError(404, "Inventory item not found");
+  const current = mockItems[index];
+  if (!current.isArchived) return current;
+  const updated: InventoryItem = {
+    ...current,
+    isLowStock: isLowStock(current.currentQuantity, current.minQuantity),
+    isArchived: false,
+    archivedAt: null,
+    updatedAt: new Date().toISOString(),
+  };
+  mockItems[index] = updated;
+  return updated;
+}
+
 export function createStockMovement({ body, user }: InventoryMockRequest): StockMovement {
   assertCanWrite(user);
   const input = (body ?? {}) as Partial<CreateStockMovementInput>;
@@ -201,6 +238,9 @@ export function createStockMovement({ body, user }: InventoryMockRequest): Stock
   const itemIndex = mockItems.findIndex((item) => item.id === input.itemId);
   if (itemIndex === -1) throw new MockError(404, "Inventory item not found");
   const item = mockItems[itemIndex];
+  if (item.isArchived) {
+    throw new MockError(409, "Inventory item is archived and cannot be used for new records");
+  }
 
   if (!input.type || !VALID_MOVEMENT_TYPES.has(input.type)) {
     throw new MockError(400, "type must be IN or OUT");

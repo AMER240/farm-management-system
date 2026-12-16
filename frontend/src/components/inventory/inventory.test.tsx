@@ -33,6 +33,8 @@ const sampleFeed: InventoryItem = {
   minQuantity: "500",
   currentQuantity: "85",
   isLowStock: true,
+  isArchived: false,
+  archivedAt: null,
   createdAt: "2026-11-02T08:00:00.000Z",
   updatedAt: "2026-11-02T08:00:00.000Z",
 };
@@ -45,6 +47,8 @@ const sampleMedicine: InventoryItem = {
   minQuantity: "10",
   currentQuantity: "4",
   isLowStock: true,
+  isArchived: false,
+  archivedAt: null,
   createdAt: "2026-11-02T08:00:00.000Z",
   updatedAt: "2026-11-02T08:00:00.000Z",
 };
@@ -324,5 +328,72 @@ describe("role-based visibility (fail-closed)", () => {
     await screen.findByRole("region", { name: "Envanter listesi" });
     expect(screen.queryByRole("button", { name: /Ürün ekle/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Stok hareketi ekle/ })).not.toBeInTheDocument();
+  });
+});
+
+describe("inventory archiving, alerts exclusion and movement block", () => {
+  it("archives and restores an item, removes archived low-stock alerts, and blocks movements on archived items", async () => {
+    enableMockBackend();
+    const user = userEvent.setup();
+
+    await renderAs("ADMIN", <InventoryView />);
+    const alertsSection = screen.getByRole("region", { name: "Düşük stok uyarıları" });
+    expect(await within(alertsSection).findByText("Süt yemi")).toBeInTheDocument();
+
+    // Archive Süt yemi
+    await user.click(screen.getByRole("button", { name: "Süt yemi ürününü arşivle" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Arşivle" }));
+
+    // Disappears from low-stock alerts and default active list
+    await waitFor(() =>
+      expect(within(alertsSection).queryByText("Süt yemi")).not.toBeInTheDocument(),
+    );
+    const itemsRegion = screen.getByRole("region", { name: "Envanter listesi" });
+    expect(within(itemsRegion).queryByRole("link", { name: "Süt yemi" })).not.toBeInTheDocument();
+
+    // Archived item is excluded from StockMovementForm product choices
+    await user.click(screen.getByRole("button", { name: "Stok hareketi ekle" }));
+    const moveDialog = screen.getByRole("dialog", { name: "Stok hareketi ekle" });
+    expect(within(moveDialog).queryByRole("option", { name: /Süt yemi/ })).not.toBeInTheDocument();
+    await user.click(within(moveDialog).getByRole("button", { name: "Vazgeç" }));
+
+    // Switch archive filter to Arşivlenenler -> shows Arşivlendi badge & no Hareket button
+    await user.selectOptions(screen.getByLabelText("Arşiv durumu"), "true");
+    expect(await within(itemsRegion).findByRole("link", { name: "Süt yemi" })).toBeInTheDocument();
+    expect(within(itemsRegion).getAllByText("Arşivlendi").length).toBeGreaterThan(0);
+    expect(
+      within(itemsRegion).queryByRole("button", { name: /stok hareketi ekle/i }),
+    ).not.toBeInTheDocument();
+
+    // Restore Süt yemi -> returns to alerts
+    await user.click(screen.getByRole("button", { name: "Süt yemi ürününü geri yükle" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Geri yükle" }));
+    expect(await within(alertsSection).findByText("Süt yemi")).toBeInTheDocument();
+  });
+
+  it("blocks movements on archived InventoryItemDetailView while keeping movement history readable", async () => {
+    const archivedFeed: InventoryItem = {
+      ...sampleFeed,
+      isLowStock: false,
+      isArchived: true,
+      archivedAt: "2026-12-10T08:00:00.000Z",
+    };
+
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes(`/inventory/items/${sampleFeed.id}`)) return jsonResponse(archivedFeed);
+      if (url.includes("/inventory/movements")) {
+        return jsonResponse({ items: [sampleMovement], total: 1, page: 1, limit: 10 });
+      }
+      return jsonResponse({});
+    });
+
+    renderWithToast(<InventoryItemDetailView id={sampleFeed.id} role="ADMIN" />);
+    expect(
+      await screen.findByText(/Bu envanter kalemi arşivlenmiştir.*yeni stok hareketi eklenemez/i),
+    ).toBeInTheDocument();
+    expect(await screen.findByText("Sabah yemlemesi")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Stok hareketi ekle/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Geri yükle/ })).toBeInTheDocument();
   });
 });
