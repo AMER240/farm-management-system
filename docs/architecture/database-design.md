@@ -134,12 +134,12 @@ HealthRecord has a composite (animalId, recordDate) index, but no standalone arc
 | Animal lifecycle and record dates | Animal row lock; transactional writes; FK | Animal domain rules, valid dates, terminal status and species correction checks |
 | Production | Quantity/unit/whole-egg CHECKs and animal FK | Species/product validation, animal status, date bounds, authorized corrections/deletion |
 | Field planting | Partial unique index; field lock; crop type shared lock | Archive eligibility, date ordering, one active cycle, conflict responses |
-| Harvest | Positive quantity CHECK, FK, transaction | Date bounds, first harvest closes cycle, block cancelled or superseded cycle |
+| Harvest | Positive quantity CHECK, FK, transaction | Date bounds, first harvest closes cycle, reject cancelled cycles and additional harvests if a newer non-cancelled cycle exists on the field |
 | Inventory movement | Item lock, conditional balance update, CHECKs and transaction | Positive amount, unit precision, archive checks, immutable ledger; correction by inverse movement |
-| Task state | Task row lock inside transaction, FK | Role-specific transitions, ownership, active assignee, completion time and overdue semantics |
-| Account changes | Unique email and transaction | Prevent last active admin deactivation/demotion |
+| Task status and comments | Task row locked FOR UPDATE inside the transaction, FK | Check current ownership for both writes. Check the transition and set or clear completedAt only for status changes. |
+| Account changes | Unique email and a transaction using a SHARE ROW EXCLUSIVE table lock on User | Prevent last active admin deactivation/demotion |
 
-SQL does not independently enforce all application invariants: e.g. species/product compatibility across tables, whole-piece inventory quantities, immutable movement history, archived-parent write restrictions, task ownership and lifecycle transitions. Avoid presenting those as CHECK constraints. Shared row locks serialize animal history and archive-related operations where the reviewed services use them. Inventory balance and ledger insertion commit or roll back together. Task status and comment writes lock the Task row in a transaction, then validate current ownership and transition (status only), and mutate within that transaction. Reassignment updates serialize on the same row.
+SQL does not independently enforce all application invariants: e.g. species/product compatibility across tables, whole-piece inventory quantities, immutable movement history, archived-parent write restrictions, task ownership and lifecycle transitions. Avoid presenting those as CHECK constraints. Health and production writes serialize with lifecycle changes through `SELECT ... FOR UPDATE` on the parent animal. Planting creation takes `FOR UPDATE` on the field and `FOR SHARE` on the crop type. The latter allows concurrent readers while blocking a conflicting archive update. Inventory balance and ledger insertion commit or roll back together. Task status and comment writes lock the Task row in a transaction, then validate current ownership and transition (status only), and mutate within that transaction. Reassignment updates serialize on the same row.
 
 ## 7. Archiving and retention (BE-10)
 
@@ -177,7 +177,7 @@ Use the repository migration commands, not manual production schema changes. The
 
 Reports use database-side count, groupBy, aggregate and parameterized SQL. The employee task report joins User to Task by assignedToId and uses filtered aggregate counts. Production totals group by product and unit; harvest quantities aggregate in KG. Independent dashboard queries do not guarantee one cross-indicator snapshot.
 
-Passwords and connection credentials are not part of the ERD beyond passwordHash field definition. Database access stays in backend infrastructure, with role/ownership enforcement at API boundaries. Production backup, TLS and database privileges require deployment verification.
+Passwords and connection credentials are not part of the ERD beyond passwordHash field definition. Database access stays on the server, with role/ownership enforcement at API boundaries. Production backup, TLS and database privileges require deployment verification.
 
 ## 11. Scope and remaining checks
 

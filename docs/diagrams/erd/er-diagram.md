@@ -197,13 +197,13 @@ Task.createdById and Task.assignedToId are separate relationships to User, not a
 ## 4. Modeling rules not expressed by cardinality alone
 
 - A field can have many historical plantings but at most one PLANTED/GROWING planting. This is a partial unique SQL index on fieldId, not a 1:1 relationship.
-- A planting may have multiple harvests, subject to lifecycle and newer-cycle checks in application code.
+- A planting may have multiple harvests. The application rejects cancelled cycles and archived fields. After the first harvest, a newer non-cancelled planting on that field blocks further entries.
 - HealthRecord, Field, CropType and InventoryItem have nullable archivedAt columns. Null means active. Animal instead uses terminal SOLD/DECEASED states.
 - isArchived, isLowStock, isOverdue, harvestCount and report totals are derived API values, not physical columns.
 - TaskComment has ON DELETE CASCADE from Task in the database, but no task deletion API is currently exposed.
 - StockMovement records current balance changes; inventory unit is on InventoryItem. Production and harvest do not automatically create stock movements.
 - There is no Farm, Warehouse, Report, Dashboard, separate Role table or general activity-log table.
 
-See [database design](../../architecture/database-design.md) for constraints, defaults, indexes and transaction semantics. This ERD describes source-defined structure, not a live database introspection or a UML class diagram.
+See [database design](../../architecture/database-design.md) for constraints, defaults, indexes and transaction semantics. All four Mermaid views rendered locally to SVG. This ERD describes source-defined structure, not a live database introspection or a UML class diagram.
 
 FE-08 did not change the Prisma schema or migrations. Task locking and low-stock filtering are application/query behavior, not new ER relationships.
