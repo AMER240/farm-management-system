@@ -1,0 +1,69 @@
+@startuml
+title Reports — narrow source interfaces and aggregation
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+hide empty members
+class ReportsController
+class ReportsService {
+  - repo : ReportsRepository
+  - animals : AnimalReportSource
+  - production : ProductionReportSource
+  + summary(query)
+  + productionSeries(query)
+  + harvestSeries(query)
+  + employeeTasks()
+}
+class ReportsRepository {
+  + countFields()
+  + plantingsByStatus()
+  + harvestTotal(from, to)
+  + harvestDaily(from, to)
+  + lowStock()
+  + tasksByStatus()
+  + countOverdueTasks(today)
+  + tasksByEmployee(today)
+}
+interface AnimalReportSource {
+  + countByType()
+  + countByStatus()
+}
+interface ProductionReportSource {
+  + totals(from : Date, to : Date)
+  + daily(from : Date, to : Date)
+}
+class PrismaAnimalReportSource
+class PrismaProductionReportSource
+class ProductionRepository
+class EmptyAnimalReportSource
+class EmptyProductionReportSource
+class ReportRange {
+  + from : Date {readOnly}
+  + to : Date {readOnly}
+  - ReportRange(from, to)
+  {static} + resolve(...)
+  + days : number <<get>>
+  + eachDay() : string[]
+  + toJSON()
+}
+class PrismaService <<infrastructure>>
+ReportsController --> ReportsService
+ReportsService --> ReportsRepository
+ReportsService --> AnimalReportSource : injected token
+ReportsService --> ProductionReportSource : injected token
+ReportsService ..> ReportRange
+PrismaAnimalReportSource ..|> AnimalReportSource
+EmptyAnimalReportSource ..|> AnimalReportSource
+PrismaProductionReportSource ..|> ProductionReportSource
+EmptyProductionReportSource ..|> ProductionReportSource
+PrismaAnimalReportSource --> PrismaService
+PrismaProductionReportSource --> ProductionRepository
+ProductionRepository --> PrismaService
+ReportsRepository --> PrismaService
+note bottom of EmptyAnimalReportSource
+  Empty implementation exists in source;
+  not the active production binding.
+end note
+note bottom of EmptyProductionReportSource
+  Not the active production binding.
+end note
+@enduml

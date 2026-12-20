@@ -1,0 +1,92 @@
+@startuml
+title Production — Strategy and Template Method
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+hide empty members
+interface ProductionStrategy {
+  + productType : ProductType {readOnly}
+  + unit : ProductionUnit {readOnly}
+  + supports(animalType : AnimalType) : boolean
+  + validate(animalType, quantity, unit?) : void
+  + aggregate(quantities : ProductionQuantity[]) : ProductionTotal
+}
+abstract class BaseProductionStrategy {
+  {abstract} + productType : ProductType
+  {abstract} + unit : ProductionUnit
+  {abstract} # producers : AnimalType[]
+  + supports(animalType) : boolean
+  + validate(animalType, quantity, unit?) : void
+  + aggregate(quantities) : ProductionTotal
+  # validateQuantity(quantity) : void
+  - assertUnit(unit?) : void
+}
+class MilkProductionStrategy {
+  + productType = MILK
+  + unit = LITER
+  # producers = COW, SHEEP, GOAT
+}
+class EggProductionStrategy {
+  + productType = EGGS
+  + unit = PIECE
+  # producers = CHICKEN
+  # validateQuantity(quantity) : void
+}
+class ProductionStrategyRegistry {
+  - strategies : ReadonlyMap<ProductType, ProductionStrategy>
+  + forProduct(productType) : ProductionStrategy
+  + all() : ProductionStrategy[]
+}
+interface ProducingAnimal {
+  + type : AnimalType
+  + status : AnimalStatus
+  + canReceiveRecords() : boolean
+  + assertValidRecordDate(recordDate, today) : void
+}
+class ProductionPolicy {
+  {static} + assertCanProduce(animal : ProducingAnimal) : void
+}
+class Animal <<domain>>
+class AnimalsService
+class ProductionController
+class ProductionService {
+  - repo : ProductionRepository
+  - animals : AnimalsService
+  - strategies : ProductionStrategyRegistry
+  + list(animalId, query)
+  + get(animalId, recordId)
+  + summary(animalId, query)
+  + create(animalId, dto)
+  + update(animalId, recordId, dto)
+  + remove(animalId, recordId)
+  - getAnimal(animalId)
+  - findRecord(animalId, recordId, db?)
+}
+class ProductionRepository {
+  + findMany(...)
+  + findForAnimal(...)
+  + create(...)
+  + update(...)
+  + delete(tx, id)
+  + totals(where)
+  + daily(where)
+}
+class PrismaService <<infrastructure>>
+BaseProductionStrategy ..|> ProductionStrategy
+MilkProductionStrategy --|> BaseProductionStrategy
+EggProductionStrategy --|> BaseProductionStrategy
+ProductionStrategyRegistry --> "0..*" ProductionStrategy : stores by product
+ProductionController --> ProductionService
+ProductionService --> ProductionStrategyRegistry
+ProductionService --> ProductionRepository
+ProductionService --> AnimalsService
+ProductionService ..> ProductionPolicy
+ProductionService ..> ProductionStrategy : validate / aggregate
+ProductionService ..> ProducingAnimal : returned contract
+ProductionPolicy ..> ProducingAnimal
+Animal ..|> ProducingAnimal : structural conformance
+ProductionRepository --> PrismaService
+note right of ProducingAnimal
+  Animal satisfies this contract structurally;
+  no explicit implements clause.
+end note
+@enduml

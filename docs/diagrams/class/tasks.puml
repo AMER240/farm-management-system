@@ -1,0 +1,58 @@
+@startuml
+title Employee tasks — role strategies and ownership
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+hide empty members
+class TasksController
+class TasksService {
+  - repo : TasksRepository
+  + list(query, user)
+  + get(id, user)
+  + create(dto, user)
+  + update(id, dto)
+  + updateStatus(id, dto, user)
+  + listComments(...)
+  + addComment(taskId, dto, user)
+  - getAccessible(id, user)
+  - assertActiveAssignee(userId)
+}
+class TasksRepository {
+  + findMany(...)
+  + findById(id)
+  + findPlain(id)
+  + create(data)
+  + update(id, data, db?)
+  + withLockedTask<T>(id, work) : Promise<T>
+  + findUser(id)
+  + findComments(taskId, skip, take)
+  + createComment(data, tx)
+}
+interface TaskTransitionStrategy {
+  + allowedTargets(from : TaskStatus) : readonly TaskStatus[]
+}
+class WorkerTransitionStrategy {
+  + allowedTargets(from : TaskStatus) : readonly TaskStatus[]
+}
+class ManagerTransitionStrategy {
+  + allowedTargets(from : TaskStatus) : readonly TaskStatus[]
+}
+class TaskTransitionPolicy {
+  {static} - strategies : Record<Role, TaskTransitionStrategy>
+  {static} + forRole(role : Role) : TaskTransitionStrategy
+  {static} + assertTransition(role, from, to) : void
+}
+class TaskAccessPolicy {
+  {static} + canAccess(task, user) : boolean
+  {static} + assertCanAccess(task, user) : void
+  {static} + isOverdue(task, today) : boolean
+}
+class PrismaService <<infrastructure>>
+TasksController --> TasksService
+TasksService --> TasksRepository
+TasksService ..> TaskAccessPolicy
+TasksService ..> TaskTransitionPolicy
+TaskTransitionPolicy --> TaskTransitionStrategy : static role map
+WorkerTransitionStrategy ..|> TaskTransitionStrategy
+ManagerTransitionStrategy ..|> TaskTransitionStrategy
+TasksRepository --> PrismaService
+@enduml

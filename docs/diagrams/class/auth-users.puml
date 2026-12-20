@@ -1,0 +1,69 @@
+@startuml
+title Authentication, account management and infrastructure
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+hide empty members
+class AuthController
+class AuthService {
+  - prisma : PrismaService
+  - jwt : JwtService
+  + login(dto)
+  + me(id)
+}
+class UsersController
+class UsersService {
+  - users : UsersRepository
+  + list(query)
+  + listAssignable(query)
+  + get(id)
+  + create(dto)
+  + update(id, dto)
+}
+class UsersRepository {
+  + list(where, page)
+  + listAssignable(where, page)
+  + findById(id)
+  + create(data)
+  + update(id, data)
+}
+interface CanActivate <<NestJS>>
+class JwtAuthGuard {
+  - jwt : JwtService
+  - reflector : Reflector
+  - prisma : PrismaService
+  + canActivate(context) : Promise<boolean>
+}
+class RolesGuard {
+  - reflector : Reflector
+  + canActivate(context) : boolean
+}
+class ThrottlerGuard <<NestJS>>
+class LoginThrottlerGuard {
+  # throwThrottlingException() : Promise<void>
+}
+class JwtService <<NestJS>>
+class Reflector <<NestJS>>
+class PrismaService {
+  + onModuleInit() : Promise<void>
+  + onModuleDestroy() : Promise<void>
+}
+class PrismaClient <<Prisma>>
+interface OnModuleInit <<NestJS>>
+interface OnModuleDestroy <<NestJS>>
+AuthController --> AuthService
+UsersController --> UsersService
+UsersService --> UsersRepository
+UsersRepository --> PrismaService
+AuthService --> PrismaService
+AuthService --> JwtService
+JwtAuthGuard ..|> CanActivate
+RolesGuard ..|> CanActivate
+JwtAuthGuard --> JwtService
+JwtAuthGuard --> Reflector
+JwtAuthGuard --> PrismaService
+RolesGuard --> Reflector
+LoginThrottlerGuard --|> ThrottlerGuard
+PrismaService --|> PrismaClient
+PrismaService ..|> OnModuleInit
+PrismaService ..|> OnModuleDestroy
+@enduml
