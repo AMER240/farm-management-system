@@ -429,6 +429,6 @@ Bağlantılar, raporla aynı depo sürümündeki dosyaları açar. A12 ve A13, g
 - [x] Kapak, ekip bilgileri ve iki kaynak sürümü eklendi.
 - [x] FE-08 sonuçları ve birleştirme sonrası Backend CI ayrı kaydedildi.
 - [x] Ekran görüntüleri, diyagramlar, dizinler ve gösterim kılavuzu hazırlandı.
-- [ ] Nihai PDF’de sayfa düzeni ve şekillerin okunabilirliği kontrol edilecek.
+- [x] Nihai PDF’de sayfa düzeni ve şekillerin okunabilirliği kontrol edildi (A4, 16 sayfa; görseller ve diyagramlar gözden geçirildi).
 - [ ] Sunum bilgisayarında ekipçe altı dakikalık canlı prova yapılacak.
 - [ ] Sözlü savunma gerçekleştirilecek.
