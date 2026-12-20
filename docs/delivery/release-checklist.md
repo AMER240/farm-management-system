@@ -112,13 +112,15 @@ Record each run: date, branch and commit, who ran it, what passed and what was n
 | GitHub Release | Not published yet; release publication and binary attachments remain pending |
 | PR #45 | Kept open as Draft by project-owner decision; it is not merged into the stable branch |
 
-## 5. Publish the GitHub Release
+## 5. Finalize academic assets and publish the GitHub Release
 
-1. Confirm the exact final Word, PDF, PowerPoint and ZIP delivery files.
-2. Choose and create the release tag (suggested version: `v1.0.0`) on the verified `main` commit above.
-3. Create the GitHub Release with concise Turkish/English release notes.
-4. Attach the approved DOCX, PDF, presentation and academic delivery ZIP.
-5. Open the published release page and verify every asset download.
+1. After PR #45 and PR #48 are reviewed and merged, regenerate the Word and PDF report from the accepted `docs/report/final-report.md`. Confirm the report date, source commits, 455 local tests, 26/26 manual checks and post-merge CI evidence match the merged source.
+2. Refresh the existing 12-slide Turkish presentation and its speaker/defense guide. The currently saved presentation package predates the 21 December local run: keep the **579/579 FE-08 result dated 16 December** as historical evidence, add the separate **455/455 local unit/component tests** (260 backend + 195 frontend), successful lint/typecheck/build checks, **26/26 manual checks**, and Backend CI Run #50671160392 on `main`. Do not label the 455 local tests as integration tests or claim that all 579 tests were rerun on 21 December.
+3. Review the six-minute live demo guide and defense answers against the final application. Rehearse the workflow with a clean demo database; do not use the integration-test database.
+4. Rebuild `Farm_Management_System_Final_Academic_Delivery_TR.zip` only from the accepted report, refreshed presentation/guide and verified delivery assets. Open the archive and verify its contents.
+5. Choose and create the release tag (suggested version: `v1.0.0`) on the verified `main` commit above.
+6. Create the GitHub Release with concise Turkish/English release notes and attach the approved DOCX, PDF, PPTX, speaker guide and academic delivery ZIP.
+7. Open the published release page and verify every asset download.
 
 Do not describe the release as published until the tag, release page and attached assets are visible on GitHub.
 
