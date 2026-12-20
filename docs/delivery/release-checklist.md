@@ -1,7 +1,7 @@
-# Release checklist (BE-09)
+# Release checklist and final delivery record
 
-How the backend moves from feature branches to `main`. Nothing is merged without review
-(CODEOWNERS requires AMER240).
+Historical integration steps, release verification evidence, and the remaining publication tasks.
+Protected branches are updated through reviewed pull requests; this document does not authorize direct pushes.
 
 ## 1. Merge order into `develop`
 
@@ -9,15 +9,18 @@ The backend PRs were stacked and merged bottom-up into `develop` after review:
 #19 (BE-05..BE-08) → #20 (BE-01) → #21 (BE-02) → #28 (BE-03) → #29 (BE-04). PR #30 (BE-09) targets
 `develop` directly. Each PR needs a green **Backend CI** run and AMER240's review before merging.
 
-## 2. Verify `develop` from a clean clone
+## 2. Verify the stable `main` branch from a clean clone
 
-CI does all of this on every PR; repeat it once by hand before the release.
+The post-merge Backend CI run is recorded in Section 4. These commands remain available for a local
+reproduction. On first use, Docker Compose creates its database volume. Do not run `docker compose
+down -v` against an existing development environment: that deletes the persistent database volume.
+Use a separate Compose project name and unused `POSTGRES_PORT`/`DATABASE_URL` pair if you need an
+isolated empty database.
 
 ```bash
 git clone https://github.com/AMER240/farm-management-system.git && cd farm-management-system
-git switch develop && cd backend
+git switch main && cd backend
 cp .env.example .env            # set JWT_SECRET and SEED_DEMO_PASSWORD
-docker compose down -v          # start from an empty database
 docker compose up -d --wait db
 npm ci && npm run prisma:generate
 npm run prisma:deploy           # all migrations on an empty database
@@ -90,14 +93,42 @@ Record each run: date, branch and commit, who ran it, what passed and what was n
 |---|---|---|---|---|---|
 | 2026-12-16 | `feature/fe-08-integration-qa` @ `00e4f21` | reyyandemir07 | Section 7 against the seeded API (`NEXT_PUBLIC_API_MOCKS=false`): `MANAGER` dashboard and reports (including the employee task report), health record archive → `Arşivlenenler` → restore on `TR-0001`, production list; `WORKER` menu without dashboard/reports, read-only health tab with archive filter, `403` on `/reports/tasks`; health tab at `390px` without horizontal overflow. API checked directly: archive/restore `200`, `archived=false/true/all` counts, `WORKER` archive `403`. Automated: typecheck, lint, 194 tests, build | Pass, no console errors | `ADMIN` login (same permissions as `MANAGER`), animal create/edit and status flow against the real API (covered by unit tests with mocks), sections 3–6 and 8 |
 | 2026-12-16 | `feature/fe-08-integration-qa` from `59cf448` plus QA fixes | Codex | [Independent QA evidence](fe-08-qa-report.md) · PostgreSQL migrations and two seeds, live API for three roles, Chromium at 1440/375/390, production `node scripts/check-ui-kit.mjs` | 260 unit, 124 integration and 195 frontend tests passed. Both builds, lint, typecheck and production 404 passed | Physical devices, other engines, full screen-reader and load testing |
+| 2026-12-21 | `main` @ `4d8ec8b783542f1c5284dd3cd344832cb9aeec46` | AMER240 (project owner) | Local full-stack UI using the real API (`NEXT_PUBLIC_API_MOCKS=false`): Authentication & Users (4), Animals & Production (5), Fields & Crops (4), Inventory (4), Employee Tasks (5), Archive & Responsive UI (4); includes the 375px viewport and horizontal-overflow check | **26/26 manual checks passed**, as reported by the project owner | Production deployment, physical mobile device, Safari/Firefox, screen-reader audit and load testing |
 
-## 4. Release `develop` → `main`
+## 4. Final release status (2026-12-21)
 
-1. Open a PR from `develop` to `main` titled `release: vX.Y.Z`, listing the merged PRs.
-2. Wait for **Backend CI** and a review from AMER240.
-3. Merge, then tag: `git tag vX.Y.Z && git push origin vX.Y.Z`.
+| Item | Verified state |
+|---|---|
+| Development scope | 18/18 planned issues completed |
+| PR #46 | Merged into `develop` (CODEOWNERS synchronization) |
+| PR #47 | Merged into `main` (final integrated application) |
+| `main` HEAD | `4d8ec8b783542f1c5284dd3cd344832cb9aeec46` |
+| `develop` HEAD | `204142073743e8d83acb38415a2e9584d63ec1c7` |
+| Main/develop content | Same Git tree `d1b4905daae5cb49df47bbdac2da2d815dabc0e5`; commit IDs differ because the merge histories differ |
+| Post-merge Backend CI | Passed on `main` via push, Run [#50671160392](https://github.com/AMER240/farm-management-system/actions/runs/50671160392). Prisma validation/generation, lint, build, unit tests, empty-database migrations, idempotent seed, API smoke test and integration tests all passed |
+| Owner's local manual test | 26/26 checks passed; see the 2026-12-21 smoke-test log entry above. This is owner-reported manual evidence, separate from CI |
+| GitHub Release | Not published yet; release publication and binary attachments remain pending |
+| PR #45 | Kept open as Draft by project-owner decision; it is not merged into the stable branch |
 
-## Known risks
+## 5. Publish the GitHub Release
+
+1. Confirm the exact final Word, PDF, PowerPoint and ZIP delivery files.
+2. Choose and create the release tag (suggested version: `v1.0.0`) on the verified `main` commit above.
+3. Create the GitHub Release with concise Turkish/English release notes.
+4. Attach the approved DOCX, PDF, presentation and academic delivery ZIP.
+5. Open the published release page and verify every asset download.
+
+Do not describe the release as published until the tag, release page and attached assets are visible on GitHub.
+
+## 6. Future release procedure (`develop` → `main`)
+
+For later versions:
+1. Open a PR from `develop` to `main` titled `release: vX.Y.Z`, listing the included PRs.
+2. Wait for **Backend CI** and the required independent review.
+3. Merge only after reviewing the diff and resolving all conversations.
+4. Create the matching tag and GitHub Release after verifying the merged commit.
+
+## 7. Known risks
 
 | Risk | Details | Decision |
 |---|---|---|
@@ -105,7 +136,7 @@ Record each run: date, branch and commit, who ran it, what passed and what was n
 | Login rate limit behind a proxy | The limit is per client IP. With the default `TRUST_PROXY=false` it is only reliable when clients connect directly; behind a reverse proxy all clients share one bucket until `TRUST_PROXY` names that proxy | Set `TRUST_PROXY` for any deployment behind a proxy (see backend README, Security) |
 | In-memory rate-limit store | Counters live in the API process; they reset on restart and are not shared between instances | Fine for the single-instance course deployment |
 
-## Secrets
+## 8. Secrets
 
 - Never commit `.env`. `.gitignore` excludes it; `.env.example` holds only placeholders.
 - CI uses throwaway values defined in `.github/workflows/backend-ci.yml`.
