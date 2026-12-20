@@ -1,0 +1,97 @@
+name: Render Turkish Final Report PDF
+
+on:
+  push:
+    branches:
+      - docs/report-final-polish-v2
+    paths:
+      - "docs/report/final-report.md"
+      - "docs/delivery/diagrams/report/**"
+      - "docs/delivery/screenshots/**"
+      - ".github/workflows/render-report-pdf.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  render-report:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out report branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install rendering tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pandoc poppler-utils fonts-dejavu-core
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Convert Markdown to print-ready HTML
+        run: |
+          cat > /tmp/report.css <<'CSS'
+          @page { size: A4; margin: 13mm 15mm 14mm 15mm; }
+          html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+          body { font-family: "DejaVu Sans", Arial, sans-serif; font-size: 8.8pt; line-height: 1.34; color: #202b36; }
+          h1 { font-size: 16pt; line-height: 1.2; color: #17324d; margin: 16pt 0 7pt; break-after: avoid; }
+          h2 { font-size: 11.5pt; line-height: 1.25; color: #285b7a; margin: 11pt 0 5pt; break-after: avoid; }
+          h3 { font-size: 10pt; color: #285b7a; margin: 8pt 0 4pt; break-after: avoid; }
+          p { margin: 3.5pt 0; orphans: 3; widows: 3; }
+          p[style*="break-after"] { break-after: page; }
+          table { border-collapse: collapse; width: 100%; font-size: 7.1pt; margin: 4pt 0 5pt; break-inside: auto; }
+          thead { display: table-header-group; }
+          tr { break-inside: avoid; }
+          th, td { border: 0.6pt solid #cbd5e1; padding: 2pt 3pt; vertical-align: top; }
+          th { background: #edf2f7; color: #17324d; }
+          img { max-width: 100%; max-height: 130mm; height: auto; object-fit: contain; }
+          p > img { display: block; margin: 6pt auto 2pt; }
+          td img { max-width: 100%; max-height: 46mm; display: block; margin: auto; }
+          pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #f3f6f8; border: 0.5pt solid #d9e1e8; padding: 5pt; font-size: 6.9pt; }
+          code { font-family: "DejaVu Sans Mono", monospace; font-size: 0.9em; }
+          a { color: #1f638a; text-decoration: none; }
+          blockquote { border-left: 2pt solid #9aafc1; margin-left: 0; padding-left: 9pt; color: #4b5b69; }
+          ul, ol { margin: 3pt 0; padding-left: 17pt; }
+          li { margin: 1pt 0; }
+          CSS
+          pandoc docs/report/final-report.md --from=gfm+raw_html --to=html5 --standalone --metadata lang=tr --css=/tmp/report.css --resource-path=docs/report:docs/delivery --output=docs/report/final-report.html
+      - name: Render and verify PDF
+        run: |
+          cat > docs/report/.render-report.mjs <<'JS'
+          import { chromium } from "playwright";
+          import { pathToFileURL } from "node:url";
+          import path from "node:path";
+          const htmlPath = path.resolve("docs/report/final-report.html");
+          const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
+          const page = await browser.newPage();
+          await page.goto(pathToFileURL(htmlPath).href, { waitUntil: "networkidle" });
+          const broken = await page.locator("img").evaluateAll((imgs) =>
+            imgs.filter((img) => !img.complete || img.naturalWidth === 0).map((img) => img.getAttribute("src"))
+          );
+          if (broken.length) throw new Error("Broken report images: " + broken.join(", "));
+          await page.pdf({
+            path: "Farm_Management_Final_Report_TR.pdf",
+            format: "A4",
+            printBackground: true,
+            displayHeaderFooter: true,
+            headerTemplate: "<div></div>",
+            footerTemplate: '<div style="font-size:7px;width:100%;text-align:center;color:#64748b"><span>Çiftlik Yönetim ve Otomasyon Sistemi</span><span style="float:right;margin-right:16mm"><span class="pageNumber"></span> / <span class="totalPages"></span></span></div>',
+            margin: { top: "13mm", right: "15mm", bottom: "14mm", left: "15mm" }
+          });
+          await browser.close();
+          JS
+          node docs/report/.render-report.mjs
+          pdfinfo Farm_Management_Final_Report_TR.pdf | grep -E "Pages|Page size|File size"
+          pdftotext Farm_Management_Final_Report_TR.pdf /tmp/final-report.txt
+          grep -q "Şekil 12.1" /tmp/final-report.txt
+          grep -q "15.2 Kaynakça" /tmp/final-report.txt
+          grep -q "Yahya Chanat" /tmp/final-report.txt
+          grep -q "Playwright" /tmp/final-report.txt
+          grep -q "Nihai PDF’de A4 sayfa düzeni" /tmp/final-report.txt
+      - name: Upload PDF artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: farm-management-final-report-pdf
+          path: Farm_Management_Final_Report_TR.pdf
+          retention-days: 7
