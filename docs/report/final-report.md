@@ -8,7 +8,7 @@
 
 <p align="center" style="break-after: page"><strong>Teslim tarihi:</strong> ____________________</p>
 
-**Rapor tarihi:** 20 Aralık 2026 · [Proje deposu](https://github.com/AMER240/farm-management-system)<br>**Uygulama kaynak sürümü:** `712b84dd9a10ea6164caa4bb15cf9debef546576`<br>**Teslim belgeleri ve görsellerin sürümü:** `90e580d2287192d303517a7a6d42509c197c503c`
+**Rapor tarihi:** 21 Aralık 2026 · [Proje deposu](https://github.com/AMER240/farm-management-system)<br>**Uygulama kaynak sürümü:** `712b84dd9a10ea6164caa4bb15cf9debef546576`<br>**Teslim belgeleri ve görsellerin sürümü:** `90e580d2287192d303517a7a6d42509c197c503c`<br>**Kararlı ana dal sürümü:** PR #47 · `main` @ `4d8ec8b783542f1c5284dd3cd344832cb9aeec46`
 
 ## 1. Özet ve giriş
 
@@ -16,7 +16,7 @@
 
 Sistem Next.js ve React tabanlı kullanıcı arayüzü, NestJS tabanlı modüler monolit sunucu, Prisma ve PostgreSQL veri katmanından oluşmaktadır. Nesne yönelimli tasarım, katmanlı mimari, Strategy ve Template Method desenleri, seçili repository sözleşmeleri ve bağımlılık enjeksiyonu ile desteklenmektedir. Tasarımda veri bütünlüğü, bakım kolaylığı ve sınırlı geliştirme süresine uygun sadelik önceliklidir.
 
-Ekip, sekiz haftalık proje kapsamında sunucu tarafında 10/10, kullanıcı arayüzünde 8/8 olmak üzere 18/18 geliştirme işini tamamladı. PR #42 ile FE-08 entegrasyonu, PR #43 ile teslim görselleri ve Türkçe gösterim kılavuzu `develop` dalına alındı. FE-08 kalite güvencesi (QA) çalışmasında 579 otomatik test geçti. Testlerin kapsamı ve sonraki doğrulamalar Bölüm 12’de ayrı ayrı ele alınmıştır.
+Ekip, sekiz haftalık proje kapsamında sunucu tarafında 10/10, kullanıcı arayüzünde 8/8 olmak üzere 18/18 geliştirme işini tamamladı. PR #42 ile FE-08 entegrasyonu ve PR #43 ile teslim görselleri ile Türkçe gösterim kılavuzu `develop` dalına alındı. CODEOWNERS eşitlemesi PR #46 ile `develop` dalına, son bütünleşik uygulama ise PR #47 ile korumalı `main` dalına birleştirildi. FE-08 kalite güvencesi (QA) çalışmasında 579 otomatik test geçti; 21 Aralık yerel tekrar testleri ve `main` üzerindeki son Backend CI sonuçları Bölüm 12’de ayrı ayrı açıklanmıştır.
 
 **Anahtar kelimeler:** Çiftlik otomasyonu, modüler monolit, katmanlı mimari, UML, Strategy, SOLID, PostgreSQL.
 
