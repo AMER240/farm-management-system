@@ -7,7 +7,6 @@
 
 ## Results
 
-<escape> </escape>
 | Area | Command | Result |
 |---|---|---|
 | Backend | `npm run lint` | Passed; ESLint reported no issues |
