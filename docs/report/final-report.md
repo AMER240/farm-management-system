@@ -95,7 +95,7 @@ Beş kişilik ekibin sekiz haftalık geliştirme süresinde, stok bakiyesinin g�
 | TasksModule | Görev atama, durum ve yorumlar |
 | ReportsModule | Gösterge paneli ve raporlar |
 
-AppModule bu iş modüllerini ve ortak yapılandırma, Prisma ve guard altyapısını birleştirir. Hayvan sağlığı AnimalsModule kapsamındadır; HealthController ise uygulama sağlık kontrolüdür.
+AppModule bu iş modüllerini ve ortak yapılandırma, Prisma ve guard altyapısını birleştirir [3]. Hayvan sağlığı AnimalsModule kapsamındadır; HealthController ise uygulama sağlık kontrolüdür.
 
 ```mermaid
 flowchart TB
@@ -135,9 +135,9 @@ Denetleyici (Controller), HTTP sözleşmesini ve erişim için gereken rolleri t
 
 ### 3.4 Frontend ve güvenlik
 
-Arayüzde Next.js App Router, React, TypeScript ve Tailwind kullanılır. Ortak API istemcisi erişim belirtecini isteklere ekler, sorgu parametrelerini oluşturur ve hata yanıtlarını işler. Erişim belirteci yalnızca tarayıcı belleğinde tutulduğu için sayfa yenilendiğinde yeniden oturum açmak gerekir. `AuthGate` ve role göre düzenlenen menüler kullanıcıyı yönlendirir. Korumalı isteklerde erişim yetkisini sunucu denetler.
+Arayüzde Next.js App Router, React, TypeScript ve Tailwind kullanılır [4]. Ortak API istemcisi erişim belirtecini isteklere ekler, sorgu parametrelerini oluşturur ve hata yanıtlarını işler. Erişim belirteci yalnızca tarayıcı belleğinde tutulduğu için sayfa yenilendiğinde yeniden oturum açmak gerekir. `AuthGate` ve role göre düzenlenen menüler kullanıcıyı yönlendirir. Korumalı isteklerde erişim yetkisini sunucu denetler.
 
-`JwtAuthGuard` belirteci doğrular ve etkin hesabın güncel rolünü veritabanından okur. `RolesGuard` bu rolü istenen işlemin yetki koşullarıyla karşılaştırır. Tanımlanmamış istek alanları reddedilir. Oturum açma denemeleri IP adresine göre sınırlandırılır. Parolalar Argon2id ile özetlenir ve özetler profil yanıtlarına eklenmez. Üretim ortamında TLS, ters vekil sunucu ve yedekleme ayarları ayrıca doğrulanmalıdır.
+`JwtAuthGuard` belirteci doğrular ve etkin hesabın güncel rolünü veritabanından okur. `RolesGuard` bu rolü istenen işlemin yetki koşullarıyla karşılaştırır. Tanımlanmamış istek alanları reddedilir [3]. Oturum açma denemeleri IP adresine göre sınırlandırılır. Parolalar Argon2id ile özetlenir ve özetler profil yanıtlarına eklenmez [7]. Üretim ortamında TLS, ters vekil sunucu ve yedekleme ayarları ayrıca doğrulanmalıdır.
 
 ## 4. Mimari tasarım kararları
 
@@ -175,9 +175,9 @@ erDiagram
 
 Her yabancı anahtar, ilgili kaydı tam olarak bir üst kayda bağlar. Üst kaydın ise hiç alt kaydı olmayabilir veya birden çok alt kaydı olabilir. Örneğin bir tarlada zaman içinde birden çok ekim yapılabilir. Kısmi benzersiz indeks, yalnızca `PLANTED` veya `GROWING` durumundaki ekimleri kapsar. Böylece aynı tarlada aynı anda en fazla bir etkin ekim bulunabilir.
 
-Miktarlar Decimal olarak tutulur. Hayvansal üretimde MILK/LITER ve EGGS/PIECE kullanılır. Süt inek, koyun ve keçiden; yumurta tavuktan kaydedilir. Yumurta ve PIECE stok miktarları tam sayı olmalıdır. Hasat KG, tarla alanı hektardır. Veritabanı CHECK kısıtları ve uygulama doğrulaması birbirini tamamlar; tüm iş kuralları SQL CHECK değildir.
+Miktarlar Decimal olarak tutulur. Hayvansal üretimde MILK/LITER ve EGGS/PIECE kullanılır. Süt inek, koyun ve keçiden; yumurta tavuktan kaydedilir. Yumurta ve PIECE stok miktarları tam sayı olmalıdır. Hasat KG, tarla alanı hektardır. Veritabanı CHECK kısıtları ve uygulama doğrulaması birbirini tamamlar [6]; tüm iş kuralları SQL CHECK değildir.
 
-InventoryItem.currentQuantity ve StockMovement.balanceAfter bilinçli veri tekrarlarıdır. Hızlı bakiye kontrolü ve geçmiş sonuçların korunması için tutulur; bakiye ve hareket aynı veritabanı işleminde yazılır. Bu nedenle şemanın tamamının koşulsuz 3NF olduğu iddia edilmez.
+InventoryItem.currentQuantity ve StockMovement.balanceAfter bilinçli veri tekrarlarıdır. Hızlı bakiye kontrolü ve geçmiş sonuçların korunması için tutulur; bakiye ve hareket aynı veritabanı işleminde yazılır [5]. Bu nedenle şemanın tamamının koşulsuz 3NF olduğu iddia edilmez.
 
 `HealthRecord`, `Field`, `CropType` ve `InventoryItem` kayıtlarında `archivedAt` alanına zaman damgası yazılması kaydı arşivler. Alanın yeniden `null` yapılması kaydı geri yükler. Hayvanlarda `SOLD` ve `DECEASED` durumları geri alınamaz. Kullanıcı hesaplarında ise `isActive` kullanılır. Ek A4 ve A5, sütunları, türleri, 13 `CHECK` kısıtını ve birincil anahtarlar dışındaki 31 indeksi gösterir.
 
@@ -310,11 +310,11 @@ Raporlamada port, `ReportsService` tarafından gereken toplulaştırma işlemler
 
 Eşleme işlevleri tarih ve miktarları API yanıt biçimine dönüştürür. Kullanıcı sorgularında seçilen alanlar parola özetini dışarıda bırakır. NestJS bağımlılık enjeksiyonu, kurucu parametrelerini ve belirteçleri yapılandırılmış sağlayıcılarla eşler.
 
-Bu incelemede doğrulanan GoF desenleri Strategy ve Template Method’dur. `forProduct` önceden oluşturulan nesneler arasından seçim yapar. Repository ve portlar veri erişimi ile modüller arasındaki bağımlılıkları düzenleyen mimari tekniklerdir. Ayrıntılı kod, UML ve alternatifler Ek A8’de yer alır.
+Bu incelemede doğrulanan GoF desenleri Strategy ve Template Method’dur [1]. `forProduct` önceden oluşturulan nesneler arasından seçim yapar. Repository ve portlar veri erişimi ile modüller arasındaki bağımlılıkları düzenleyen mimari tekniklerdir. Ayrıntılı kod, UML ve alternatifler Ek A8’de yer alır.
 
 ## 9. Nesne yönelimli programlama ve SOLID
 
-`Animal` sınıfının kurucusu ve iç durumunu taşıyan `props` alanı yalnızca sınıf içinden erişilebilirdir. `changeStatus` ve `updateDetails` değişiklikleri alan kurallarına göre denetler. Bu kapsülleme, tarih nesnelerinin derin kopyalanmasını garanti etmez. Arayüzler soyutlamaya, `BaseProductionStrategy` alt sınıfları kalıtıma ve seçilen stratejinin ortak sözleşme üzerinden çağrılması çok biçimliliğe örnektir.
+`Animal` sınıfının kurucusu ve iç durumunu taşıyan `props` alanı yalnızca sınıf içinden erişilebilirdir. `changeStatus` ve `updateDetails` değişiklikleri alan kurallarına göre denetler. Bu kapsülleme, tarih nesnelerinin derin kopyalanmasını garanti etmez. Arayüzler soyutlamaya, `BaseProductionStrategy` alt sınıfları kalıtıma ve seçilen stratejinin ortak sözleşme üzerinden çağrılması çok biçimliliğe örnektir [2].
 
 | İlke | Kanıt | Sınır |
 |---|---|---|
@@ -369,9 +369,9 @@ sequenceDiagram
  end
 ```
 
-Diyagramdaki HTTP 409 oku, yetersiz stok istisnasının NestJS tarafından istemci yanıtına dönüştürülmesini özetler. Bu örnek, kimlik ve yetki denetimi ile istek doğrulamasından sonraki adımları gösterir. Stok çıkışında güncelleme ancak bakiye yeterliyse yapılır. Hareket kaydı oluşturulamazsa bakiye değişikliği de geri alınır. Benzer biçimde ilk hasatta ekim durumunun güncellenmesi ve hasat kaydının eklenmesi tek işlemde tamamlanır. Sağlık ve üretim kayıtlarındaki değişiklikler aynı hayvan satırının kilitlenmesiyle sıralanır.
+Diyagramdaki HTTP 409 oku, yetersiz stok istisnasının NestJS tarafından istemci yanıtına dönüştürülmesini özetler. Bu örnek, kimlik ve yetki denetimi ile istek doğrulamasından sonraki adımları gösterir. Stok çıkışında güncelleme ancak bakiye yeterliyse yapılır. Hareket kaydı oluşturulamazsa bakiye değişikliği de geri alınır. Benzer biçimde ilk hasatta ekim durumunun güncellenmesi ve hasat kaydının eklenmesi tek işlemde tamamlanır [5]. Sağlık ve üretim kayıtlarındaki değişiklikler aynı hayvan satırının kilitlenmesiyle sıralanır.
 
-Görevlerde `TasksRepository.withLockedTask`, işlem içinde `SELECT … FOR UPDATE` ile güncel satırı okur. Servis, kilidi bırakmadan önce kullanıcının göreve erişim yetkisini denetler ve izin verilen değişikliği kaydeder. Yeniden atama önce tamamlanmışsa önceki görevlinin isteği HTTP 403 ile reddedilir. PostgreSQL regresyon testlerinde hem görev durumunun değişmediği hem de yetkisiz yorum eklenmediği doğrulanmıştır.
+Görevlerde `TasksRepository.withLockedTask`, işlem içinde `SELECT … FOR UPDATE` ile güncel satırı okur [6]. Servis, kilidi bırakmadan önce kullanıcının göreve erişim yetkisini denetler ve izin verilen değişikliği kaydeder. Yeniden atama önce tamamlanmışsa önceki görevlinin isteği HTTP 403 ile reddedilir. PostgreSQL regresyon testlerinde hem görev durumunun değişmediği hem de yetkisiz yorum eklenmediği doğrulanmıştır.
 
 Gösterge panelinde bağımsız sorgular `Promise.all` ile paralel başlatılır. Bu nedenle bütün göstergelerin veritabanının aynı andaki durumunu yansıtacağı garanti edilmez. Çalışan raporu tarih aralığından bağımsızdır. Tüm etkin kullanıcılar ile kendisine görev atanmış etkin olmayan kullanıcılar rapora alınır. Açık görev sayısı, toplam görev sayısından tamamlananların çıkarılmasıyla elde edilir. Yalnızca son tarihi UTC’ye göre bugünden önce olan açık görevler gecikmiş sayılır. Son tarihi bulunmayan görevler bu sayıya girmez.
 
@@ -408,7 +408,7 @@ QA raporuna göre bağımlılık kurulumu, Prisma şema doğrulaması, istemci �
 
 ### 12.2 Gerçek API ve tarayıcı doğrulaması
 
-Ayrı bir PostgreSQL veritabanına örnek veriler yüklenmiş, NestJS sunucusu ve Next.js üretim derlemesi `NEXT_PUBLIC_API_MOCKS=false` ayarıyla çalıştırılmıştır. Üç rolün yetkileri gerçek API üzerinden sınanmıştır. Playwright ve Chromium ile 1440, 375 ve 390 piksel genişliklerde incelenen yedi görünümde yatay sayfa taşması gözlenmemiştir. Klavyeyle gezinme, oturum açma alanlarının etiketleri, mobil menü ve Türkçe doğrulama iletileri de örnek akışlarda kontrol edilmiştir.
+Ayrı bir PostgreSQL veritabanına örnek veriler yüklenmiş, NestJS sunucusu ve Next.js üretim derlemesi `NEXT_PUBLIC_API_MOCKS=false` ayarıyla çalıştırılmıştır. Üç rolün yetkileri gerçek API üzerinden sınanmıştır. Playwright ve Chromium [8] ile 1440, 375 ve 390 piksel genişliklerde incelenen yedi görünümde yatay sayfa taşması gözlenmemiştir. Klavyeyle gezinme, oturum açma alanlarının etiketleri, mobil menü ve Türkçe doğrulama iletileri de örnek akışlarda kontrol edilmiştir.
 
 Bazı kayıt işlemleri ve hata senaryoları yalnızca API ve entegrasyon testlerinde sınandı. Fiziksel mobil cihaz testi, kapsamlı Safari ve Firefox testleri ile yük ve stres testleri yapılmadı. Klavye kontrolleri sınırlıydı. Ekran okuyucu uyumluluğu için sertifikasyon alınmadı.
 
@@ -434,13 +434,38 @@ Dört bulgu yeniden üretilmiş ve düzeltilmiştir. Beş otomatik regresyon vak
 | [Türkçe gösterim kılavuzu](../delivery/demo-guide-tr.md) | Altı dakikalık akış, üç rol, kurulum ve aksaklık planı. |
 | [Teslim doğrulama kaydı](../delivery/delivery-assets-report.md) | Çekim koşulları, kullanıcı akışları, PNG ve SVG denetimleri. |
 
+**Uygulamadan özgün ekran görüntüleri**
+
+Aşağıdaki görseller, PR #43 kapsamında gerçek uygulamadan alınan ve değiştirilmeden saklanan PNG dosyalarıdır. Tam koleksiyon ve her görüntünün açıklaması Ek A12’de bulunur.
+
+<table>
+<tr>
+<td width="50%" align="center"><img src="../delivery/screenshots/03-manager-dashboard.png" alt="Müdür gösterge paneli" width="100%"/><br/><strong>Şekil 12.1.</strong> Müdür gösterge paneli</td>
+<td width="50%" align="center"><img src="../delivery/screenshots/05-animal-detail.png" alt="Hayvan ayrıntı görünümü" width="100%"/><br/><strong>Şekil 12.2.</strong> Hayvan kimliği ve kayıt sekmeleri</td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="../delivery/screenshots/13-stock-movements.png" alt="Stok hareketleri" width="100%"/><br/><strong>Şekil 12.3.</strong> Stok giriş ve çıkış hareketleri</td>
+<td width="50%" align="center"><img src="../delivery/screenshots/16-worker-tasks.png" alt="Çalışan görev panosu" width="100%"/><br/><strong>Şekil 12.4.</strong> Çalışanın atanmış görevleri</td>
+</tr>
+</table>
+
 Örnek verilerle [müdür dört görevi](../delivery/screenshots/15-manager-tasks.png), [çalışan kendisine atanmış üç görevi](../delivery/screenshots/16-worker-tasks.png) gördü. Çekim sonrası kontrolde 80 kg stoktan 81 kg çıkış istendiğinde form uyarı verdi. Ardından 25 kg giriş kaydedildi ve bakiye 105 kg oldu. Bu gözlem arayüz davranışını gösterir. Eşzamanlılık ve işlem geri alma kuralları için Bölüm 10’daki akışlar ve FE-08 entegrasyon testleri esas alınır.
 
 Kılavuz hazırlandı ve tarayıcı görüntüleri çekildi. Tekil akış kontrolleri dışında ekibin baştan sona canlı sunum provası ve sözlü savunması henüz doğrulanmadı.
 
 ## 13. Proje yönetimi ve ekip katkıları
 
-Beş kişilik ekipte AMER240 proje sahibi ve Scrum Master olarak planlama, mimari, dokümantasyon ve PR inceleme sorumluluğunu üstlenmiştir. reyyandemir07 ve Eyyup-mese kullanıcı arayüzünün geliştirilmesinden, YASHDEV42 ve NurullahG-123 sunucu tarafının geliştirilmesinden sorumludur. Bunlar görev dağılımıdır; bireysel katkı miktarları veya çalışma saatleri hakkında çıkarım yapılmamıştır.
+GitHub Issues atamaları ve birleştirilmiş Pull Request kayıtları, ekip üyelerinin temel sorumluluk alanlarını aşağıdaki şekilde göstermektedir. Tablo görev sahipliğini ve PR yazarlığını özetler; her satırdaki tüm kodun yalnızca tek kişi tarafından yazıldığı veya katkı oranlarının eşit olduğu iddiasını taşımaz.
+
+| Ekip üyesi | Temel sorumluluk ve teslim edilen işler | GitHub kanıtı |
+|---|---|---|
+| Amir Şeyh Hadir (AMER240) | Project Owner ve Scrum Master; gereksinim, mimari, koordinasyon, PR incelemeleri ve akademik dokümantasyon | PR #27, #35–41, #43–44 |
+| Yahya Chanat (YASHDEV42) | Backend altyapısı, kimlik doğrulama/RBAC, hayvan ve sağlık, hayvansal üretim, entegrasyon/güvenlik ve arşivleme | BE-01–04, BE-09–10; PR #20, #21, #28–30, #32 |
+| Nurullah Günay (NurullahG-123) | Backend tarla/ürün/ekim/hasat, envanter, görevler ve raporlama | BE-05–08; PR #19 |
+| Reyyan Demir (reyyandemir07) | Frontend altyapısı, giriş/kullanıcılar, hayvan/üretim arayüzleri, dashboard/raporlar ve FE-08 entegrasyon/QA | FE-01–04; PR #22–25, #42 |
+| Eyyüp Meşe (Eyyup-mese) | Frontend tarla/ürün/ekim, envanter ve çalışan görevleri | FE-05–07; PR #26, #33–34 |
+
+Issue #17 (FE-08) Reyyan Demir ve Eyyüp Meşe’ye birlikte atanmıştır; birleştirilen PR #42’nin yazarı Reyyan Demir’dir. Bu ayrım, görev ataması ile PR yazarlığını birbirine karıştırmamak için belirtilmiştir.
 
 İşler GitHub Issues ve Projects üzerinden izlenir. `main` kararlı sürümler, `develop` ise geliştirme çalışmalarının bütünleştirilmesi için kullanılır. Özellikler ve belgeler sırasıyla `feature/*` ve `docs/*` dallarında hazırlanır. Değişiklikler çekme istekleri üzerinden incelenir.
 
@@ -467,7 +492,25 @@ Modüler monolit, stok hareketi ve ilk hasat gibi birden fazla kaydı etkileyen 
 | Dokümantasyon | %5 | A1–A15, API ve kurulum belgeleri |
 | Sunum ve savunma | %10 | A14 hazır, canlı prova ve sözlü savunma bekleniyor |
 
-### 15.2 Kaynakça ve teknik ekler
+### 15.2 Kaynakça
+
+[1] Gamma, E., Helm, R., Johnson, R. ve Vlissides, J. (1994). *Design Patterns: Elements of Reusable Object-Oriented Software*. Addison-Wesley Professional. ISBN 978-0-201-63361-0. https://www.pearson.com/en-us/subject-catalog/p/design-patterns-elements-of-reusable-object-oriented-software/P200000009480
+
+[2] Martin, R. C. (2002). *Agile Software Development: Principles, Patterns, and Practices*. Prentice Hall. ISBN 978-0-13-597444-5. https://www.informit.com/store/agile-software-development-principles-patterns-and-9780135974445
+
+[3] NestJS. *Official Documentation: Modules, Guards and Validation*. https://docs.nestjs.com/modules · https://docs.nestjs.com/guards · https://docs.nestjs.com/techniques/validation (erişim: 20.12.2026).
+
+[4] Vercel. *Next.js Documentation — App Router*. https://nextjs.org/docs/app (erişim: 20.12.2026).
+
+[5] Prisma. *Prisma ORM v6 Documentation — Transactions and Batch Queries*. https://www.prisma.io/docs/orm/v6/prisma-client/queries/transactions (erişim: 20.12.2026).
+
+[6] PostgreSQL Global Development Group. *PostgreSQL 16 Documentation — Constraints and Explicit Locking*. https://www.postgresql.org/docs/16/ddl-constraints.html · https://www.postgresql.org/docs/16/explicit-locking.html (erişim: 20.12.2026).
+
+[7] OWASP Foundation. *Password Storage Cheat Sheet*. https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html (erişim: 20.12.2026).
+
+[8] Microsoft. *Playwright Documentation — Installation and Writing Tests*. https://playwright.dev/docs/intro · https://playwright.dev/docs/writing-tests (erişim: 20.12.2026).
+
+### 15.3 Teknik ekler ve uygulama kaynakları
 
 Bağlantılar, raporla aynı depo sürümündeki dosyaları açar. A12 ve A13, görselleri açıklamaları ve kaynaklarıyla eşleştirir.
 
@@ -486,12 +529,12 @@ Bağlantılar, raporla aynı depo sürümündeki dosyaları açar. A12 ve A13, g
 | A11 | [FE-08 kalite güvencesi](../delivery/fe-08-qa-report.md) | 12.1–12.3 |
 | A12 | [Ekran görüntüleri dizini](../delivery/screenshot-index.md) | 12.4 |
 | A13 | [SVG diyagramları ve düzenlenebilir kaynaklar](../delivery/diagrams/README.md) | 3, 5–8, 10 |
-| A14 | [Altı dakikalık Türkçe gösterim kılavuzu](../delivery/demo-guide-tr.md) | 12.4, 15.3 |
+| A14 | [Altı dakikalık Türkçe gösterim kılavuzu](../delivery/demo-guide-tr.md) | 12.4, 15.4 |
 | A15 | [Teslim doğrulama raporu](../delivery/delivery-assets-report.md) | 12.4 |
 
 **Uygulama kaynakları.** [Sunucu modülleri](../../backend/src/app.module.ts), [istemci API katmanı](../../frontend/src/lib/api/client.ts), [Prisma şeması](../../backend/prisma/schema.prisma), [üretim stratejileri](../../backend/src/production/domain/production-strategy.ts), [görev geçişleri](../../backend/src/tasks/domain/task-transition.strategy.ts), [rapor kaynaklarının bağlanması](../../backend/src/reports/reports.module.ts) ve [stok işlemi](../../backend/src/inventory/inventory.service.ts).
 
-### 15.3 Teslim öncesi kontrol
+### 15.4 Teslim öncesi kontrol
 
 - [x] Kapak, ekip bilgileri ve iki kaynak sürümü eklendi.
 - [x] FE-08 sonuçları ve birleştirme sonrası Backend CI ayrı kaydedildi.
