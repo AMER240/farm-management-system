@@ -414,9 +414,9 @@ QA raporuna göre bağımlılık kurulumu, Prisma şema doğrulaması, istemci �
 
 Ayrı bir PostgreSQL veritabanına örnek veriler yüklenmiş, NestJS sunucusu ve Next.js üretim derlemesi `NEXT_PUBLIC_API_MOCKS=false` ayarıyla çalıştırılmıştır. Üç rolün yetkileri gerçek API üzerinden sınanmıştır. Playwright ve Chromium ile 1440, 375 ve 390 piksel genişliklerde incelenen yedi görünümde yatay sayfa taşması gözlenmemiştir. Klavyeyle gezinme, oturum açma alanlarının etiketleri, mobil menü ve Türkçe doğrulama iletileri de örnek akışlarda kontrol edilmiştir.
 
-**Proje sahibinin manuel kabul testi · 21 Aralık 2026.** Gerçek uygulama üzerinde ADMIN, MANAGER ve WORKER hesapları; kullanıcı yönetimi ve rol sınırları; hayvan, sağlık ve üretim; tarla, ekim ve hasat; stok giriş/çıkışı ve yetersiz bakiye reddi; görev atama, sahiplik, yorum ve durum geçişleri; arşivleme/geri yükleme ile 375 piksel responsive görünüm kontrol edildi. Proje sahibi, tanımladığı 26 senaryonun tamamının geçtiğini bildirdi (**26/26**). Bu sonuç kullanıcı tarafından bildirilen manuel kabul kanıtıdır; otomatik test sayısına dahil değildir.
-
 Bazı kayıt işlemleri ve hata senaryoları yalnızca API ve entegrasyon testlerinde sınandı. Fiziksel mobil cihaz testi, kapsamlı Safari ve Firefox testleri ile yük ve stres testleri yapılmadı. Klavye kontrolleri sınırlıydı. Ekran okuyucu uyumluluğu için sertifikasyon alınmadı.
+
+**Proje sahibinin manuel kabul testi · 21 Aralık 2026.** Gerçek uygulama üzerinde ADMIN, MANAGER ve WORKER hesapları; kullanıcı yönetimi ve rol sınırları; hayvan, sağlık ve üretim; tarla, ekim ve hasat; stok giriş/çıkışı ve yetersiz bakiye reddi; görev atama, sahiplik, yorum ve durum geçişleri; arşivleme/geri yükleme ile 375 piksel responsive görünüm kontrol edildi. Proje sahibi, tanımladığı 26 senaryonun tamamının geçtiğini bildirdi (**26/26**). Bu sonuç kullanıcı tarafından bildirilen manuel kabul kanıtıdır; otomatik test sayısına dahil değildir.
 
 ### 12.3 Regresyon bulguları
 
