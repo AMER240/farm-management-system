@@ -3,7 +3,7 @@
 
 A web-based university project for the Software Design and Architecture (Yazılım Tasarımı ve Mimarisi) course. The system manages livestock, agricultural activities, inventory, employee tasks, and reports.
 
-**Status:** Core backend and frontend modules (Auth/Users, Animals/Health/Production, Fields/Crops/Plantings/Harvests, Inventory/Movements, Tasks/Comments, Dashboard/Reports, and Archiving) are implemented and integrated for local end-to-end verification.
+**Status:** All 18 planned development tasks are complete. The integrated release on `main` has passed post-merge Backend CI, 455/455 owner-run local automated tests, and the project owner's local manual end-to-end verification. See the [release checklist](docs/delivery/release-checklist.md) and [local verification record](docs/delivery/local-verification-2026-12-21.md) for evidence and remaining delivery steps.
 
 ## Technology stack
 
@@ -74,7 +74,7 @@ Prerequisites: **Node.js 22+**, **npm**, and **Docker** (with Compose plugin).
 ```bash
 git clone https://github.com/AMER240/farm-management-system.git
 cd farm-management-system
-git switch develop
+git switch main
 ```
 
 ### 2. Configure and start the seeded backend
