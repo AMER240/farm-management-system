@@ -119,7 +119,7 @@ Record each run: date, branch and commit, who ran it, what passed and what was n
 3. Review the six-minute live demo guide and defense answers against the final application. Rehearse the workflow with a clean demo database; do not use the integration-test database.
 4. Rebuild `Farm_Management_System_Final_Academic_Delivery_TR.zip` only from the accepted report, refreshed presentation/guide and verified delivery assets. Open the archive and verify its contents.
 5. Choose and create the release tag (suggested version: `v1.0.0`) on the verified `main` commit above.
-6. Create the GitHub Release with concise Turkish/English release notes and attach the approved DOCX, PDF, PPTX, speaker guide and academic delivery ZIP.
+6. Create the GitHub Release using the prepared [bilingual v1.0.0 release notes](release-notes-v1.0.0.md) and attach the approved DOCX, PDF, PPTX, speaker guide and academic delivery ZIP.
 7. Open the published release page and verify every asset download.
 
 Do not describe the release as published until the tag, release page and attached assets are visible on GitHub.
