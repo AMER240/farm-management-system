@@ -384,21 +384,21 @@ Modüler monolit, stok hareketi ve ilk hasat gibi birden fazla kaydı etkileyen 
 
 ### 15.2 Kaynakça
 
-[1] Gamma, E., Helm, R., Johnson, R. ve Vlissides, J. (1994). *Design Patterns: Elements of Reusable Object-Oriented Software*. Addison-Wesley Professional. ISBN 978-0-201-63361-0. https://www.pearson.com/en-us/subject-catalog/p/design-patterns-elements-of-reusable-object-oriented-software/P200000009480
+[1] Gamma, E., Helm, R., Johnson, R. ve Vlissides, J. (1994). *Design Patterns: Elements of Reusable Object-Oriented Software*. Addison-Wesley Professional. ISBN 978-0-201-63361-0. [Pearson](https://www.pearson.com/en-us/subject-catalog/p/design-patterns-elements-of-reusable-object-oriented-software/P200000009480)
 
-[2] Martin, R. C. (2002). *Agile Software Development: Principles, Patterns, and Practices*. Prentice Hall. ISBN 978-0-13-597444-5. https://www.informit.com/store/agile-software-development-principles-patterns-and-9780135974445
+[2] Martin, R. C. (2002). *Agile Software Development: Principles, Patterns, and Practices*. Prentice Hall. ISBN 978-0-13-597444-5. [InformIT](https://www.informit.com/store/agile-software-development-principles-patterns-and-9780135974445)
 
-[3] NestJS. *Official Documentation: Modules, Guards and Validation*. https://docs.nestjs.com/modules · https://docs.nestjs.com/guards · https://docs.nestjs.com/techniques/validation (erişim: 20.12.2026).
+[3] NestJS. *Official Documentation: Modules, Guards and Validation*. [Modules](https://docs.nestjs.com/modules) · [Guards](https://docs.nestjs.com/guards) · [Validation](https://docs.nestjs.com/techniques/validation) (erişim: 20.12.2026).
 
-[4] Vercel. *Next.js Documentation — App Router*. https://nextjs.org/docs/app (erişim: 20.12.2026).
+[4] Vercel. *Next.js Documentation — App Router*. [Next.js App Router](https://nextjs.org/docs/app) (erişim: 20.12.2026).
 
-[5] Prisma. *Prisma ORM v6 Documentation — Transactions and Batch Queries*. https://www.prisma.io/docs/orm/v6/prisma-client/queries/transactions (erişim: 20.12.2026).
+[5] Prisma. *Prisma ORM v6 Documentation — Transactions and Batch Queries*. [Prisma v6 Transactions](https://www.prisma.io/docs/orm/v6/prisma-client/queries/transactions) (erişim: 20.12.2026).
 
-[6] PostgreSQL Global Development Group. *PostgreSQL 16 Documentation — Constraints and Explicit Locking*. https://www.postgresql.org/docs/16/ddl-constraints.html · https://www.postgresql.org/docs/16/explicit-locking.html (erişim: 20.12.2026).
+[6] PostgreSQL Global Development Group. *PostgreSQL 16 Documentation — Constraints and Explicit Locking*. [Constraints](https://www.postgresql.org/docs/16/ddl-constraints.html) · [Explicit Locking](https://www.postgresql.org/docs/16/explicit-locking.html) (erişim: 20.12.2026).
 
-[7] OWASP Foundation. *Password Storage Cheat Sheet*. https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html (erişim: 20.12.2026).
+[7] OWASP Foundation. *Password Storage Cheat Sheet*. [OWASP Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) (erişim: 20.12.2026).
 
-[8] Microsoft. *Playwright Documentation — Installation and Writing Tests*. https://playwright.dev/docs/intro · https://playwright.dev/docs/writing-tests (erişim: 20.12.2026).
+[8] Microsoft. *Playwright Documentation — Installation and Writing Tests*. [Installation](https://playwright.dev/docs/intro) · [Writing Tests](https://playwright.dev/docs/writing-tests) (erişim: 20.12.2026).
 
 ### 15.3 Teknik ekler ve uygulama kaynakları
 
@@ -422,13 +422,13 @@ Bağlantılar, raporla aynı depo sürümündeki dosyaları açar. A12 ve A13, g
 | A14 | [Altı dakikalık Türkçe gösterim kılavuzu](../delivery/demo-guide-tr.md) | 12.4, 15.1 |
 | A15 | [Teslim doğrulama raporu](../delivery/delivery-assets-report.md) | 12.4 |
 
-**Uygulama kaynakları.** [Sunucu modülleri](../../backend/src/app.module.ts), [istemci API katmanı](../../frontend/src/lib/api/client.ts), [Prisma şeması](../../backend/prisma/schema.prisma), [üretim stratejileri](../../backend/src/production/domain/production-strategy.ts), [görev geçişleri](../../backend/src/tasks/domain/task-transition.strategy.ts), [rapor kaynaklarının bağlanması](../../backend/src/reports/reports.module.ts) ve [stok işlemi](../../backend/src/inventory/inventory.service.ts).
+**Uygulama kaynakları:** [Sunucu modülleri](../../backend/src/app.module.ts), [istemci API](../../frontend/src/lib/api/client.ts), [Prisma şeması](../../backend/prisma/schema.prisma), [üretim stratejileri](../../backend/src/production/domain/production-strategy.ts), [görev geçişleri](../../backend/src/tasks/domain/task-transition.strategy.ts), [rapor kaynakları](../../backend/src/reports/reports.module.ts) ve [stok işlemi](../../backend/src/inventory/inventory.service.ts).
 
 ### 15.4 Teslim öncesi kontrol
 
 - [x] Kapak, ekip bilgileri ve iki kaynak sürümü eklendi.
 - [x] FE-08 sonuçları ve birleştirme sonrası Backend CI ayrı kaydedildi.
 - [x] Ekran görüntüleri, diyagramlar, dizinler ve gösterim kılavuzu hazırlandı.
-- [x] Nihai PDF’de sayfa düzeni ve şekillerin okunabilirliği kontrol edildi (A4, 16 sayfa; görseller ve diyagramlar gözden geçirildi).
+- [x] Nihai PDF’de A4 sayfa düzeni ve şekillerin okunabilirliği kontrol edildi.
 - [ ] Sunum bilgisayarında ekipçe altı dakikalık canlı prova yapılacak.
 - [ ] Sözlü savunma gerçekleştirilecek.
