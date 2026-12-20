@@ -1,14 +1,14 @@
-# Çiftlik Otomasyonu — Proje Raporu
+# Çiftlik Yönetim ve Otomasyon Sistemi
 
-**Ders:** Yazılım Tasarımı ve Mimarisi  
-**Proje:** Farm Management System  
-**Ekip:** 5 öğrenci | **Planlanan süre:** 8 hafta  
-**Rapor tarihi:** 16 Aralık 2026  
-**Durum:** Geliştirme ve FE-08 doğrulaması tamamlanmıştır. Akademik değerlendirme ve nihai sürümün yayımlanması beklenmektedir.
-**İncelenen uygulama sürümü:** develop, `c378744bb3bcdbbb8d0fdd075223365a4447f95c`  
-**Depo:** https://github.com/AMER240/farm-management-system
+<p align="center"><strong>Fırat Üniversitesi</strong><br>Teknoloji Fakültesi<br>Yazılım Mühendisliği Bölümü</p>
 
-> Üniversite, öğretim elemanı, öğrenci adları ve numaraları teslim öncesinde ekip tarafından doğrulanıp kapak sayfasına eklenmelidir. Bu rapor kaynak kodu ve doğrulanmış GitHub kayıtlarını temel alır; tamamlanmamış kabul çalışmaları başarı olarak sunulmaz.
+<p align="center"><strong>Yazılım Tasarımı ve Mimarisi</strong><br>Güz Dönemi 2026–2027<br>Öğretim elemanı: Doç. Dr. Bihter DAŞ</p>
+
+<p align="center"><strong>Proje Ekibi</strong><br>Amir Şeyh Hadir — 240541606<br>Yahya Chanat — 230543601<br>Nurullah Günay — 240541046<br>Reyyan Demir — 235542014<br>Eyyüp Meşe — 240541150</p>
+
+<p align="center" style="break-after: page"><strong>Teslim tarihi:</strong> ____________________</p>
+
+**Rapor tarihi:** 20 Aralık 2026 · [Proje deposu](https://github.com/AMER240/farm-management-system)<br>**Uygulama kaynak sürümü:** `712b84dd9a10ea6164caa4bb15cf9debef546576`<br>**Teslim belgeleri ve görsellerin sürümü:** `90e580d2287192d303517a7a6d42509c197c503c`
 
 ## 1. Özet ve giriş
 
@@ -16,7 +16,7 @@
 
 Sistem Next.js ve React tabanlı kullanıcı arayüzü, NestJS tabanlı modüler monolit sunucu, Prisma ve PostgreSQL veri katmanından oluşmaktadır. Nesne yönelimli tasarım, katmanlı mimari, Strategy ve Template Method desenleri, seçili repository sözleşmeleri ve bağımlılık enjeksiyonu ile desteklenmektedir. Tasarımda veri bütünlüğü, bakım kolaylığı ve sınırlı geliştirme süresine uygun sadelik önceliklidir.
 
-Sunucu tarafındaki 10 ve kullanıcı arayüzündeki 8 geliştirme işi tamamlanmıştır. FE-08 değişiklikleri, 42 numaralı çekme isteği (PR #42) ile `develop` dalına birleştirilmiştir. Kalite güvencesi (QA) raporu, birleştirme öncesinde 579 otomatik testin geçtiğini ve gerçek API ile Chromium üzerinde doğrulama yapıldığını belgelemektedir. Birleştirme sonrasında sunucu tarafının sürekli entegrasyon süreci (Backend CI) de başarıyla tamamlanmıştır.
+Ekip, sekiz haftalık proje kapsamında sunucu tarafında 10/10, kullanıcı arayüzünde 8/8 olmak üzere 18/18 geliştirme işini tamamladı. PR #42 ile FE-08 entegrasyonu, PR #43 ile teslim görselleri ve Türkçe gösterim kılavuzu `develop` dalına alındı. FE-08 kalite güvencesi (QA) çalışmasında 579 otomatik test geçti. Testlerin kapsamı ve sonraki doğrulamalar Bölüm 12’de ayrı ayrı ele alınmıştır.
 
 **Anahtar kelimeler:** Çiftlik otomasyonu, modüler monolit, katmanlı mimari, UML, Strategy, SOLID, PostgreSQL.
 
@@ -113,7 +113,7 @@ flowchart TB
  RE --> PR
 ```
 
-Oklar NestJS modüllerinin içe aktarma ilişkilerini gösterir. ProductionService, AnimalsService aracılığıyla ortak hayvan kilidini kullanır. ReportsModule hayvan ve üretim rapor kaynaklarını bağlar; ReportsRepository diğer tabloları doğrudan toplulaştırır. Bu nedenle modüller tamamen bağımsız veri sahipliği sağlamaz.
+Oklar başlıca modül bağımlılıklarını gösterir. Ortak altyapı tek kutuda özetlenmiştir. ProductionService, AnimalsService aracılığıyla ortak hayvan kilidini kullanır. ReportsModule hayvan ve üretim rapor kaynaklarını bağlar; ReportsRepository diğer tabloları doğrudan toplulaştırır. Bu nedenle modüller tamamen bağımsız veri sahipliği sağlamaz.
 
 ### 3.3 Katmanlar
 
@@ -135,7 +135,7 @@ Denetleyici (Controller), HTTP sözleşmesini ve erişim için gereken rolleri t
 
 ### 3.4 Frontend ve güvenlik
 
-Arayüzde Next.js App Router, React, TypeScript ve Tailwind kullanılır. Ortak API istemcisi erişim belirtecini isteklere ekler, sorgu parametrelerini oluşturur ve hata yanıtlarını işler. Erişim belirteci yalnızca tarayıcı belleğinde tutulduğu için sayfa yenilendiğinde yeniden oturum açmak gerekir. `AuthGate` ve role göre düzenlenen menüler kullanıcıyı yönlendirir. Her istekte erişim yetkisini sunucu denetler.
+Arayüzde Next.js App Router, React, TypeScript ve Tailwind kullanılır. Ortak API istemcisi erişim belirtecini isteklere ekler, sorgu parametrelerini oluşturur ve hata yanıtlarını işler. Erişim belirteci yalnızca tarayıcı belleğinde tutulduğu için sayfa yenilendiğinde yeniden oturum açmak gerekir. `AuthGate` ve role göre düzenlenen menüler kullanıcıyı yönlendirir. Korumalı isteklerde erişim yetkisini sunucu denetler.
 
 `JwtAuthGuard` belirteci doğrular ve etkin hesabın güncel rolünü veritabanından okur. `RolesGuard` bu rolü istenen işlemin yetki koşullarıyla karşılaştırır. Tanımlanmamış istek alanları reddedilir. Oturum açma denemeleri IP adresine göre sınırlandırılır. Parolalar Argon2id ile özetlenir ve özetler profil yanıtlarına eklenmez. Üretim ortamında TLS, ters vekil sunucu ve yedekleme ayarları ayrıca doğrulanmalıdır.
 
@@ -144,7 +144,7 @@ Arayüzde Next.js App Router, React, TypeScript ve Tailwind kullanılır. Ortak 
 | ADR | Karar | Alternatif ve sonuç |
 |---|---|---|
 | ADR-01 | Modüler monolit | Mikroservis yerine basit dağıtım; ortak süreç |
-| ADR-02 | Pragmatik katmanlar ve seçili portlar | Katı Clean Architecture yerine gerekli soyutlama; bazı somut bağımlılıklar |
+| ADR-02 | Katmanlar ve seçili portlar | Katı Clean Architecture yerine gerekli soyutlama; bazı somut bağımlılıklar |
 | ADR-03 | REST/JSON, JWT ve RBAC | GraphQL veya oturum alternatifi; her korumalı istekte güncel hesap sorgusu |
 | ADR-04 | PostgreSQL ve Prisma | Belge deposu yerine ilişkisel tutarlılık; SQL migration ve kilit bilgisi gerekir |
 | ADR-05 | Alana özel kayıt yaşam döngüsü | Genel silme yerine geçmişi koruma; arşiv kuralları kaynak bazında değişir |
@@ -253,9 +253,9 @@ Genelleme, bir alt sınıfın üst sınıftan kalıtım almasını gösterir. Ge
 
 ### 8.1 Strategy — hayvansal üretim
 
-**Problem:** Ürünlere özgü tür, birim ve miktar kuralları service içinde tekrarlanabilir.
+**Problem:** Süt miktarı kesirli olabilirken yumurta adedi tam sayı olmalıdır. Ürün seçimini ve tüm doğrulama kurallarını serviste toplamak, her yeni kuralda kayıt akışını değiştirmeyi gerektirir.
 
-**Çözüm:** ProductionStrategy sözleşmesi, BaseProductionStrategy, MilkProductionStrategy, EggProductionStrategy ve ProductType anahtarlı ProductionStrategyRegistry.
+**Çözüm:** `ProductionStrategyRegistry`, `ProductType` anahtarını kullanarak `MilkProductionStrategy` veya `EggProductionStrategy` nesnesini döndürür. Servis her ikisini de `ProductionStrategy` sözleşmesi üzerinden çağırır.
 
 Gerçek `ProductionService.create` çağrılarından seçilmiş satırlar:
 
@@ -265,7 +265,7 @@ const strategy = this.strategies.forProduct(dto.productType);
 strategy.validate(animal.type, quantity, dto.unit);
 ```
 
-Kayıt sınıfı, ürün türüne karşılık gelen stratejiyi seçer. `ProductionService` hayvanın durumunu ve kayıt tarihini ayrıca denetler. Böylece servis, süt ve yumurta için ayrı doğrulama dalları içermez. Yeni bir ürün eklenirse tür tanımları, veritabanı kısıtları, strateji kaydı, API ve arayüz birlikte gözden geçirilmelidir. İki ürün için bir `switch` ifadesi daha kısa olsa da ayrı stratejiler, ürüne özgü davranışların bağımsız olarak sınanmasını sağlar.
+Hayvan bazında özet alınırken veritabanı kayıtları ürün ve birime göre gruplar. Servis her grubu ilgili stratejinin `aggregate` metoduna iletir. `ProductionService` hayvanın durumunu ve kayıt tarihini ayrıca denetler. Böylece servis, süt ve yumurta için ayrı doğrulama dalları içermez. Yeni bir ürün eklenirse tür tanımları, veritabanı kısıtları, strateji kaydı, API ve arayüz birlikte gözden geçirilmelidir. İki ürün için bir `switch` ifadesi daha kısa olsa da ayrı stratejiler, ürüne özgü davranışların bağımsız olarak sınanmasını sağlar.
 
 ### 8.2 Strategy — görev durumları
 
@@ -277,7 +277,7 @@ Kayıt sınıfı, ürün türüne karşılık gelen stratejiyi seçer. `Producti
 | IN_PROGRESS | DONE | DONE, TODO |
 | DONE | Yok | TODO, IN_PROGRESS |
 
-Aynı duruma tekrar geçiş reddedilir. Yetki ve görev sahipliği ayrıca kontrol edilir. Statik rol haritası yeni rol eklenince değişir; bu tüm sistemin değişime kapalı olduğu anlamına gelmez.
+Örneğin `DONE` durumundaki bir görevi çalışan yeniden açamaz. Yönetici aynı görevi `TODO` veya `IN_PROGRESS` durumuna alabilir. Görev satırı kilitlendikten sonra erişim denetlenir. Strateji yalnızca hedef durumun geçerliliğini belirler. Aynı duruma geçiş reddedilir. Yeni bir rol eklendiğinde statik rol eşlemesi de gözden geçirilmelidir.
 
 ### 8.3 Template Method — ortak doğrulama
 
@@ -295,22 +295,22 @@ protected override validateQuantity(quantity: Prisma.Decimal): void {
 
 ### 8.4 Repository ve seçili Ports & Adapters
 
-AnimalsRepository ve HealthRecordsRepository interface'leri Prisma uygulamalarından ayrılır. AnimalsModule gerçek bağlama örneği:
+`AnimalsService` ile `HealthRecordsService`, veri erişim işlemlerini sırasıyla `AnimalsRepository` ve `HealthRecordsRepository` sözleşmeleri üzerinden yürütür. TypeScript arayüzleri çalışma zamanında bulunmadığından `AnimalsModule`, bağımlılıkları aşağıdaki belirteçlerle bağlar.
 
 ```typescript
 { provide: ANIMALS_REPOSITORY, useClass: PrismaAnimalsRepository },
 { provide: HEALTH_RECORDS_REPOSITORY, useClass: PrismaHealthRecordsRepository },
 ```
 
-AnimalsService soyut sözleşmeyi tüketir. Diğer modüllerde somut repository'ler de bulunur. Auth ve bazı transaction işlemleri doğrudan PrismaService kullanır. Dolayısıyla tüm uygulama ORM bağımsız değildir.
+Bu ayrım, servis testlerinde veri erişimini bir test nesnesiyle değiştirmeyi kolaylaştırır. Buna karşılık `InventoryService` somut `InventoryRepository` sınıfını kullanır ve işlemi `PrismaService` üzerinden başlatır. Repository kullanımı tek başına ORM bağımsızlığı sağlamaz.
 
-ReportsService, AnimalReportSource ve ProductionReportSource ile sınırlı toplulaştırma sözleşmelerine bağımlıdır. Prisma adapter'ları üretimde, boş/fake kaynaklar testlerde kullanılır. ReportsRepository diğer ortak tabloları sorguladığı için tamamen hexagonal yapı değildir.
+Raporlamada port, `ReportsService` tarafından gereken toplulaştırma işlemlerini tanımlar. `ReportsModule`, `ANIMAL_REPORT_SOURCE` için `useExisting` ile `AnimalsModule` tarafından sunulan `PrismaAnimalReportSource` örneğini kullanır. `ProductionModule` ise `PRODUCTION_REPORT_SOURCE` için `useClass` ile `PrismaProductionReportSource` bağlar. Bu iki uyarlayıcı sayesinde servis, hayvan ve üretim sorgularının ayrıntılarını bilmez. `ReportsRepository` diğer tabloları doğrudan sorguladığından Ports & Adapters yalnızca bu iki sınırda uygulanır.
 
 ### 8.5 Diğer tasarım teknikleri
 
-Mapper fonksiyonları API DTO'larını üretir ve tarih/miktar biçimini düzenler. Kullanıcı projeksiyonu parola hash'ini dışarıda bırakır. NestJS DI, constructor ve token bağlamalarını yönetir. Guard zinciri Chain of Responsibility benzeri davranış gösterir; özel GoF handler zinciri yazıldığı iddia edilmez.
+Eşleme işlevleri tarih ve miktarları API yanıt biçimine dönüştürür. Kullanıcı sorgularında seçilen alanlar parola özetini dışarıda bırakır. NestJS bağımlılık enjeksiyonu, kurucu parametrelerini ve belirteçleri yapılandırılmış sağlayıcılarla eşler.
 
-Factory provider veya registry lookup GoF Factory Method kanıtı değildir. Enum durum tablosu State deseni değildir. Observer, Singleton, Abstract Factory gibi desenler doğrulanmış özel uygulama olmadan rapora eklenmemiştir. Bu rapor iki açık GoF deseni (Strategy, Template Method), Strategy'nin iki kullanım alanı ve ek mimari teknikleri ayırır. Ayrıntılı kod, UML ve alternatifler [A8].
+Bu incelemede doğrulanan GoF desenleri Strategy ve Template Method’dur. `forProduct` önceden oluşturulan nesneler arasından seçim yapar. Repository ve portlar veri erişimi ile modüller arasındaki bağımlılıkları düzenleyen mimari tekniklerdir. Ayrıntılı kod, UML ve alternatifler Ek A8’de yer alır.
 
 ## 9. Nesne yönelimli programlama ve SOLID
 
@@ -369,7 +369,7 @@ sequenceDiagram
  end
 ```
 
-Bu örnek, kimlik ve yetki denetimi ile istek doğrulamasından sonraki adımları gösterir. Stok çıkışında güncelleme ancak bakiye yeterliyse yapılır. Hareket kaydı oluşturulamazsa bakiye değişikliği de geri alınır. Benzer biçimde ilk hasatta ekim durumunun güncellenmesi ve hasat kaydının eklenmesi tek işlemde tamamlanır. Sağlık ve üretim kayıtlarındaki değişiklikler aynı hayvan satırının kilitlenmesiyle sıralanır.
+Diyagramdaki HTTP 409 oku, yetersiz stok istisnasının NestJS tarafından istemci yanıtına dönüştürülmesini özetler. Bu örnek, kimlik ve yetki denetimi ile istek doğrulamasından sonraki adımları gösterir. Stok çıkışında güncelleme ancak bakiye yeterliyse yapılır. Hareket kaydı oluşturulamazsa bakiye değişikliği de geri alınır. Benzer biçimde ilk hasatta ekim durumunun güncellenmesi ve hasat kaydının eklenmesi tek işlemde tamamlanır. Sağlık ve üretim kayıtlarındaki değişiklikler aynı hayvan satırının kilitlenmesiyle sıralanır.
 
 Görevlerde `TasksRepository.withLockedTask`, işlem içinde `SELECT … FOR UPDATE` ile güncel satırı okur. Servis, kilidi bırakmadan önce kullanıcının göreve erişim yetkisini denetler ve izin verilen değişikliği kaydeder. Yeniden atama önce tamamlanmışsa önceki görevlinin isteği HTTP 403 ile reddedilir. PostgreSQL regresyon testlerinde hem görev durumunun değişmediği hem de yetkisiz yorum eklenmediği doğrulanmıştır.
 
@@ -393,24 +393,24 @@ Yerel geliştirme iki Node uygulaması ve Compose ile PostgreSQL kullanır. Comp
 
 ### 12.1 Otomatik testler ve CI
 
-[FE-08 QA raporu](https://github.com/AMER240/farm-management-system/blob/c378744bb3bcdbbb8d0fdd075223365a4447f95c/docs/delivery/fe-08-qa-report.md), 8606c8d061e996fd4ad963f4c582341a081411fa sürümünde aşağıdaki sonuçları kaydeder:
+[FE-08 QA raporu](../delivery/fe-08-qa-report.md) ile [PR #42](https://github.com/AMER240/farm-management-system/pull/42) kayıtlarına göre 16 Aralık 2026 tarihli doğrulama sonuçları, birleştirme öncesindeki `8606c8d061e996fd4ad963f4c582341a081411fa` sürümüne aittir.
 
-| Test grubu | Başarılı | Başarısız |
+| Test grubu | Geçen / Toplam | Başarısız |
 |---|---:|---:|
-| Backend birim testleri (15 test grubu) | 260 | 0 |
-| PostgreSQL entegrasyon testleri (6 test grubu) | 124 | 0 |
-| Frontend testleri (21 dosya) | 195 | 0 |
-| **Toplam** | **579** | **0** |
+| Backend birim testleri (15 test grubu) | 260/260 | 0 |
+| PostgreSQL entegrasyon testleri (6 test grubu) | 124/124 | 0 |
+| Frontend testleri (21 dosya) | 195/195 | 0 |
+| **Toplam** | **579/579** | **0** |
 
 QA raporuna göre bağımlılık kurulumu, Prisma şema doğrulaması, istemci üretimi, veritabanı geçişleri, kod denetimleri ve her iki uygulamanın derlenmesi başarıyla tamamlanmıştır. Arayüzde tür denetimi de yapılmıştır. Örnek veriler iki kez yüklendiğinde 12 modeldeki kayıt sayıları değişmemiştir. Bu karşılaştırma, her alanın aynı kaldığını kanıtlamaz. Üretim derlemesinde `/ui-kit` için yapılan bağımsız HTTP 404 kontrolü 579 teste dâhil değildir.
 
-[PR Backend CI](https://github.com/AMER240/farm-management-system/actions/runs/49857197170) ve [birleştirme sonrasında `c378744` için Backend CI](https://github.com/AMER240/farm-management-system/actions/runs/49860211487) başarıyla tamamlanmıştır. CI sonuçları GitHub üzerinden doğrulanmıştır; bu dokümantasyon güncellemesinde testler yeniden çalıştırılmamıştır. Test sayıları QA raporundaki `8606c8d` sürümüne aittir. Birleştirme sonrasındaki iş akışı yalnızca sunucu tarafını doğrulamıştır.
+**Birleştirme sonrası doğrulama.** PR #42 birleştirildikten sonra `develop` dalındaki `c378744` sürümünde [Backend CI](https://github.com/AMER240/farm-management-system/actions/runs/49860211487) başarıyla tamamlandı. Bu iş akışı yalnızca sunucu tarafını kapsadı. FE-08’de geçen 579 otomatik test, teslim belgelerinin `90e580d` sürümünde veya bu rapor güncellemesi sırasında yeniden çalıştırılmadı.
 
 ### 12.2 Gerçek API ve tarayıcı doğrulaması
 
 Ayrı bir PostgreSQL veritabanına örnek veriler yüklenmiş, NestJS sunucusu ve Next.js üretim derlemesi `NEXT_PUBLIC_API_MOCKS=false` ayarıyla çalıştırılmıştır. Üç rolün yetkileri gerçek API üzerinden sınanmıştır. Playwright ve Chromium ile 1440, 375 ve 390 piksel genişliklerde incelenen yedi görünümde yatay sayfa taşması gözlenmemiştir. Klavyeyle gezinme, oturum açma alanlarının etiketleri, mobil menü ve Türkçe doğrulama iletileri de örnek akışlarda kontrol edilmiştir.
 
-Bazı CRUD ve negatif senaryolar tarayıcı yerine API ve entegrasyon testleriyle doğrulanmıştır. Fiziksel mobil cihaz, diğer tarayıcılar, kapsamlı ekran okuyucu denetimi ve yük/stres testi yapılmamıştır.
+Bazı kayıt işlemleri ve hata senaryoları yalnızca API ve entegrasyon testlerinde sınandı. Fiziksel mobil cihaz testi, kapsamlı Safari ve Firefox testleri ile yük ve stres testleri yapılmadı. Klavye kontrolleri sınırlıydı. Ekran okuyucu uyumluluğu için sertifikasyon alınmadı.
 
 ### 12.3 Regresyon bulguları
 
@@ -423,7 +423,20 @@ Bazı CRUD ve negatif senaryolar tarayıcı yerine API ve entegrasyon testleriyl
 
 Dört bulgu yeniden üretilmiş ve düzeltilmiştir. Beş otomatik regresyon vakası ve bağımsız UI-kit kontrolü eklenmiştir. Şema ve bağımlılıklar değişmemiştir. QA sonucu: READY WITH MINOR LIMITATIONS. PR #42 `develop` dalına birleştirilmiş, FE-08 (#17) kapatılmıştır.
 
-Teslim ekran görüntüleri ve canlı demo provası henüz tamamlanmamıştır. Gerçek uygulama görüntüleri rol, senaryo ve sürüm bilgileriyle eklenmelidir.
+### 12.4 Teslim kanıtları ve gösterim hazırlığı
+
+[PR #43](https://github.com/AMER240/farm-management-system/pull/43) ile `712b84d` uygulama sürümüne ait görseller ve gösterim belgeleri eklendi. Çekim sırasında yerel PostgreSQL, NestJS ve gerçek API’ye bağlı Next.js üretim derlemesi kullanıldı.
+
+| Kanıt | Kapsam |
+|---|---|
+| [22 özgün PNG](../delivery/screenshot-index.md) | Chromium’da 20 masaüstü (1440 × 900) ve 2 dar ekran (390 × 844) görüntüsü. Dizin her görüntüyü rol ve rapor bölümüyle eşleştirir. |
+| [45 SVG](../delivery/diagrams/README.md) | 5 mimari, 4 ER, 4 kullanım senaryosu, 8 sınıf, 5 desen ve 12 sıralama görünümü ile bu rapordaki 7 özet şekil. |
+| [Türkçe gösterim kılavuzu](../delivery/demo-guide-tr.md) | Altı dakikalık akış, üç rol, kurulum ve aksaklık planı. |
+| [Teslim doğrulama kaydı](../delivery/delivery-assets-report.md) | Çekim koşulları, kullanıcı akışları, PNG ve SVG denetimleri. |
+
+Örnek verilerle [müdür dört görevi](../delivery/screenshots/15-manager-tasks.png), [çalışan kendisine atanmış üç görevi](../delivery/screenshots/16-worker-tasks.png) gördü. Çekim sonrası kontrolde 80 kg stoktan 81 kg çıkış istendiğinde form uyarı verdi. Ardından 25 kg giriş kaydedildi ve bakiye 105 kg oldu. Bu gözlem arayüz davranışını gösterir. Eşzamanlılık ve işlem geri alma kuralları için Bölüm 10’daki akışlar ve FE-08 entegrasyon testleri esas alınır.
+
+Kılavuz hazırlandı ve tarayıcı görüntüleri çekildi. Tekil akış kontrolleri dışında ekibin baştan sona canlı sunum provası ve sözlü savunması henüz doğrulanmadı.
 
 ## 13. Proje yönetimi ve ekip katkıları
 
@@ -431,17 +444,15 @@ Beş kişilik ekipte AMER240 proje sahibi ve Scrum Master olarak planlama, mimar
 
 İşler GitHub Issues ve Projects üzerinden izlenir. `main` kararlı sürümler, `develop` ise geliştirme çalışmalarının bütünleştirilmesi için kullanılır. Özellikler ve belgeler sırasıyla `feature/*` ve `docs/*` dallarında hazırlanır. Değişiklikler çekme istekleri üzerinden incelenir.
 
-16 Aralık 2026 kontrolü: BE-01–10 kapalı (10/10), FE-01–08 kapalı (8/8). Toplam 18/18 geliştirme işi kapalıdır (%100). PR #42 `develop` dalına birleştirilmiş ve 17 numaralı iş tamamlanmıştır. Bu oran görev kapanışını gösterir; kusursuzluk, test kapsamı veya akademik not anlamına gelmez.
+20 Aralık 2026 itibarıyla GitHub’da BE-01–BE-10 (10/10) ve FE-01–FE-08 (8/8) kapalıdır. Toplam 18/18 geliştirme işi tamamlanmıştır. PR #42, FE-08’i (iş #17) bütünleştirmiştir. Sistem analizi (PR #27), Türkçe rapor (PR #41) ve teslim belgeleri (PR #43) de `develop` dalına alınmıştır. Belge çalışmaları geliştirme işlerinin sayısına eklenmemiştir.
 
 ## 14. Kısıtlar ve gelecek çalışmalar
-
-FE-08 öncesinde arşivlenmiş stok kalemleri düşük stok listesine girebiliyor, görev yeniden atanırken önceki görevli durum değişikliği yapabiliyor veya yorum ekleyebiliyordu. Her iki hata da yeniden üretilmiş ve regresyon testleriyle doğrulanan düzeltmeler uygulanmıştır. Tarla bilgisi doğrulanamadığında hasat ekleme seçeneği artık gösterilmemektedir. Üretim derlemesinde `/ui-kit` isteğinin HTTP 404 döndürdüğü ayrıca doğrulanmıştır.
 
 Gelecekte görev listesi ile raporların gecikme ölçütünü aynı biçimde uyguladığını doğrulayan karşılaştırmalı testler genişletilebilir. Üretim ortamında dağıtım, TLS ve yedekleme doğrulanmamıştır. Tarayıcı, erişilebilirlik ve yük testlerinin kapsamı Bölüm 12.2’de açıklanmıştır.
 
 ## 15. Sonuç, değerlendirme ve kaynakça
 
-Proje, modüler monolit ve pragmatik katmanlı mimari ile çiftlik operasyonlarının ortak bir ilişkisel modelde yönetilmesini sağlar. Strategy ve Template Method gerçek değişken iş kurallarına uygulanmış; repository sözleşmeleri ve DI seçili sınırları güçlendirmiştir. UML modelleri kaynak koduyla ilişkilendirilmiştir. FE-08 tamamlanmış, 579 otomatik testin başarılı olduğu raporlanmış ve birleştirme sonrası Backend CI başarılı olmuştur. Akademik doküman incelemesi, ekran görüntüleri, sunum ve `main` dalında nihai sürümün yayımlanması ayrıca tamamlanmalıdır.
+Modüler monolit, stok hareketi ve ilk hasat gibi birden fazla kaydı etkileyen işlemleri tek veritabanı işlemi içinde tutar. Ürün ve rol kuralları Strategy ile ayrılırken Template Method üretim doğrulamasının ortak adımlarını korur. Raporlama portları ve seçili repository sözleşmeleri bağımlılıkları sınırlar. Ortak şema ve doğrudan Prisma kullanımı bu ayrımın sınırlarını belirler. Geliştirme işleri ve görsel teslim paketi tamamlanmıştır. Canlı prova ve sözlü savunma beklenmektedir.
 
 ### 15.1 Ders değerlendirme ölçütleriyle izlenebilirlik
 
@@ -453,37 +464,38 @@ Proje, modüler monolit ve pragmatik katmanlı mimari ile çiftlik operasyonlar�
 | UML use case diyagramı | %5 | 6, A6 |
 | SOLID, DRY, KISS, YAGNI, coupling/cohesion | %15 | 9, A9 |
 | İşlevsellik ve kod kalitesi | %5 | 11–12, CI ve FE-08 kabulü |
-| Dokümantasyon | %5 | A1–A10, API ve kurulum belgeleri |
-| Sunum ve savunma | %10 | Ayrı sunum hazırlığı ve demo, henüz tamamlanmadı |
+| Dokümantasyon | %5 | A1–A15, API ve kurulum belgeleri |
+| Sunum ve savunma | %10 | A14 hazır, canlı prova ve sözlü savunma bekleniyor |
 
 ### 15.2 Kaynakça ve teknik ekler
 
-Teknik ekler ayrı çekme isteklerinde hazırlanmıştır. Aşağıdaki bağlantılar, bu rapor için incelenen ve düzeltilen sürümlere sabitlenmiştir.
+Bağlantılar, raporla aynı depo sürümündeki dosyaları açar. A12 ve A13, görselleri açıklamaları ve kaynaklarıyla eşleştirir.
 
-| Ek | Belge | İnceleme |
+| Ek | Belge | İlgili bölüm |
 |---|---|---|
-| A1 | [System Analysis](https://github.com/AMER240/farm-management-system/blob/7ed57137e62a1525634c4162c78b352afca42439/docs/requirements/system-analysis.md) | #27 |
-| A2 | [System Architecture](https://github.com/AMER240/farm-management-system/blob/3f7609799e6b39169f8b4f56168fc2da6a091472/docs/architecture/system-architecture.md) | #35 |
-| A3 | [Design Decisions](https://github.com/AMER240/farm-management-system/blob/3f7609799e6b39169f8b4f56168fc2da6a091472/docs/architecture/design-decisions.md) | #35 |
-| A4 | [Database Design](https://github.com/AMER240/farm-management-system/blob/f2148aa856eaa4e1ea2d9c8fa8f042a640d50c95/docs/architecture/database-design.md) | #36 |
-| A5 | [ERD](https://github.com/AMER240/farm-management-system/blob/f2148aa856eaa4e1ea2d9c8fa8f042a640d50c95/docs/diagrams/erd/er-diagram.md) | #36 |
-| A6 | [Use Case](https://github.com/AMER240/farm-management-system/tree/e899342bdd0e9e1dac1daa1b64751fb2dd387c78/docs/diagrams/use-case) | #37 |
-| A7 | [Class Diagrams](https://github.com/AMER240/farm-management-system/tree/32d9988b3c0feabb98e1d11619aebe2c3301c1ca/docs/diagrams/class) | #38 |
-| A8 | [Design Patterns](https://github.com/AMER240/farm-management-system/blob/e7afbe93bbbf244e0dd00ae411e66c9f282ffecd/docs/design-patterns/patterns.md) | #39 |
-| A9 | [OOP & SOLID](https://github.com/AMER240/farm-management-system/blob/e7afbe93bbbf244e0dd00ae411e66c9f282ffecd/docs/architecture/oop-solid.md) | #39 |
-| A10 | [Sequence Diagrams](https://github.com/AMER240/farm-management-system/blob/853cd6258f1dbbcd0cc7766a9feef2e6216f87e2/docs/diagrams/sequence/sequence-diagrams.md) | #40 |
+| A1 | [Sistem analizi](../requirements/system-analysis.md) | 2 |
+| A2 | [Sistem mimarisi](../architecture/system-architecture.md) | 3 |
+| A3 | [Mimari kararlar](../architecture/design-decisions.md) | 4 |
+| A4 | [Veritabanı tasarımı](../architecture/database-design.md) | 5 |
+| A5 | [Varlık-ilişki diyagramı](../diagrams/erd/er-diagram.md) | 5 |
+| A6 | [Kullanım senaryoları](../diagrams/use-case/use-case-diagram.md) | 6 |
+| A7 | [Sınıf diyagramları](../diagrams/class/class-diagram.md) | 7 |
+| A8 | [Tasarım desenleri](../design-patterns/patterns.md) | 8 |
+| A9 | [Nesne yönelimli tasarım ve SOLID](../architecture/oop-solid.md) | 9 |
+| A10 | [Sıralama diyagramları](../diagrams/sequence/sequence-diagrams.md) | 10 |
+| A11 | [FE-08 kalite güvencesi](../delivery/fe-08-qa-report.md) | 12.1–12.3 |
+| A12 | [Ekran görüntüleri dizini](../delivery/screenshot-index.md) | 12.4 |
+| A13 | [SVG diyagramları ve düzenlenebilir kaynaklar](../delivery/diagrams/README.md) | 3, 5–8, 10 |
+| A14 | [Altı dakikalık Türkçe gösterim kılavuzu](../delivery/demo-guide-tr.md) | 12.4, 15.3 |
+| A15 | [Teslim doğrulama raporu](../delivery/delivery-assets-report.md) | 12.4 |
 
-Birincil kaynaklar: [backend kaynak kodu](https://github.com/AMER240/farm-management-system/tree/c378744bb3bcdbbb8d0fdd075223365a4447f95c/backend/src), [frontend kaynak kodu](https://github.com/AMER240/farm-management-system/tree/c378744bb3bcdbbb8d0fdd075223365a4447f95c/frontend/src), [Prisma şeması ve migration](https://github.com/AMER240/farm-management-system/tree/c378744bb3bcdbbb8d0fdd075223365a4447f95c/backend/prisma), [CI](https://github.com/AMER240/farm-management-system/actions/runs/49860211487), [geliştirme işleri](https://github.com/AMER240/farm-management-system/issues?q=is%3Aissue).
+**Uygulama kaynakları.** [Sunucu modülleri](../../backend/src/app.module.ts), [istemci API katmanı](../../frontend/src/lib/api/client.ts), [Prisma şeması](../../backend/prisma/schema.prisma), [üretim stratejileri](../../backend/src/production/domain/production-strategy.ts), [görev geçişleri](../../backend/src/tasks/domain/task-transition.strategy.ts), [rapor kaynaklarının bağlanması](../../backend/src/reports/reports.module.ts) ve [stok işlemi](../../backend/src/inventory/inventory.service.ts).
 
 ### 15.3 Teslim öncesi kontrol
 
-- [ ] Kapak bilgileri ve varsa öğretim elemanının özel biçim kuralları doğrulandı.
-- [x] FE-08 tamamlandı ve gerçek API kabul kanıtı eklendi.
-- [ ] Son sürüm SHA, test sonuçları ve ekran görüntüleri güncellendi.
-- [x] Mermaid ve PlantUML kaynakları yerel olarak SVG biçiminde oluşturuldu ve yerleşimleri incelendi.
-- [ ] Son teslim biçiminde yazı boyutları ve sayfa yerleşimi kontrol edildi.
-- [ ] Teknik ekler gözden geçirildi; bağlantılar teslim sürümüne sabitlendi.
-- [ ] Türkçe dil kontrolü, sunum ve canlı demo provası tamamlandı.
-- [ ] Proje sahibi PR'ları inceleyip birleştirme onayını ayrıca verdi.
-
-**Rapor durumu:** Türkçe içerik taslağı hazırlanmıştır. Nihai teslim ve savunma kabulü yukarıdaki doğrulamalar tamamlandıktan sonra yapılmalıdır.
+- [x] Kapak, ekip bilgileri ve iki kaynak sürümü eklendi.
+- [x] FE-08 sonuçları ve birleştirme sonrası Backend CI ayrı kaydedildi.
+- [x] Ekran görüntüleri, diyagramlar, dizinler ve gösterim kılavuzu hazırlandı.
+- [ ] Nihai PDF’de sayfa düzeni ve şekillerin okunabilirliği kontrol edilecek.
+- [ ] Sunum bilgisayarında ekipçe altı dakikalık canlı prova yapılacak.
+- [ ] Sözlü savunma gerçekleştirilecek.
