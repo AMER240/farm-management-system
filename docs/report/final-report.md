@@ -404,11 +404,17 @@ Yerel geliştirme iki Node uygulaması ve Compose ile PostgreSQL kullanır. Comp
 
 QA raporuna göre bağımlılık kurulumu, Prisma şema doğrulaması, istemci üretimi, veritabanı geçişleri, kod denetimleri ve her iki uygulamanın derlenmesi başarıyla tamamlanmıştır. Arayüzde tür denetimi de yapılmıştır. Örnek veriler iki kez yüklendiğinde 12 modeldeki kayıt sayıları değişmemiştir. Bu karşılaştırma, her alanın aynı kaldığını kanıtlamaz. Üretim derlemesinde `/ui-kit` için yapılan bağımsız HTTP 404 kontrolü 579 teste dâhil değildir.
 
-**Birleştirme sonrası doğrulama.** PR #42 birleştirildikten sonra `develop` dalındaki `c378744` sürümünde [Backend CI](https://github.com/AMER240/farm-management-system/actions/runs/49860211487) başarıyla tamamlandı. Bu iş akışı yalnızca sunucu tarafını kapsadı. FE-08’de geçen 579 otomatik test, teslim belgelerinin `90e580d` sürümünde veya bu rapor güncellemesi sırasında yeniden çalıştırılmadı.
+**Birleştirme sonrası doğrulama.** PR #42 birleştirildikten sonra `develop` dalındaki `c378744` sürümünde [Backend CI](https://github.com/AMER240/farm-management-system/actions/runs/49860211487) başarıyla tamamlandı. Bu iş akışı yalnızca sunucu tarafını kapsadı.
+
+**Yerel tekrar doğrulaması · 21 Aralık 2026.** Proje sahibi Windows PowerShell ortamında backend için `npm run lint`, `npm run build` ve `npm test -- --runInBand`; frontend için `npm run typecheck`, `npm run lint`, `npm test` ve `npm run build` komutlarını çalıştırdı. Backend tarafında 15 Jest test grubu içinde 260/260, frontend tarafında 21 Vitest dosyasında 195/195 test geçti. Böylece bu yerel çalıştırmada **455/455 birim ve bileşen testi** başarılı oldu; lint, typecheck ve üretim derlemeleri de tamamlandı. Sağlanan terminal çıktısında `npm run test:int` bulunmadığından 124 PostgreSQL entegrasyon testi bu 455 sayısına eklenmemiştir. Ayrıntı: [21 Aralık yerel doğrulama kaydı](../delivery/local-verification-2026-12-21.md).
+
+**Kararlı sürüm CI doğrulaması.** `main` dalındaki `4d8ec8b783542f1c5284dd3cd344832cb9aeec46` commit'i üzerinde [Backend CI Run #50671160392](https://github.com/AMER240/farm-management-system/actions/runs/50671160392) başarılı tamamlandı. Prisma doğrulama/istemci üretimi, lint, build, birim testleri, boş veritabanı geçişleri, idempotent seed, API smoke testi ve PostgreSQL entegrasyon adımları geçti. Bu CI kanıtı yerel PowerShell çalıştırmasından ayrıdır.
 
 ### 12.2 Gerçek API ve tarayıcı doğrulaması
 
 Ayrı bir PostgreSQL veritabanına örnek veriler yüklenmiş, NestJS sunucusu ve Next.js üretim derlemesi `NEXT_PUBLIC_API_MOCKS=false` ayarıyla çalıştırılmıştır. Üç rolün yetkileri gerçek API üzerinden sınanmıştır. Playwright ve Chromium ile 1440, 375 ve 390 piksel genişliklerde incelenen yedi görünümde yatay sayfa taşması gözlenmemiştir. Klavyeyle gezinme, oturum açma alanlarının etiketleri, mobil menü ve Türkçe doğrulama iletileri de örnek akışlarda kontrol edilmiştir.
+
+**Proje sahibinin manuel kabul testi · 21 Aralık 2026.** Gerçek uygulama üzerinde ADMIN, MANAGER ve WORKER hesapları; kullanıcı yönetimi ve rol sınırları; hayvan, sağlık ve üretim; tarla, ekim ve hasat; stok giriş/çıkışı ve yetersiz bakiye reddi; görev atama, sahiplik, yorum ve durum geçişleri; arşivleme/geri yükleme ile 375 piksel responsive görünüm kontrol edildi. Proje sahibi, tanımladığı 26 senaryonun tamamının geçtiğini bildirdi (**26/26**). Bu sonuç kullanıcı tarafından bildirilen manuel kabul kanıtıdır; otomatik test sayısına dahil değildir.
 
 Bazı kayıt işlemleri ve hata senaryoları yalnızca API ve entegrasyon testlerinde sınandı. Fiziksel mobil cihaz testi, kapsamlı Safari ve Firefox testleri ile yük ve stres testleri yapılmadı. Klavye kontrolleri sınırlıydı. Ekran okuyucu uyumluluğu için sertifikasyon alınmadı.
 
