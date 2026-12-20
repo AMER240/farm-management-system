@@ -529,7 +529,7 @@ Bağlantılar, raporla aynı depo sürümündeki dosyaları açar. A12 ve A13, g
 | A11 | [FE-08 kalite güvencesi](../delivery/fe-08-qa-report.md) | 12.1–12.3 |
 | A12 | [Ekran görüntüleri dizini](../delivery/screenshot-index.md) | 12.4 |
 | A13 | [SVG diyagramları ve düzenlenebilir kaynaklar](../delivery/diagrams/README.md) | 3, 5–8, 10 |
-| A14 | [Altı dakikalık Türkçe gösterim kılavuzu](../delivery/demo-guide-tr.md) | 12.4, 15.4 |
+| A14 | [Altı dakikalık Türkçe gösterim kılavuzu](../delivery/demo-guide-tr.md) | 12.4, 15.1 |
 | A15 | [Teslim doğrulama raporu](../delivery/delivery-assets-report.md) | 12.4 |
 
 **Uygulama kaynakları.** [Sunucu modülleri](../../backend/src/app.module.ts), [istemci API katmanı](../../frontend/src/lib/api/client.ts), [Prisma şeması](../../backend/prisma/schema.prisma), [üretim stratejileri](../../backend/src/production/domain/production-strategy.ts), [görev geçişleri](../../backend/src/tasks/domain/task-transition.strategy.ts), [rapor kaynaklarının bağlanması](../../backend/src/reports/reports.module.ts) ve [stok işlemi](../../backend/src/inventory/inventory.service.ts).
