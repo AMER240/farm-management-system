@@ -71,12 +71,9 @@ Ayrıntılı gereksinimler ve kabul matrisi [A1] ekindedir.
 
 Backend, **Modular Monolith (Modüler Monolit)** ve pragmatik **Layered Architecture (Katmanlı Mimari)** kullanır. Tek NestJS uygulaması sekiz iş modülünü birleştirir. Next.js ayrı bir istemci uygulamasıdır; iş mikroservisi değildir. PostgreSQL ortak ilişkisel veri deposudur.
 
-```mermaid
-flowchart TB
- U["ADMIN / MANAGER / WORKER"] --> F["Next.js / React"]
- F <-->|REST JSON / JWT| B["NestJS Modular Monolith"]
- B <-->|Prisma / SQL| D[("PostgreSQL")]
-```
+![Şekil 3.1. Sistem bağlamı](../delivery/diagrams/report/01-system-context.svg)
+
+*Şekil 3.1. Sistemin kullanıcı, frontend, backend ve veritabanı arasındaki ana iletişimi.*
 
 **Mimari seçimin gerekçesi**
 
@@ -97,37 +94,17 @@ Beş kişilik ekibin sekiz haftalık geliştirme süresinde, stok bakiyesinin g�
 
 AppModule bu iş modüllerini ve ortak yapılandırma, Prisma ve guard altyapısını birleştirir [3]. Hayvan sağlığı AnimalsModule kapsamındadır; HealthController ise uygulama sağlık kontrolüdür.
 
-```mermaid
-flowchart TB
- APP[AppModule] --> AUTH[AuthModule]
- APP --> USERS[UsersModule]
- APP --> AN[AnimalsModule]
- APP --> PR[ProductionModule]
- APP --> CR[CropsModule]
- APP --> IN[InventoryModule]
- APP --> TA[TasksModule]
- APP --> RE[ReportsModule]
- APP --> SH[Config / Prisma / Auth guards]
- PR --> AN
- RE --> AN
- RE --> PR
-```
+![Şekil 3.2. Modül bağımlılıkları](../delivery/diagrams/report/02-module-dependencies.svg)
+
+*Şekil 3.2. NestJS iş modülleri ve ortak altyapı arasındaki başlıca bağımlılıklar.*
 
 Oklar başlıca modül bağımlılıklarını gösterir. Ortak altyapı tek kutuda özetlenmiştir. ProductionService, AnimalsService aracılığıyla ortak hayvan kilidini kullanır. ReportsModule hayvan ve üretim rapor kaynaklarını bağlar; ReportsRepository diğer tabloları doğrudan toplulaştırır. Bu nedenle modüller tamamen bağımsız veri sahipliği sağlamaz.
 
 ### 3.3 Katmanlar
 
-```mermaid
-flowchart TB
- H[HTTP / Guards / Validation] --> C[Controller]
- C --> S[Application Service]
- S --> P[Domain / Policy / Strategy]
- S --> R[Repository]
- R --> O[PrismaService]
- O --> D[("PostgreSQL")]
- S --> M[Response mapper]
- S -. Transaction coordination .-> O
-```
+![Şekil 3.3. Katmanlı mimari](../delivery/diagrams/report/03-layers.svg)
+
+*Şekil 3.3. HTTP katmanından veri tabanına kadar uygulama sorumlulukları.*
 
 Denetleyici (Controller), HTTP sözleşmesini ve erişim için gereken rolleri tanımlar. Uygulama servisi (Service) iş akışını yönetir. Alan sınıfları ile politikalar iş kurallarını, veri erişim sınıfları (Repository) ise sorgu ve yazma işlemlerini kapsüller. Eşleme işlevleri (Mapper) verileri API yanıtına dönüştürür. Uygulama servisi, alan mantığını ve veri erişimini ayrı ayrı çağırabilir.
 
@@ -158,20 +135,9 @@ Kararlar mevcut uygulamayı açıklayan inceleme kayıtlarıdır; geçmişte yap
 
 Prisma şeması 12 uygulama tablosu, 96 skaler sütun, 11 zorunlu yabancı anahtar ve 12 enum içerir. Dört SQL geçiş dosyası incelenmiştir. Her tabloda UUID birincil anahtar vardır. Rapora özel kalıcı tablo yoktur.
 
-```mermaid
-erDiagram
- Animal ||..o{ HealthRecord : animalId
- Animal ||..o{ ProductionRecord : animalId
- Field ||..o{ Planting : fieldId
- CropType ||..o{ Planting : cropTypeId
- Planting ||..o{ Harvest : plantingId
- InventoryItem ||..o{ StockMovement : itemId
- User ||..o{ StockMovement : createdById
- User ||..o{ Task : assignedToId
- User ||..o{ Task : createdById
- Task ||..o{ TaskComment : taskId
- User ||..o{ TaskComment : userId
-```
+![Şekil 5.1. Varlık-ilişki diyagramı](../delivery/diagrams/report/04-erd.svg)
+
+*Şekil 5.1. Uygulamanın temel varlıkları ve ilişkileri.*
 
 Her yabancı anahtar, ilgili kaydı tam olarak bir üst kayda bağlar. Üst kaydın ise hiç alt kaydı olmayabilir veya birden çok alt kaydı olabilir. Örneğin bir tarlada zaman içinde birden çok ekim yapılabilir. Kısmi benzersiz indeks, yalnızca `PLANTED` veya `GROWING` durumundaki ekimleri kapsar. Böylece aynı tarlada aynı anda en fazla bir etkin ekim bulunabilir.
 
@@ -185,34 +151,9 @@ InventoryItem.currentQuantity ve StockMovement.balanceAfter bilinçli veri tekra
 
 Üç gerçek rol vardır. Farm User soyut aktörü ortak erişimi gösterir; yeni veritabanı rolü değildir. ADMIN, MANAGER yeteneklerini kapsar. WORKER görev sahipliği açısından farklıdır.
 
-```plantuml
-@startuml
-left to right direction
-actor "Farm User" as F <<abstract>>
-actor ADMIN as A
-actor MANAGER as M
-actor WORKER as W
-F <|-- M
-F <|-- W
-M <|-- A
-rectangle "Farm Management System" {
- usecase "Oturum açma ve profil" as L
- usecase "İşletme kayıtlarını görüntüleme" as R
- usecase "Kullanıcıları yönetme" as U
- usecase "Çiftlik işlemlerini yönetme" as O
- usecase "Tüm görevleri yönetme" as T
- usecase "Raporları görüntüleme" as P
- usecase "Atanan görevleri yürütme" as X
-}
-F -- L
-F -- R
-A -- U
-M -- O
-M -- T
-M -- P
-W -- X
-@enduml
-```
+![Şekil 6.1. Kullanım senaryosu diyagramı](../delivery/diagrams/report/05-use-cases.svg)
+
+*Şekil 6.1. ADMIN, MANAGER ve WORKER rollerinin başlıca kullanım hedefleri.*
 
 Ek A6, 40 kullanıcı hedefini dört PlantUML görünümünde gösterir. Dokuz örnek senaryo için önkoşullar, başarı akışı ve alternatif sonuçlar açıklanmıştır. Her hedef ilgili gereksinim ve API işlemiyle eşleştirilmiştir. Geçerli oturum, korumalı işlemlerin önkoşuludur. Bu nedenle her işlemden oturum açmaya bir `«include»` ilişkisi çizilmemiştir. Arşivleme ve geri yükleme ayrı kullanıcı hedefleridir.
 
@@ -220,32 +161,9 @@ Ek A6, 40 kullanıcı hedefini dört PlantUML görünümünde gösterir. Dokuz �
 
 Sınıf diyagramı, ERD'den farklı olarak nesnelerin davranışını, niteliklerini ve bağımlılıklarını gösterir. Genel görünüm ve yedi modül görünümü gerçek TypeScript sınıfları ve interface'lere dayanır [A7]. Örnek üretim sınıfları:
 
-```mermaid
-classDiagram
- class ProductionStrategy {
-   <<interface>>
-   +supports(animalType) boolean
-   +validate(animalType, quantity, unit)
-   +aggregate(quantities)
- }
- class BaseProductionStrategy {
-   <<abstract>>
-   +validate(animalType, quantity, unit)
-   #validateQuantity(quantity)
- }
- class MilkProductionStrategy
- class EggProductionStrategy {
-   #validateQuantity(quantity)
- }
- class ProductionStrategyRegistry
- class ProductionService
- BaseProductionStrategy ..|> ProductionStrategy
- MilkProductionStrategy --|> BaseProductionStrategy
- EggProductionStrategy --|> BaseProductionStrategy
- ProductionStrategyRegistry --> ProductionStrategy
- ProductionService --> ProductionStrategyRegistry
- ProductionService ..> ProductionStrategy
-```
+![Şekil 7.1. Üretim stratejisi sınıf diyagramı](../delivery/diagrams/report/06-production-strategy.svg)
+
+*Şekil 7.1. ProductionStrategy sözleşmesi, somut stratejiler ve servis ilişkisi.*
 
 Genelleme, bir alt sınıfın üst sınıftan kalıtım almasını gösterir. Gerçekleştirme ilişkisi bir arayüz sözleşmesinin uygulanmasını, ilişkilendirme saklanan bir nesne başvurusunu, bağımlılık ise geçici kullanımı gösterir. Bağımlılık enjeksiyonu tek başına bileşim anlamına gelmez. Hayvan türleri numaralandırılmış bir türle tanımlandığı için modelde `Cow` veya `Chicken` gibi alt sınıflar yer almaz.
 
@@ -338,36 +256,9 @@ Ek A10’da 11 senaryo grubu için 12 sıralama diyagramı yer alır. Her grup i
 
 Örnek stok hareketi:
 
-```mermaid
-sequenceDiagram
- actor M as MANAGER
- participant C as InventoryController
- participant S as InventoryService
- participant R as InventoryRepository
- participant DB as PostgreSQL
- M->>C: POST /api/v1/inventory/movements
- C->>S: createMovement(dto,user)
- S->>DB: Prisma ile işlem başlat
- S->>R: lockItem(tx,id)
- R->>DB: SELECT FOR UPDATE
- S->>S: ArchivePolicy and StockPolicy
- S->>R: applyToBalance
- R->>DB: Girişte artır, çıkışta bakiye yeterliyse azalt
- alt Yetersiz stok
-  S->>DB: ROLLBACK
-  S-->>M: HTTP 409
- else Bakiye güncellendi
-  S->>R: createMovement
-  R->>DB: Hareketi kaydet
-  alt Kayıt başarısız
-   S->>DB: ROLLBACK
-  else Kayıt başarılı
-   S->>DB: COMMIT
-   S-->>C: DTO
-   C-->>M: 201
-  end
- end
-```
+![Şekil 10.1. Stok hareketi sıralama diyagramı](../delivery/diagrams/report/07-stock-transaction.svg)
+
+*Şekil 10.1. Stok hareketinde kilitleme, bakiye güncelleme ve transaction sınırı.*
 
 Diyagramdaki HTTP 409 oku, yetersiz stok istisnasının NestJS tarafından istemci yanıtına dönüştürülmesini özetler. Bu örnek, kimlik ve yetki denetimi ile istek doğrulamasından sonraki adımları gösterir. Stok çıkışında güncelleme ancak bakiye yeterliyse yapılır. Hareket kaydı oluşturulamazsa bakiye değişikliği de geri alınır. Benzer biçimde ilk hasatta ekim durumunun güncellenmesi ve hasat kaydının eklenmesi tek işlemde tamamlanır [5]. Sağlık ve üretim kayıtlarındaki değişiklikler aynı hayvan satırının kilitlenmesiyle sıralanır.
 
@@ -438,16 +329,15 @@ Dört bulgu yeniden üretilmiş ve düzeltilmiştir. Beş otomatik regresyon vak
 
 Aşağıdaki görseller, PR #43 kapsamında gerçek uygulamadan alınan ve değiştirilmeden saklanan PNG dosyalarıdır. Tam koleksiyon ve her görüntünün açıklaması Ek A12’de bulunur.
 
-<table>
-<tr>
-<td width="50%" align="center"><img src="../delivery/screenshots/03-manager-dashboard.png" alt="Müdür gösterge paneli" width="100%"/><br/><strong>Şekil 12.1.</strong> Müdür gösterge paneli</td>
-<td width="50%" align="center"><img src="../delivery/screenshots/05-animal-detail.png" alt="Hayvan ayrıntı görünümü" width="100%"/><br/><strong>Şekil 12.2.</strong> Hayvan kimliği ve kayıt sekmeleri</td>
-</tr>
-<tr>
-<td width="50%" align="center"><img src="../delivery/screenshots/13-stock-movements.png" alt="Stok hareketleri" width="100%"/><br/><strong>Şekil 12.3.</strong> Stok giriş ve çıkış hareketleri</td>
-<td width="50%" align="center"><img src="../delivery/screenshots/16-worker-tasks.png" alt="Çalışan görev panosu" width="100%"/><br/><strong>Şekil 12.4.</strong> Çalışanın atanmış görevleri</td>
-</tr>
-</table>
+| Müdür gösterge paneli | Hayvan kimliği ve kayıt sekmeleri |
+|---|---|
+| ![Müdür gösterge paneli](../delivery/screenshots/03-manager-dashboard.png) | ![Hayvan ayrıntı görünümü](../delivery/screenshots/05-animal-detail.png) |
+| *Şekil 12.1. Müdür gösterge paneli* | *Şekil 12.2. Hayvan ayrıntıları* |
+
+| Stok giriş ve çıkış hareketleri | Çalışan görev panosu |
+|---|---|
+| ![Stok hareketleri](../delivery/screenshots/13-stock-movements.png) | ![Çalışan görevleri](../delivery/screenshots/16-worker-tasks.png) |
+| *Şekil 12.3. Stok hareketleri* | *Şekil 12.4. Çalışanın atanmış görevleri* |
 
 Örnek verilerle [müdür dört görevi](../delivery/screenshots/15-manager-tasks.png), [çalışan kendisine atanmış üç görevi](../delivery/screenshots/16-worker-tasks.png) gördü. Çekim sonrası kontrolde 80 kg stoktan 81 kg çıkış istendiğinde form uyarı verdi. Ardından 25 kg giriş kaydedildi ve bakiye 105 kg oldu. Bu gözlem arayüz davranışını gösterir. Eşzamanlılık ve işlem geri alma kuralları için Bölüm 10’daki akışlar ve FE-08 entegrasyon testleri esas alınır.
 
