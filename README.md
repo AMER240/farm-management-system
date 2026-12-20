@@ -3,7 +3,7 @@
 
 A web-based university project for the Software Design and Architecture (Yazılım Tasarımı ve Mimarisi) course. The system manages livestock, agricultural activities, inventory, employee tasks, and reports.
 
-**Status:** All 18 planned development tasks are complete. The integrated release on `main` has passed post-merge Backend CI and the project owner's local manual end-to-end verification. See the [release checklist](docs/delivery/release-checklist.md) for verification evidence and remaining delivery steps.
+**Status:** All 18 planned development tasks are complete. The integrated release on `main` has passed post-merge Backend CI, 455/455 owner-run local automated tests, and the project owner's local manual end-to-end verification. See the [release checklist](docs/delivery/release-checklist.md) and [local verification record](docs/delivery/local-verification-2026-12-21.md) for evidence and remaining delivery steps.
 
 ## Technology stack
 
