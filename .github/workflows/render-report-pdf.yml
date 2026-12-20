@@ -35,26 +35,26 @@ jobs:
       - name: Convert Markdown to print-ready HTML
         run: |
           cat > /tmp/report.css <<'CSS'
-          @page { size: A4; margin: 16mm 16mm 19mm 16mm; }
+          @page { size: A4; margin: 14mm 15mm 17mm 15mm; }
           html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
           body {
             font-family: "DejaVu Sans", Arial, sans-serif;
-            font-size: 9pt; line-height: 1.42; color: #202b36;
+            font-size: 8.8pt; line-height: 1.36; color: #202b36;
           }
           h1 { font-size: 16pt; line-height: 1.2; color: #17324d; margin: 18pt 0 8pt; break-after: avoid; }
           h2 { font-size: 11.5pt; line-height: 1.25; color: #285b7a; margin: 13pt 0 6pt; break-after: avoid; }
           h3 { font-size: 10pt; color: #285b7a; margin: 10pt 0 5pt; break-after: avoid; }
-          p { margin: 5pt 0; orphans: 3; widows: 3; }
+          p { margin: 4pt 0; orphans: 3; widows: 3; }
           p[style*="break-after"] { break-after: page; }
-          table { border-collapse: collapse; width: 100%; font-size: 7.6pt; margin: 7pt 0 9pt; break-inside: auto; }
+          table { border-collapse: collapse; width: 100%; font-size: 7.2pt; margin: 5pt 0 6pt; break-inside: auto; }
           thead { display: table-header-group; }
           tr { break-inside: avoid; }
-          th, td { border: 0.6pt solid #cbd5e1; padding: 4pt 5pt; vertical-align: top; }
+          th, td { border: 0.6pt solid #cbd5e1; padding: 3pt 4pt; vertical-align: top; }
           th { background: #edf2f7; color: #17324d; }
           img { max-width: 100%; max-height: 135mm; height: auto; object-fit: contain; }
           p > img { display: block; margin: 7pt auto 3pt; }
           td img { max-width: 100%; max-height: 48mm; display: block; margin: auto; }
-          pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #f3f6f8; border: 0.5pt solid #d9e1e8; padding: 7pt; font-size: 7.2pt; }
+          pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #f3f6f8; border: 0.5pt solid #d9e1e8; padding: 6pt; font-size: 7pt; }
           code { font-family: "DejaVu Sans Mono", monospace; font-size: 0.9em; }
           a { color: #1f638a; text-decoration: none; }
           blockquote { border-left: 2pt solid #9aafc1; margin-left: 0; padding-left: 9pt; color: #4b5b69; }
@@ -82,7 +82,7 @@ jobs:
             displayHeaderFooter: true,
             headerTemplate: "<div></div>",
             footerTemplate: '<div style="font-size:7px;width:100%;text-align:center;color:#64748b"><span>Çiftlik Yönetim ve Otomasyon Sistemi</span><span style="float:right;margin-right:16mm"><span class="pageNumber"></span> / <span class="totalPages"></span></span></div>',
-            margin: { top: "16mm", right: "16mm", bottom: "19mm", left: "16mm" }
+            margin: { top: "14mm", right: "15mm", bottom: "17mm", left: "15mm" }
           });
           await browser.close();
           JS
