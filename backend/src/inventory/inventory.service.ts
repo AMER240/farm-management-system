@@ -11,6 +11,7 @@ import {
 } from '../common/pagination/pagination-query.dto';
 import { addDays, parseDateOnly } from '../common/validation/date-only';
 import { PrismaService } from '../prisma/prisma.service';
+import { StockChangeSubject } from './domain/stock-observer';
 import { StockPolicy } from './domain/stock-policy';
 import {
   CreateInventoryItemDto,
@@ -34,6 +35,7 @@ export class InventoryService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly repo: InventoryRepository,
+    private readonly stockChanges: StockChangeSubject,
   ) {}
 
   async listItems(query: ListInventoryItemsQueryDto): Promise<Paginated<InventoryItemResponseDto>> {
@@ -133,14 +135,15 @@ export class InventoryService {
 
   /**
    * Records an immutable movement and updates the balance in one transaction:
-   * if either write fails, both are rolled back.
+   * if either write fails, both are rolled back. Observers are told after the
+   * commit, so they never see a movement that was rolled back.
    */
   async createMovement(
     dto: CreateStockMovementDto,
     user: AuthUser,
   ): Promise<StockMovementResponseDto> {
     const quantity = new Prisma.Decimal(dto.quantity);
-    const movement = await this.prisma.$transaction(async (tx) => {
+    const { item, movement } = await this.prisma.$transaction(async (tx) => {
       const item = await this.repo.lockItem(tx, dto.itemId);
       if (!item) throw new NotFoundException('Inventory item not found');
       // The row lock serialises this check with archive/restore of the item.
@@ -151,7 +154,7 @@ export class InventoryService {
       if (balanceAfter === null) {
         throw StockPolicy.insufficientStock(item.currentQuantity, quantity);
       }
-      return this.repo.createMovement(tx, {
+      const movement = await this.repo.createMovement(tx, {
         itemId: item.id,
         type: dto.type,
         quantity,
@@ -159,6 +162,15 @@ export class InventoryService {
         reason: dto.reason,
         createdById: user.id,
       });
+      return { item, movement };
+    });
+    await this.stockChanges.notify({
+      itemId: item.id,
+      itemName: item.name,
+      unit: item.unit,
+      minQuantity: item.minQuantity,
+      previousQuantity: item.currentQuantity,
+      currentQuantity: movement.balanceAfter,
     });
     return toMovementResponse(movement);
   }

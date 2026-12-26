@@ -12,7 +12,8 @@ import { parseDateOnly, todayUtc } from '../common/validation/date-only';
 import { PrismaService } from '../prisma/prisma.service';
 import { CropTypesRepository } from './crop-types.repository';
 import { toHarvestResponse, toPlantingResponse } from './crops.mapper';
-import { isActivePlanting, PlantingPolicy } from './domain/planting-policy';
+import { PlantingPolicy } from './domain/planting-policy';
+import { PlantingCycle } from './domain/planting-state';
 import { CreateHarvestDto, HarvestResponseDto } from './dto/harvest.dto';
 import {
   CreatePlantingDto,
@@ -119,8 +120,10 @@ export class PlantingsService {
       const { planting: current } = await this.lockPlanting(tx, id);
 
       const isNoop = dto.status === current.status && !dto.plantingDate && !dto.expectedHarvestDate;
-      PlantingPolicy.assertEditable(current.status, changesOtherThanNotes && !isNoop);
-      if (dto.status) PlantingPolicy.assertStatusTransition(current.status, dto.status);
+      const cycle = new PlantingCycle(current.status);
+      const wasActive = cycle.isActive;
+      if (changesOtherThanNotes && !isNoop) cycle.assertDetailsEditable();
+      if (dto.status) cycle.changeStatus(dto.status);
 
       const plantingDate = dto.plantingDate
         ? parseDateOnly(dto.plantingDate)
@@ -130,7 +133,7 @@ export class PlantingsService {
         : current.expectedHarvestDate;
       PlantingPolicy.assertExpectedNotBeforePlanting(plantingDate, expected);
 
-      if (dto.plantingDate && isActivePlanting(current.status)) {
+      if (dto.plantingDate && wasActive) {
         PlantingPolicy.assertStartsAfterPreviousCycle(
           plantingDate,
           await this.plantings.previousCycleBound(tx, current.fieldId, id),
@@ -170,16 +173,12 @@ export class PlantingsService {
       // Archived fields keep their history but take no new harvests.
       ArchivePolicy.assertActive(fieldArchivedAt, 'Field');
 
-      PlantingPolicy.assertCanRecordHarvest(
-        planting.status,
-        await this.plantings.hasNextPlanting(tx, planting),
-      );
+      const cycle = new PlantingCycle(planting.status);
+      cycle.recordHarvest(await this.plantings.hasNextPlanting(tx, planting));
       PlantingPolicy.assertHarvestDate(harvestDate, planting.plantingDate, todayUtc(now));
 
-      if (isActivePlanting(planting.status)) {
-        await this.plantings.update(tx, planting.id, {
-          status: PlantingPolicy.statusAfterHarvest(),
-        });
+      if (cycle.status !== planting.status) {
+        await this.plantings.update(tx, planting.id, { status: cycle.status });
       }
       return this.plantings.createHarvest(tx, {
         plantingId,

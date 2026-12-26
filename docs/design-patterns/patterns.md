@@ -2,7 +2,7 @@
 
 > Status: reviewed source baseline; pending owner review.
 > Source: develop at c378744bb3bcdbbb8d0fdd075223365a4447f95c, 2026-12-16.
-> Sections 8–10 describe code added after that baseline, on 2026-12-26.
+> Sections 8–12 describe code added after that baseline, on 2026-12-26.
 > Companion: [OOP and SOLID assessment](../architecture/oop-solid.md).
 > Related drafts: [Architecture #35](https://github.com/AMER240/farm-management-system/pull/35), [Class diagrams #38](https://github.com/AMER240/farm-management-system/pull/38).
 
@@ -14,6 +14,8 @@
 | Template Method | GoF behavioral | BaseProductionStrategy.validate |
 | Factory Method | GoF creational | ReportExporter.createWriter |
 | Decorator | GoF structural | SlowQueryLoggingProductionReportSource |
+| State | GoF behavioral | PlantingCycle and its PlantingState classes |
+| Observer | GoF behavioral | StockChangeSubject, LowStockObserver |
 | Repository | Enterprise/data access | Animals/health ports and Prisma adapters; concrete repositories elsewhere |
 | Ports and adapters | Architectural technique | Animal/health persistence and report-source boundaries |
 | DTO mapping | Data transformation | Mapper functions, not a full ORM-independent GoF pattern |
@@ -21,7 +23,7 @@
 | TypeScript decorators | Language/framework feature | `@Auth`, `@ConflictOnUnique` and others; not the GoF Decorator |
 | Dependency Injection | Composition mechanism | NestJS constructor injection, tokens and providers |
 
-Strategy, Template Method, Factory Method and Decorator are claimed here as clearly implemented GoF patterns. Registry lookup, domain policies, soft deletion, transactions and DI are useful techniques but not automatically distinct GoF patterns.
+Strategy, Template Method, Factory Method, Decorator, State and Observer are claimed here as clearly implemented GoF patterns. Registry lookup, domain policies, soft deletion, transactions and DI are useful techniques but not automatically distinct GoF patterns.
 
 ## 2. Strategy — production (FR-05)
 
@@ -301,7 +303,100 @@ The decorator logs a warning when a call takes 500 ms or more, and returns the r
 
 **Evidence:** backend/src/reports/ports/production-report-source.decorator.ts, production/production.module.ts. Tests: production-report-source.decorator.spec.ts covers forwarding, threshold, errors and stacking.
 
-## 10. TypeScript/NestJS decorators — authentication and errors
+## 10. State — planting life cycle (FR-06/07)
+
+**Problem:** What a planting allows depends on its status: which status may follow, whether its dates can be edited, whether a harvest can be recorded. These rules were spread over a transition table, three static methods and two `if` checks in PlantingsService, all branching on the same status.
+
+**Participants:** PlantingCycle (context), PlantingState (abstract state), PlantedState, GrowingState, HarvestedState and CancelledState (concrete states), PlantingsService (client).
+
+```mermaid
+classDiagram
+  class PlantingCycle {
+    -state PlantingState
+    +status
+    +isActive
+    +changeStatus(target)
+    +assertDetailsEditable()
+    +recordHarvest(hasNextPlanting)
+  }
+  class PlantingState {
+    <<abstract>>
+    +status
+    +isActive
+    +changeTo(target) PlantingState
+    +assertDetailsEditable()
+    +recordHarvest(hasNextPlanting) PlantingState*
+  }
+  class ActivePlantingState {
+    <<abstract>>
+  }
+  PlantingCycle --> PlantingState : current state
+  PlantingState <|-- ActivePlantingState
+  ActivePlantingState <|-- PlantedState
+  ActivePlantingState <|-- GrowingState
+  PlantingState <|-- HarvestedState
+  PlantingState <|-- CancelledState
+  PlantingsService ..> PlantingCycle
+```
+
+| State | May change to | Edit dates | Record a harvest |
+|---|---|---|---|
+| PLANTED | GROWING, CANCELLED | Yes | Yes, becomes HARVESTED |
+| GROWING | CANCELLED | Yes | Yes, becomes HARVESTED |
+| HARVESTED | None | No, notes only | Yes, until the next planting on the field |
+| CANCELLED | None | No, notes only | No |
+
+Actual excerpt from PlantingsService.createHarvest:
+
+```typescript
+const cycle = new PlantingCycle(planting.status);
+cycle.recordHarvest(await this.plantings.hasNextPlanting(tx, planting));
+```
+
+The service asks the cycle and does not test the status itself. The rules, messages and HTTP codes did not change. The new status is saved by the service under the field lock; the state objects never touch the database.
+
+**State or Strategy?** The class structure is similar. In the task Strategy (section 3) the user's role selects the algorithm and it never replaces itself. Here each state decides which state comes next.
+
+**Alternatives and trade-offs:** A transition table is enough when only the next status varies, which is why Animal keeps one. Plantings also differ in editing and harvesting. The cost is five small classes. A new status still needs the database enum, API and frontend.
+
+**Evidence:** backend/src/crops/domain/planting-state.ts, crops/plantings.service.ts. Tests: planting-state.spec.ts, plantings.service.spec.ts and the planting cases in test/api.int-spec.ts.
+
+## 11. Observer — stock changes (FR-08)
+
+**Problem:** An item that falls to its minimum was visible only when somebody opened the inventory or dashboard page. Putting that reaction inside InventoryService would make the stock transaction responsible for every future reaction as well.
+
+**Participants:** StockChangeSubject (subject), StockObserver (observer interface), LowStockObserver (concrete observer), InventoryService (publishes changes), InventoryModule (subscribes observers).
+
+```mermaid
+classDiagram
+  class StockChangeSubject {
+    -observers Set
+    +subscribe(observer)
+    +unsubscribe(observer)
+    +notify(change)
+  }
+  class StockObserver {
+    <<interface>>
+    +onStockChanged(change)
+  }
+  StockChangeSubject --> StockObserver : notifies
+  StockObserver <|.. LowStockObserver
+  InventoryService --> StockChangeSubject : notify after commit
+```
+
+LowStockObserver writes a warning to the server log when a movement takes the balance to the minimum or below, and a message when it recovers. Further movements on the same side stay silent.
+
+```text
+WARN [LowStock] "Dairy feed mix" is low: 5 KG (minimum 10)
+```
+
+InventoryService notifies after the transaction commits, so observers never see a movement that was rolled back. An observer that fails is logged; the movement stays recorded and the other observers still run.
+
+**Alternatives and trade-offs:** A direct call would be shorter for one reaction. With the subject, an e-mail or SMS notice is a new class and one `subscribe` line in InventoryModule. Notifications are in memory: a crash between commit and notify loses one, and the low-stock list in the database remains the source of truth. Editing an item's minimum does not notify.
+
+**Evidence:** backend/src/inventory/domain/stock-observer.ts, low-stock.observer.ts, inventory/inventory.service.ts, inventory.module.ts. Tests: stock-observer.spec.ts and inventory.service.spec.ts (no notification when the insert fails).
+
+## 12. TypeScript/NestJS decorators — authentication and errors
 
 A TypeScript `@decorator` is a language feature that runs once, when the class is defined. The GoF Decorator in section 9 is an object that wraps another object with the same interface at run time. They share a name, so state which one is meant.
 
@@ -320,17 +415,17 @@ async create(dto: CreateFieldDto): Promise<FieldResponseDto> {
 
 **Evidence:** backend/src/common/auth/auth.decorator.ts, common/errors/conflict-on-unique.decorator.ts and their spec files.
 
-## 11. DI and selection are not Factory Method
+## 13. DI and selection are not Factory Method
 
 Nest constructs providers and injects constructor dependencies; useClass, useExisting and useFactory are composition bindings. ProductionModule uses a factory provider for the registry. ProductionStrategyRegistry.forProduct looks up existing objects in a map; Animal.fromPersistence is a static creation/reconstitution method. Neither demonstrates the GoF Factory Method pattern (subclass-controlled creation); section 8 does. Do not label Nest's default provider scope as a custom Singleton implementation.
 
-## 12. Defense checklist and limitations
+## 14. Defense checklist and limitations
 
-- Lead with production Strategy + Template Method, then Factory Method and Decorator, then task Strategy and repository/ports evidence.
-- Be ready to explain the difference between the GoF Decorator (section 9) and `@decorators` (section 10).
+- Lead with production Strategy + Template Method, then State, Observer, Factory Method and Decorator, then task Strategy and repository/ports evidence.
+- Be ready to explain the difference between the GoF Decorator (section 9) and `@decorators` (section 12), and between State (section 10) and Strategy (section 3).
 - Explain concrete problem, participants, call site, alternative and cost for each.
-- Do not claim Observer, State, Abstract Factory, Builder, Facade or other GoF patterns without actual evidence. Enum transition tables are not the State pattern.
-- Test files are inspected evidence, not a fresh passing test run. The five PlantUML examples were rendered locally to SVG; sections 8 and 9 use Mermaid, which GitHub renders. PR #38 contains detailed class views.
+- Do not claim Abstract Factory, Builder, Facade or other GoF patterns without actual evidence. Enum transition tables, such as the one in Animal, are not the State pattern.
+- Test files are inspected evidence, not a fresh passing test run. The five PlantUML examples were rendered locally to SVG; sections 8–11 use Mermaid, which GitHub renders. PR #38 contains detailed class views.
 - FE-08 is merged; both known concurrency/filter findings were reproduced and fixed. Task repository locking now protects status and comment mutations while keeping role strategies and access policies separate.
 
 See the [OOP and SOLID assessment](../architecture/oop-solid.md) for strengths, limitations and prioritization.

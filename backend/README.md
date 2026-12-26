@@ -157,6 +157,10 @@ Full mapping of concepts, patterns and SOLID principles to code:
   aggregate each product; `ProductionStrategyRegistry` picks one by product type.
 - **Factory Method** – `reports/export/report-exporter.ts`: `CsvReportExporter` and
   `HtmlReportExporter` override `createWriter()`; `ReportExporter.export()` is shared.
+- **State** – `crops/domain/planting-state.ts`: `PlantingCycle` delegates to `PlantedState`,
+  `GrowingState`, `HarvestedState` or `CancelledState`.
+- **Observer** – `inventory/domain/stock-observer.ts`: `StockChangeSubject` tells its observers
+  about a committed movement; `LowStockObserver` logs when an item reaches its minimum.
 - **Decorator (GoF)** – `reports/ports/production-report-source.decorator.ts`: wraps the production
   report source and logs slow queries.
 - **NestJS decorators** – `@Auth(...roles)` (roles + Swagger security) and

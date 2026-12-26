@@ -294,6 +294,7 @@ sequenceDiagram
     participant F as FieldsRepository
     participant A as ArchivePolicy
     participant P as PlantingPolicy
+    participant L as PlantingCycle
     participant DB as PostgreSQL via Prisma
     U->>C: POST /plantings/:id/harvests (authorized, validated)
     C->>S: createHarvest(id, dto)
@@ -309,16 +310,16 @@ sequenceDiagram
     S->>A: assertActive(fieldArchivedAt)
     S->>R: hasNextPlanting(tx, planting)
     R-->>S: Boolean
-    S->>P: assertCanRecordHarvest(status, hasNextPlanting)
+    S->>L: recordHarvest(hasNextPlanting)
+    L->>L: current state allows it and gives the next state
     S->>P: assertHarvestDate(date, plantingDate, todayUtc)
     alt Missing cycle / archived field / ineligible cycle / invalid date
-        Note over S,P: First failed check aborts callback
+        Note over S,L: First failed check aborts callback
         S->>DB: ROLLBACK via Prisma
         S-->>U: 404 / 409 / 400
     else Harvest allowed
         opt Status PLANTED or GROWING
-            S->>P: statusAfterHarvest()
-            P-->>S: HARVESTED
+            L-->>S: status HARVESTED
             S->>R: update(tx, id, status)
             R->>DB: UPDATE Planting
         end
@@ -350,6 +351,7 @@ sequenceDiagram
     participant R as InventoryRepository
     participant A as ArchivePolicy
     participant P as StockPolicy
+    participant N as StockChangeSubject
     participant DB as PostgreSQL via Prisma
     U->>C: POST /inventory/movements (authorized, validated)
     C->>S: createMovement(dto, user)
@@ -388,6 +390,8 @@ sequenceDiagram
                 else Insert succeeds
                     R-->>S: Movement row
                     S->>DB: COMMIT via Prisma
+                    S->>N: notify(change)
+                    N->>N: call each observer, log failures
                     S->>S: toMovementResponse
                     S-->>C: DTO
                     C-->>U: 201

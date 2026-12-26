@@ -134,6 +134,8 @@ NestJS creates and wires providers through constructors and module metadata. Exa
 | Strategy | production/domain/production-strategy.ts; tasks/domain/task-transition.strategy.ts | Product rules and role transitions vary independently |
 | Template Method | BaseProductionStrategy.validate; egg-specific quantity hook | Shared validation order, specialized quantity check |
 | Factory Method | reports/export/report-exporter.ts | One export procedure, writer chosen by the format subclass |
+| State | crops/domain/planting-state.ts | Each planting status owns its rules and next state |
+| Observer | inventory/domain/stock-observer.ts | Reactions to stock changes stay out of the stock transaction |
 | Decorator (GoF) | reports/ports/production-report-source.decorator.ts | Slow-query logging without changing the source or its client |
 | Ports and adapters | reports/ports; animal-report.source.ts; production-report.source.ts | Narrow report contracts |
 | Data Mapper | module mapper files | Separate API representations from persistence rows |

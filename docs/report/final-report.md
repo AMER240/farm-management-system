@@ -14,7 +14,7 @@
 
 Çiftliklerde hayvanların, sağlık geçmişinin, hayvansal üretimin, ekim ve hasat faaliyetlerinin, stokların ve çalışan görevlerinin farklı ortamlarda tutulması veri tutarsızlığına ve operasyonların izlenmesinde güçlüklere neden olabilir. Bu proje, tek bir çiftliğin günlük faaliyetlerini rol tabanlı erişimle yönetebilen bir web uygulaması geliştirmeyi amaçlamaktadır.
 
-Sistem Next.js ve React tabanlı kullanıcı arayüzü, NestJS tabanlı modüler monolit sunucu, Prisma ve PostgreSQL veri katmanından oluşmaktadır. Nesne yönelimli tasarım, katmanlı mimari, Strategy, Template Method, Factory Method ve Decorator desenleri, seçili repository sözleşmeleri ve bağımlılık enjeksiyonu ile desteklenmektedir. Tasarımda veri bütünlüğü, bakım kolaylığı ve sınırlı geliştirme süresine uygun sadelik önceliklidir.
+Sistem Next.js ve React tabanlı kullanıcı arayüzü, NestJS tabanlı modüler monolit sunucu, Prisma ve PostgreSQL veri katmanından oluşmaktadır. Nesne yönelimli tasarım, katmanlı mimari, Strategy, Template Method, Factory Method, Decorator, State ve Observer desenleri, seçili repository sözleşmeleri ve bağımlılık enjeksiyonu ile desteklenmektedir. Tasarımda veri bütünlüğü, bakım kolaylığı ve sınırlı geliştirme süresine uygun sadelik önceliklidir.
 
 Ekip, sekiz haftalık proje kapsamında sunucu tarafında 10/10, kullanıcı arayüzünde 8/8 olmak üzere 18/18 geliştirme işini tamamladı. PR #42 ile FE-08 entegrasyonu, PR #43 ile teslim görselleri ve Türkçe gösterim kılavuzu `develop` dalına alındı. FE-08 kalite güvencesi (QA) çalışmasında 579 otomatik test geçti. Testlerin kapsamı ve sonraki doğrulamalar Bölüm 12’de ayrı ayrı ele alınmıştır.
 
@@ -358,11 +358,43 @@ useFactory: (source: PrismaProductionReportSource) =>
 | `@Auth(...roller)` | Rol kuralını, Swagger güvenlik tanımını ve 401/403 yanıtlarını tek yerde birleştirir. Denetimi global guard'lar yapar. |
 | `@ConflictOnUnique(mesaj)` | Veritabanındaki benzersizlik ihlalini okunabilir bir 409 yanıtına dönüştürür. Dokuz yinelenen `try/catch` bloğunun yerini almıştır. |
 
-### 8.7 Diğer tasarım teknikleri
+### 8.7 State — ekim döngüsü
+
+**Problem:** Bir ekim kaydında izin verilen işlemler kaydın durumuna bağlıdır. Hangi duruma geçilebileceği, tarihlerin düzenlenip düzenlenemeyeceği ve hasat eklenip eklenemeyeceği daha önce ayrı yöntemlerde ve servis içindeki koşullarda denetleniyordu.
+
+**Çözüm:** Her durum bir sınıftır ve kendi kurallarını bilir. `PlantingCycle` geçerli durum nesnesini tutar, istekleri ona iletir ve durumun döndürdüğü yeni nesneye geçer.
+
+```mermaid
+stateDiagram-v2
+ [*] --> PLANTED
+ PLANTED --> GROWING
+ PLANTED --> CANCELLED
+ GROWING --> CANCELLED
+ PLANTED --> HARVESTED : ilk hasat
+ GROWING --> HARVESTED : ilk hasat
+ HARVESTED --> HARVESTED : ek hasat
+```
+
+```typescript
+const cycle = new PlantingCycle(planting.status);
+cycle.recordHarvest(await this.plantings.hasNextPlanting(tx, planting));
+```
+
+Kurallar ve HTTP yanıtları değişmemiştir. Yeni durum, tarla kilidi altında servis tarafından kaydedilir. Görevlerdeki Strategy deseninde algoritmayı kullanıcının rolü belirler. State deseninde ise bir sonraki durumu geçerli durum nesnesi belirler.
+
+### 8.8 Observer — stok değişiklikleri
+
+**Problem:** Asgari miktara düşen bir ürün yalnızca stok sayfası veya gösterge paneli açıldığında görülüyordu. Bu tepkiyi `InventoryService` içine yazmak, stok işlemini gelecekteki her bildirimden de sorumlu kılardı.
+
+**Çözüm:** `InventoryService`, stok hareketi veritabanına kaydedildikten sonra değişikliği `StockChangeSubject` nesnesine bildirir. Bu nesne, kendisine abone olan tüm `StockObserver` nesnelerini çağırır. `LowStockObserver`, ürün asgari miktara düştüğünde sunucu günlüğüne uyarı, yeniden üzerine çıktığında bilgi yazar.
+
+Geri alınan hareketler bildirilmez. Bir gözlemcideki hata stok hareketini bozmaz ve diğer gözlemcileri engellemez. E-posta bildirimi eklemek için yeni bir gözlemci sınıfı ve `InventoryModule` içinde bir abonelik satırı yeterlidir. Bildirimler bellekte iletilir, kalıcı değildir. Düşük stok listesinin kaynağı veritabanıdır.
+
+### 8.9 Diğer tasarım teknikleri
 
 Eşleme işlevleri tarih ve miktarları API yanıt biçimine dönüştürür. Kullanıcı sorgularında seçilen alanlar parola özetini dışarıda bırakır. NestJS bağımlılık enjeksiyonu, kurucu parametrelerini ve belirteçleri yapılandırılmış sağlayıcılarla eşler.
 
-Projede uygulanan GoF desenleri Strategy, Template Method, Factory Method ve Decorator’dır. `forProduct` önceden oluşturulan nesneler arasından seçim yapar. Repository ve portlar veri erişimi ile modüller arasındaki bağımlılıkları düzenleyen mimari tekniklerdir. Ayrıntılı kod, UML ve alternatifler Ek A8’de yer alır.
+Projede uygulanan GoF desenleri Strategy, Template Method, Factory Method, Decorator, State ve Observer’dır. `forProduct` önceden oluşturulan nesneler arasından seçim yapar. Repository ve portlar veri erişimi ile modüller arasındaki bağımlılıkları düzenleyen mimari tekniklerdir. Ayrıntılı kod, UML ve alternatifler Ek A8’de yer alır.
 
 ## 9. Nesne yönelimli programlama ve SOLID
 

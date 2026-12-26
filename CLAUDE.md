@@ -74,6 +74,8 @@ Controllers delegate to services. Services coordinate domain rules, repositories
 - **Mappers** (`*.mapper.ts`) convert Prisma rows to response DTOs; never return rows directly. API names can differ from columns, e.g. `User.fullName`/`isActive` are exposed as `name`/`active`.
 - **Task status changes** use role-keyed strategies in `tasks/domain/task-transition.strategy.ts`. Add a strategy rather than role conditionals.
 - **Production** selects milk and egg strategies through `ProductionStrategyRegistry`. Keep unit, species and quantity checks in the domain layer.
+- **Planting status** rules use the State pattern in `crops/domain/planting-state.ts`. Ask `PlantingCycle`; don't branch on the status in services.
+- **Stock changes** are published through `StockChangeSubject` after the commit. Add a reaction as a `StockObserver` subscribed in `InventoryModule`.
 - **Report exports** use a Factory Method in `reports/export/`: add a format as a `ReportWriter` plus a `ReportExporter` subclass.
 - **Reports** use the interfaces in `reports/ports/`. `ReportsModule` reuses `PrismaAnimalReportSource` and `ProductionModule` exports `PRODUCTION_REPORT_SOURCE` backed by `PrismaProductionReportSource`, wrapped in a GoF decorator that logs slow queries. Employee task counts reflect current assignments and statuses independently of the production date range.
 

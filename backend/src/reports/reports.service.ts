@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { PlantingStatus, Prisma, TaskStatus } from '@prisma/client';
 import { decimalToString } from '../common/validation/decimal';
 import { formatDateOnly, todayUtc } from '../common/validation/date-only';
-import { ACTIVE_PLANTING_STATUSES } from '../crops/domain/planting-policy';
+import { ACTIVE_PLANTING_STATUSES } from '../crops/domain/planting-state';
 import { ReportRange } from './domain/report-range';
 import {
   EmployeeTaskReportDto,
