@@ -1,18 +1,16 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
-  ApiBearerAuth,
   ApiConflictResponse,
   ApiCreatedResponse,
-  ApiForbiddenResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
-  ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
-import { MANAGE_ROLES, Roles } from '../common/auth/roles.decorator';
+import { Auth } from '../common/auth/auth.decorator';
+import { MANAGE_ROLES } from '../common/auth/roles.decorator';
 import { ApiPaginatedResponse } from '../common/swagger/api-paginated-response';
 import {
   AssignableUserDto,
@@ -24,11 +22,8 @@ import {
 import { UsersService } from './users.service';
 
 @ApiTags('users')
-@ApiBearerAuth()
-@ApiUnauthorizedResponse()
-@ApiForbiddenResponse()
 @ApiBadRequestResponse()
-@Roles(Role.ADMIN)
+@Auth(Role.ADMIN)
 @Controller('users')
 export class UsersController {
   constructor(private readonly users: UsersService) {}
@@ -47,7 +42,7 @@ export class UsersController {
   }
 
   @Get('assignable')
-  @Roles(...MANAGE_ROLES)
+  @Auth(...MANAGE_ROLES)
   @ApiOperation({ summary: 'List active assignees, with optional name search' })
   @ApiPaginatedResponse(AssignableUserDto)
   listAssignable(@Query() query: ListUsersQueryDto) {

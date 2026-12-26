@@ -11,16 +11,15 @@ import {
   Query,
 } from '@nestjs/common';
 import {
-  ApiBearerAuth,
   ApiConflictResponse,
   ApiCreatedResponse,
-  ApiForbiddenResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { ALL_ROLES, MANAGE_ROLES, Roles } from '../common/auth/roles.decorator';
+import { Auth } from '../common/auth/auth.decorator';
+import { ALL_ROLES, MANAGE_ROLES } from '../common/auth/roles.decorator';
 import { Paginated } from '../common/pagination/pagination-query.dto';
 import { ApiPaginatedResponse } from '../common/swagger/api-paginated-response';
 import { CropTypesService } from './crop-types.service';
@@ -32,21 +31,19 @@ import {
 } from './dto/crop-type.dto';
 
 @ApiTags('crop-types')
-@ApiBearerAuth()
-@ApiForbiddenResponse({ description: 'Role not allowed' })
 @Controller('crop-types')
 export class CropTypesController {
   constructor(private readonly cropTypes: CropTypesService) {}
 
   @Get()
-  @Roles(...ALL_ROLES)
+  @Auth(...ALL_ROLES)
   @ApiPaginatedResponse(CropTypeResponseDto)
   list(@Query() query: ListCropTypesQueryDto): Promise<Paginated<CropTypeResponseDto>> {
     return this.cropTypes.list(query);
   }
 
   @Post()
-  @Roles(...MANAGE_ROLES)
+  @Auth(...MANAGE_ROLES)
   @ApiCreatedResponse({ type: CropTypeResponseDto })
   @ApiConflictResponse({ description: 'Crop type name already exists' })
   create(@Body() dto: CreateCropTypeDto): Promise<CropTypeResponseDto> {
@@ -54,7 +51,7 @@ export class CropTypesController {
   }
 
   @Patch(':id')
-  @Roles(...MANAGE_ROLES)
+  @Auth(...MANAGE_ROLES)
   @ApiOkResponse({ type: CropTypeResponseDto })
   @ApiNotFoundResponse()
   update(
@@ -65,7 +62,7 @@ export class CropTypesController {
   }
 
   @Get(':id')
-  @Roles(...ALL_ROLES)
+  @Auth(...ALL_ROLES)
   @ApiOperation({ summary: 'Get a crop type, archived or not (history stays readable)' })
   @ApiOkResponse({ type: CropTypeResponseDto })
   @ApiNotFoundResponse()
@@ -74,7 +71,7 @@ export class CropTypesController {
   }
 
   @Post(':id/archive')
-  @Roles(...MANAGE_ROLES)
+  @Auth(...MANAGE_ROLES)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Archive (soft delete) a crop type',
@@ -90,7 +87,7 @@ export class CropTypesController {
   }
 
   @Post(':id/restore')
-  @Roles(...MANAGE_ROLES)
+  @Auth(...MANAGE_ROLES)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Restore an archived crop type. Idempotent.' })
   @ApiOkResponse({ type: CropTypeResponseDto })

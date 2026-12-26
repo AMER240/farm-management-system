@@ -13,17 +13,16 @@ import {
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
-  ApiBearerAuth,
   ApiConflictResponse,
   ApiCreatedResponse,
-  ApiForbiddenResponse,
   ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { ALL_ROLES, MANAGE_ROLES, Roles } from '../common/auth/roles.decorator';
+import { Auth } from '../common/auth/auth.decorator';
+import { ALL_ROLES, MANAGE_ROLES } from '../common/auth/roles.decorator';
 import { Paginated } from '../common/pagination/pagination-query.dto';
 import { ApiPaginatedResponse } from '../common/swagger/api-paginated-response';
 import {
@@ -40,15 +39,13 @@ const RULES =
   'MILK (LITER) from COW/SHEEP/GOAT, EGGS (whole PIECE) from CHICKEN; recordDate between birthDate and today';
 
 @ApiTags('production')
-@ApiBearerAuth()
-@ApiForbiddenResponse({ description: 'Role not allowed' })
 @ApiNotFoundResponse({ description: 'Animal or production record not found' })
 @Controller('animals/:animalId/production-records')
 export class ProductionController {
   constructor(private readonly production: ProductionService) {}
 
   @Get()
-  @Roles(...ALL_ROLES)
+  @Auth(...ALL_ROLES)
   @ApiOperation({ summary: 'Production records of an animal, newest recordDate first' })
   @ApiPaginatedResponse(ProductionRecordResponseDto)
   list(
@@ -59,7 +56,7 @@ export class ProductionController {
   }
 
   @Get('summary')
-  @Roles(...ALL_ROLES)
+  @Auth(...ALL_ROLES)
   @ApiOperation({ summary: 'Totals per product and unit for an animal (units are never mixed)' })
   @ApiOkResponse({ type: ProductionSummaryResponseDto })
   summary(
@@ -70,7 +67,7 @@ export class ProductionController {
   }
 
   @Post()
-  @Roles(...MANAGE_ROLES)
+  @Auth(...MANAGE_ROLES)
   @ApiOperation({ summary: `Record production. ${RULES}` })
   @ApiCreatedResponse({ type: ProductionRecordResponseDto })
   @ApiBadRequestResponse({
@@ -85,7 +82,7 @@ export class ProductionController {
   }
 
   @Get(':recordId')
-  @Roles(...ALL_ROLES)
+  @Auth(...ALL_ROLES)
   @ApiOkResponse({ type: ProductionRecordResponseDto })
   get(
     @Param('animalId', ParseUUIDPipe) animalId: string,
@@ -95,7 +92,7 @@ export class ProductionController {
   }
 
   @Patch(':recordId')
-  @Roles(...MANAGE_ROLES)
+  @Auth(...MANAGE_ROLES)
   @ApiOperation({ summary: `Correct a record (also allowed for archived animals). ${RULES}` })
   @ApiOkResponse({ type: ProductionRecordResponseDto })
   @ApiBadRequestResponse({
@@ -110,7 +107,7 @@ export class ProductionController {
   }
 
   @Delete(':recordId')
-  @Roles(...MANAGE_ROLES)
+  @Auth(...MANAGE_ROLES)
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse({ description: 'Deleted' })
   remove(

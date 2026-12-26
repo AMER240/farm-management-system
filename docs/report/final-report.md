@@ -14,7 +14,7 @@
 
 Çiftliklerde hayvanların, sağlık geçmişinin, hayvansal üretimin, ekim ve hasat faaliyetlerinin, stokların ve çalışan görevlerinin farklı ortamlarda tutulması veri tutarsızlığına ve operasyonların izlenmesinde güçlüklere neden olabilir. Bu proje, tek bir çiftliğin günlük faaliyetlerini rol tabanlı erişimle yönetebilen bir web uygulaması geliştirmeyi amaçlamaktadır.
 
-Sistem Next.js ve React tabanlı kullanıcı arayüzü, NestJS tabanlı modüler monolit sunucu, Prisma ve PostgreSQL veri katmanından oluşmaktadır. Nesne yönelimli tasarım, katmanlı mimari, Strategy ve Template Method desenleri, seçili repository sözleşmeleri ve bağımlılık enjeksiyonu ile desteklenmektedir. Tasarımda veri bütünlüğü, bakım kolaylığı ve sınırlı geliştirme süresine uygun sadelik önceliklidir.
+Sistem Next.js ve React tabanlı kullanıcı arayüzü, NestJS tabanlı modüler monolit sunucu, Prisma ve PostgreSQL veri katmanından oluşmaktadır. Nesne yönelimli tasarım, katmanlı mimari, Strategy, Template Method, Factory Method, Decorator, State ve Observer desenleri, seçili repository sözleşmeleri ve bağımlılık enjeksiyonu ile desteklenmektedir. Tasarımda veri bütünlüğü, bakım kolaylığı ve sınırlı geliştirme süresine uygun sadelik önceliklidir.
 
 Ekip, sekiz haftalık proje kapsamında sunucu tarafında 10/10, kullanıcı arayüzünde 8/8 olmak üzere 18/18 geliştirme işini tamamladı. PR #42 ile FE-08 entegrasyonu, PR #43 ile teslim görselleri ve Türkçe gösterim kılavuzu `develop` dalına alındı. FE-08 kalite güvencesi (QA) çalışmasında 579 otomatik test geçti. Testlerin kapsamı ve sonraki doğrulamalar Bölüm 12’de ayrı ayrı ele alınmıştır.
 
@@ -304,13 +304,97 @@ protected override validateQuantity(quantity: Prisma.Decimal): void {
 
 Bu ayrım, servis testlerinde veri erişimini bir test nesnesiyle değiştirmeyi kolaylaştırır. Buna karşılık `InventoryService` somut `InventoryRepository` sınıfını kullanır ve işlemi `PrismaService` üzerinden başlatır. Repository kullanımı tek başına ORM bağımsızlığı sağlamaz.
 
-Raporlamada port, `ReportsService` tarafından gereken toplulaştırma işlemlerini tanımlar. `ReportsModule`, `ANIMAL_REPORT_SOURCE` için `useExisting` ile `AnimalsModule` tarafından sunulan `PrismaAnimalReportSource` örneğini kullanır. `ProductionModule` ise `PRODUCTION_REPORT_SOURCE` için `useClass` ile `PrismaProductionReportSource` bağlar. Bu iki uyarlayıcı sayesinde servis, hayvan ve üretim sorgularının ayrıntılarını bilmez. `ReportsRepository` diğer tabloları doğrudan sorguladığından Ports & Adapters yalnızca bu iki sınırda uygulanır.
+Raporlamada port, `ReportsService` tarafından gereken toplulaştırma işlemlerini tanımlar. `ReportsModule`, `ANIMAL_REPORT_SOURCE` için `useExisting` ile `AnimalsModule` tarafından sunulan `PrismaAnimalReportSource` örneğini kullanır. `ProductionModule` ise `PRODUCTION_REPORT_SOURCE` için `PrismaProductionReportSource` nesnesini Bölüm 8.6’daki dekoratörle sararak sunar. Bu iki uyarlayıcı sayesinde servis, hayvan ve üretim sorgularının ayrıntılarını bilmez. `ReportsRepository` diğer tabloları doğrudan sorguladığından Ports & Adapters yalnızca bu iki sınırda uygulanır.
 
-### 8.5 Diğer tasarım teknikleri
+### 8.5 Factory Method — rapor dışa aktarma
+
+**Problem:** Hasat, üretim ve çalışan görev raporları CSV veya HTML dosyası olarak indirilebilir. Dışa aktarma adımları iki biçimde de aynıdır, ancak dosyayı yazan nesne farklıdır. Yazıcı nesne çıktıyı biriktirdiği için her indirmede yeniden oluşturulmalıdır.
+
+**Çözüm:** Soyut `ReportExporter` sınıfının `export` yöntemi ortak adımları yürütür ve yazıcıyı `createWriter` fabrika yöntemiyle elde eder. Hangi yazıcının oluşturulacağına `CsvReportExporter` ve `HtmlReportExporter` alt sınıfları karar verir.
+
+```mermaid
+classDiagram
+ class ReportExporter {
+   <<abstract>>
+   +export(table) ExportedReport
+   #createWriter() ReportWriter*
+ }
+ class ReportWriter {
+   <<interface>>
+   +begin(title, columns)
+   +row(cells)
+   +end() string
+ }
+ ReportExporter <|-- CsvReportExporter
+ ReportExporter <|-- HtmlReportExporter
+ ReportWriter <|.. CsvReportWriter
+ ReportWriter <|.. HtmlReportWriter
+ ReportExporter ..> ReportWriter
+ CsvReportExporter ..> CsvReportWriter : oluşturur
+ HtmlReportExporter ..> HtmlReportWriter : oluşturur
+```
+
+`export` hiçbir somut yazıcı sınıfını bilmez. CSV yazıcısı tırnak işaretlerini ve elektronik tablolarda formül olarak çalışabilecek hücreleri, HTML yazıcısı özel karakterleri güvenli hale getirir. Yeni bir biçim için bir yazıcı, bir alt sınıf ve kayıt tablosunda bir satır eklenir. İki biçim için `switch` daha kısa olurdu. Buna karşılık ortak adımlar ile biçime özgü kurallar aynı yerde toplanırdı.
+
+### 8.6 Decorator — yavaş rapor sorguları
+
+**Problem:** Üretim raporları her gün büyüyen bir tabloyu toplulaştırır. Yavaş sorgular, Prisma uyarlayıcısına veya `ReportsService` sınıfına ölçüm kodu eklenmeden günlüğe yazılmalıdır.
+
+**Çözüm:** `SlowQueryLoggingProductionReportSource`, sardığı nesneyle aynı `ProductionReportSource` arayüzünü uygular. Çağrıyı içteki nesneye iletir, süreyi ölçer ve 500 ms veya üzerinde uyarı yazar. Sonuç ve hatalar değişmeden döner.
+
+```typescript
+provide: PRODUCTION_REPORT_SOURCE,
+inject: [PrismaProductionReportSource],
+useFactory: (source: PrismaProductionReportSource) =>
+  new SlowQueryLoggingProductionReportSource(source),
+```
+
+`ReportsService` yalnızca arayüze bağlı olduğundan değiştirilmemiştir. Yalnızca üretim kaynağı ölçülür.
+
+**TypeScript dekoratörleri farklı bir kavramdır.** `@Auth(...)` gibi ifadeler sınıf tanımlanırken bir kez çalışan bir dil özelliğidir. GoF Decorator ise çalışma zamanında aynı arayüzle başka bir nesneyi saran bir nesnedir. Projede iki özel dekoratör eklenmiştir:
+
+| Dekoratör | Görev |
+|---|---|
+| `@Auth(...roller)` | Rol kuralını, Swagger güvenlik tanımını ve 401/403 yanıtlarını tek yerde birleştirir. Denetimi global guard'lar yapar. |
+| `@ConflictOnUnique(mesaj)` | Veritabanındaki benzersizlik ihlalini okunabilir bir 409 yanıtına dönüştürür. Dokuz yinelenen `try/catch` bloğunun yerini almıştır. |
+
+### 8.7 State — ekim döngüsü
+
+**Problem:** Bir ekim kaydında izin verilen işlemler kaydın durumuna bağlıdır. Hangi duruma geçilebileceği, tarihlerin düzenlenip düzenlenemeyeceği ve hasat eklenip eklenemeyeceği daha önce ayrı yöntemlerde ve servis içindeki koşullarda denetleniyordu.
+
+**Çözüm:** Her durum bir sınıftır ve kendi kurallarını bilir. `PlantingCycle` geçerli durum nesnesini tutar, istekleri ona iletir ve durumun döndürdüğü yeni nesneye geçer.
+
+```mermaid
+stateDiagram-v2
+ [*] --> PLANTED
+ PLANTED --> GROWING
+ PLANTED --> CANCELLED
+ GROWING --> CANCELLED
+ PLANTED --> HARVESTED : ilk hasat
+ GROWING --> HARVESTED : ilk hasat
+ HARVESTED --> HARVESTED : ek hasat
+```
+
+```typescript
+const cycle = new PlantingCycle(planting.status);
+cycle.recordHarvest(await this.plantings.hasNextPlanting(tx, planting));
+```
+
+Kurallar ve HTTP yanıtları değişmemiştir. Yeni durum, tarla kilidi altında servis tarafından kaydedilir. Görevlerdeki Strategy deseninde algoritmayı kullanıcının rolü belirler. State deseninde ise bir sonraki durumu geçerli durum nesnesi belirler.
+
+### 8.8 Observer — stok değişiklikleri
+
+**Problem:** Asgari miktara düşen bir ürün yalnızca stok sayfası veya gösterge paneli açıldığında görülüyordu. Bu tepkiyi `InventoryService` içine yazmak, stok işlemini gelecekteki her bildirimden de sorumlu kılardı.
+
+**Çözüm:** `InventoryService`, stok hareketi veritabanına kaydedildikten sonra değişikliği `StockChangeSubject` nesnesine bildirir. Bu nesne, kendisine abone olan tüm `StockObserver` nesnelerini çağırır. `LowStockObserver`, ürün asgari miktara düştüğünde sunucu günlüğüne uyarı, yeniden üzerine çıktığında bilgi yazar.
+
+Geri alınan hareketler bildirilmez. Bir gözlemcideki hata stok hareketini bozmaz ve diğer gözlemcileri engellemez. E-posta bildirimi eklemek için yeni bir gözlemci sınıfı ve `InventoryModule` içinde bir abonelik satırı yeterlidir. Bildirimler bellekte iletilir, kalıcı değildir. Düşük stok listesinin kaynağı veritabanıdır.
+
+### 8.9 Diğer tasarım teknikleri
 
 Eşleme işlevleri tarih ve miktarları API yanıt biçimine dönüştürür. Kullanıcı sorgularında seçilen alanlar parola özetini dışarıda bırakır. NestJS bağımlılık enjeksiyonu, kurucu parametrelerini ve belirteçleri yapılandırılmış sağlayıcılarla eşler.
 
-Bu incelemede doğrulanan GoF desenleri Strategy ve Template Method’dur. `forProduct` önceden oluşturulan nesneler arasından seçim yapar. Repository ve portlar veri erişimi ile modüller arasındaki bağımlılıkları düzenleyen mimari tekniklerdir. Ayrıntılı kod, UML ve alternatifler Ek A8’de yer alır.
+Projede uygulanan GoF desenleri Strategy, Template Method, Factory Method, Decorator, State ve Observer’dır. `forProduct` önceden oluşturulan nesneler arasından seçim yapar. Repository ve portlar veri erişimi ile modüller arasındaki bağımlılıkları düzenleyen mimari tekniklerdir. Ayrıntılı kod, UML ve alternatifler Ek A8’de yer alır.
 
 ## 9. Nesne yönelimli programlama ve SOLID
 

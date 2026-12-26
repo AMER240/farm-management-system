@@ -13,17 +13,16 @@ import {
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
-  ApiBearerAuth,
   ApiConflictResponse,
   ApiCreatedResponse,
-  ApiForbiddenResponse,
   ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { ALL_ROLES, MANAGE_ROLES, Roles } from '../common/auth/roles.decorator';
+import { Auth } from '../common/auth/auth.decorator';
+import { ALL_ROLES, MANAGE_ROLES } from '../common/auth/roles.decorator';
 import { Paginated } from '../common/pagination/pagination-query.dto';
 import { ApiPaginatedResponse } from '../common/swagger/api-paginated-response';
 import {
@@ -35,15 +34,13 @@ import {
 import { HealthRecordsService } from './health-records.service';
 
 @ApiTags('animals')
-@ApiBearerAuth()
-@ApiForbiddenResponse({ description: 'WORKER may only read' })
 @ApiNotFoundResponse({ description: 'Animal not found, or the record belongs to another animal' })
 @Controller('animals/:animalId/health-records')
 export class HealthRecordsController {
   constructor(private readonly records: HealthRecordsService) {}
 
   @Get()
-  @Roles(...ALL_ROLES)
+  @Auth(...ALL_ROLES)
   @ApiOperation({
     summary: "List an animal's health records, newest first",
     description: 'Archived records are excluded unless ?archived=true (only) or all.',
@@ -57,7 +54,7 @@ export class HealthRecordsController {
   }
 
   @Post()
-  @Roles(...MANAGE_ROLES)
+  @Auth(...MANAGE_ROLES)
   @ApiCreatedResponse({ type: HealthRecordResponseDto })
   @ApiBadRequestResponse({ description: 'recordDate in the future or before birthDate' })
   @ApiConflictResponse({ description: 'Animal is archived (SOLD/DECEASED)' })
@@ -69,7 +66,7 @@ export class HealthRecordsController {
   }
 
   @Patch(':recordId')
-  @Roles(...MANAGE_ROLES)
+  @Auth(...MANAGE_ROLES)
   @ApiOkResponse({ type: HealthRecordResponseDto })
   @ApiBadRequestResponse({ description: 'recordDate in the future or before birthDate' })
   update(
@@ -81,7 +78,7 @@ export class HealthRecordsController {
   }
 
   @Post(':recordId/archive')
-  @Roles(...MANAGE_ROLES)
+  @Auth(...MANAGE_ROLES)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Archive (soft delete) a health record',
@@ -98,7 +95,7 @@ export class HealthRecordsController {
   }
 
   @Post(':recordId/restore')
-  @Roles(...MANAGE_ROLES)
+  @Auth(...MANAGE_ROLES)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Restore an archived health record. Idempotent.' })
   @ApiOkResponse({ type: HealthRecordResponseDto })
@@ -111,7 +108,7 @@ export class HealthRecordsController {
 
   /** Kept for existing clients: DELETE archives the record, it never removes the row. */
   @Delete(':recordId')
-  @Roles(...MANAGE_ROLES)
+  @Auth(...MANAGE_ROLES)
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
     summary: 'Archive a health record (deprecated alias of POST .../archive)',

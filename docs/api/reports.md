@@ -101,6 +101,22 @@ Counting rules:
 }
 ```
 
+## Downloads
+
+| Route | Query |
+|---|---|
+| `GET /api/v1/reports/production/export` | `format`, `from`, `to` |
+| `GET /api/v1/reports/harvest/export` | `format`, `from`, `to` |
+| `GET /api/v1/reports/tasks/export` | `format` (`from`/`to` → `400`) |
+
+`format` is required: `csv` or `html`; anything else → `400`. Roles, range rules and numbers are those of
+the matching JSON report. The file is sent as an attachment, e.g. `harvest_2026-12-01_2026-12-04.csv`.
+
+- CSV: UTF-8 with BOM, comma separated, `.` as decimal separator. A cell that starts with
+  `=`, `+`, `-`, `@`, tab or carriage return gets a leading `'` so spreadsheets do not run it as a formula.
+- HTML: a standalone page for printing.
+- The bearer token is required, so a plain link does not work; fetch the file with the API client.
+
 ## Integration with BE-03 / BE-04
 
 Animals and production data come through two ports so reports do not depend on their schema:

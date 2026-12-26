@@ -1,27 +1,49 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { applyDecorators, Controller, Get, Query, StreamableFile } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
-  ApiBearerAuth,
-  ApiForbiddenResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiProduces,
   ApiTags,
 } from '@nestjs/swagger';
-import { MANAGE_ROLES, Roles } from '../common/auth/roles.decorator';
+import { Auth } from '../common/auth/auth.decorator';
+import { MANAGE_ROLES } from '../common/auth/roles.decorator';
 import {
   EmployeeTaskReportDto,
   HarvestReportDto,
   ProductionReportDto,
+  ReportExportQueryDto,
   ReportRangeQueryDto,
   SummaryReportDto,
+  TaskReportExportQueryDto,
 } from './dto/report.dto';
+import { ExportFormat, REPORT_EXPORTERS } from './export/report-exporter';
+import {
+  ReportTable,
+  toEmployeeTaskTable,
+  toHarvestTable,
+  toProductionTable,
+} from './export/report-table';
 import { ReportsService } from './reports.service';
 
+const ApiReportFile = (summary: string) =>
+  applyDecorators(
+    ApiOperation({ summary, description: 'Sent as an attachment.' }),
+    ApiProduces('text/csv', 'text/html'),
+    ApiOkResponse({ schema: { type: 'string', format: 'binary' } }),
+  );
+
+function toFile(table: ReportTable, format: ExportFormat): StreamableFile {
+  const { content, contentType, fileName } = REPORT_EXPORTERS[format].export(table);
+  return new StreamableFile(Buffer.from(content, 'utf8'), {
+    type: contentType,
+    disposition: `attachment; filename="${fileName}"`,
+  });
+}
+
 @ApiTags('reports')
-@ApiBearerAuth()
-@ApiForbiddenResponse({ description: 'ADMIN/MANAGER only' })
 @ApiBadRequestResponse({ description: 'Invalid date, from > to, or range over 366 days' })
-@Roles(...MANAGE_ROLES)
+@Auth(...MANAGE_ROLES)
 @Controller('reports')
 export class ReportsController {
   constructor(private readonly reports: ReportsService) {}
@@ -64,5 +86,23 @@ export class ReportsController {
   @ApiOkResponse({ type: EmployeeTaskReportDto })
   tasks(): Promise<EmployeeTaskReportDto> {
     return this.reports.employeeTasks();
+  }
+
+  @Get('production/export')
+  @ApiReportFile('Download the daily production series')
+  async exportProduction(@Query() query: ReportExportQueryDto): Promise<StreamableFile> {
+    return toFile(toProductionTable(await this.reports.productionSeries(query)), query.format);
+  }
+
+  @Get('harvest/export')
+  @ApiReportFile('Download the daily harvest series')
+  async exportHarvest(@Query() query: ReportExportQueryDto): Promise<StreamableFile> {
+    return toFile(toHarvestTable(await this.reports.harvestSeries(query)), query.format);
+  }
+
+  @Get('tasks/export')
+  @ApiReportFile('Download the employee task report')
+  async exportTasks(@Query() query: TaskReportExportQueryDto): Promise<StreamableFile> {
+    return toFile(toEmployeeTaskTable(await this.reports.employeeTasks()), query.format);
   }
 }

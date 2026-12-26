@@ -49,11 +49,11 @@ For task reassignment, compare [status](sequence/sd-08a-status-lock.svg) with [c
 
 | SVG | Editable source | Renderer |
 |---|---|---|
-| [01-production-strategy](patterns/01-production-strategy.svg) | [patterns.md#L28](../../design-patterns/patterns.md#L28) | PlantUML |
-| [02-task-transition-strategy](patterns/02-task-transition-strategy.svg) | [patterns.md#L65](../../design-patterns/patterns.md#L65) | PlantUML |
-| [03-template-method](patterns/03-template-method.svg) | [patterns.md#L126](../../design-patterns/patterns.md#L126) | PlantUML |
-| [04-repository](patterns/04-repository.svg) | [patterns.md#L159](../../design-patterns/patterns.md#L159) | PlantUML |
-| [05-report-ports](patterns/05-report-ports.svg) | [patterns.md#L183](../../design-patterns/patterns.md#L183) | PlantUML |
+| [01-production-strategy](patterns/01-production-strategy.svg) | [patterns.md#L34](../../design-patterns/patterns.md#L34) | PlantUML |
+| [02-task-transition-strategy](patterns/02-task-transition-strategy.svg) | [patterns.md#L71](../../design-patterns/patterns.md#L71) | PlantUML |
+| [03-template-method](patterns/03-template-method.svg) | [patterns.md#L132](../../design-patterns/patterns.md#L132) | PlantUML |
+| [04-repository](patterns/04-repository.svg) | [patterns.md#L165](../../design-patterns/patterns.md#L165) | PlantUML |
+| [05-report-ports](patterns/05-report-ports.svg) | [patterns.md#L189](../../design-patterns/patterns.md#L189) | PlantUML |
 
 ## Sequence
 
@@ -65,12 +65,12 @@ For task reassignment, compare [status](sequence/sd-08a-status-lock.svg) with [c
 | [sd-04-production](sequence/sd-04-production.svg) | [sequence-diagrams.md#L169](../../diagrams/sequence/sequence-diagrams.md#L169) | Mermaid |
 | [sd-05-planting](sequence/sd-05-planting.svg) | [sequence-diagrams.md#L232](../../diagrams/sequence/sequence-diagrams.md#L232) | Mermaid |
 | [sd-06-harvest](sequence/sd-06-harvest.svg) | [sequence-diagrams.md#L287](../../diagrams/sequence/sequence-diagrams.md#L287) | Mermaid |
-| [sd-07-inventory](sequence/sd-07-inventory.svg) | [sequence-diagrams.md#L344](../../diagrams/sequence/sequence-diagrams.md#L344) | Mermaid |
-| [sd-08a-status-lock](sequence/sd-08a-status-lock.svg) | [sequence-diagrams.md#L406](../../diagrams/sequence/sequence-diagrams.md#L406) | Mermaid |
-| [sd-08b-comment-lock](sequence/sd-08b-comment-lock.svg) | [sequence-diagrams.md#L466](../../diagrams/sequence/sequence-diagrams.md#L466) | Mermaid |
-| [sd-09-health-archive](sequence/sd-09-health-archive.svg) | [sequence-diagrams.md#L509](../../diagrams/sequence/sequence-diagrams.md#L509) | Mermaid |
-| [sd-10-dashboard](sequence/sd-10-dashboard.svg) | [sequence-diagrams.md#L565](../../diagrams/sequence/sequence-diagrams.md#L565) | Mermaid |
-| [sd-11-employee-tasks](sequence/sd-11-employee-tasks.svg) | [sequence-diagrams.md#L605](../../diagrams/sequence/sequence-diagrams.md#L605) | Mermaid |
+| [sd-07-inventory](sequence/sd-07-inventory.svg) | [sequence-diagrams.md#L345](../../diagrams/sequence/sequence-diagrams.md#L345) | Mermaid |
+| [sd-08a-status-lock](sequence/sd-08a-status-lock.svg) | [sequence-diagrams.md#L410](../../diagrams/sequence/sequence-diagrams.md#L410) | Mermaid |
+| [sd-08b-comment-lock](sequence/sd-08b-comment-lock.svg) | [sequence-diagrams.md#L470](../../diagrams/sequence/sequence-diagrams.md#L470) | Mermaid |
+| [sd-09-health-archive](sequence/sd-09-health-archive.svg) | [sequence-diagrams.md#L513](../../diagrams/sequence/sequence-diagrams.md#L513) | Mermaid |
+| [sd-10-dashboard](sequence/sd-10-dashboard.svg) | [sequence-diagrams.md#L569](../../diagrams/sequence/sequence-diagrams.md#L569) | Mermaid |
+| [sd-11-employee-tasks](sequence/sd-11-employee-tasks.svg) | [sequence-diagrams.md#L609](../../diagrams/sequence/sequence-diagrams.md#L609) | Mermaid |
 
 ## Turkish report figures
 
@@ -82,4 +82,4 @@ For task reassignment, compare [status](sequence/sd-08a-status-lock.svg) with [c
 | [04-erd](report/04-erd.svg) | [final-report.md#L161](../../report/final-report.md#L161) | Mermaid |
 | [05-use-cases](report/05-use-cases.svg) | [final-report.md#L188](../../report/final-report.md#L188) | PlantUML |
 | [06-production-strategy](report/06-production-strategy.svg) | [final-report.md#L223](../../report/final-report.md#L223) | Mermaid |
-| [07-stock-transaction](report/07-stock-transaction.svg) | [final-report.md#L341](../../report/final-report.md#L341) | Mermaid |
+| [07-stock-transaction](report/07-stock-transaction.svg) | [final-report.md#L425](../../report/final-report.md#L425) | Mermaid |
