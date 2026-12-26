@@ -2,7 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { ArchivePolicy, archivedWhere } from '../common/archive/archive';
 import { AuthUser } from '../common/auth/auth-user';
-import { rethrowUnique } from '../common/errors/prisma-errors';
+import { ConflictOnUnique } from '../common/errors/conflict-on-unique.decorator';
 import {
   paginated,
   Paginated,
@@ -62,50 +62,49 @@ export class InventoryService {
     return toItemResponse(item);
   }
 
+  @ConflictOnUnique(
+    (dto: CreateInventoryItemDto) => `An inventory item named "${dto.name}" already exists`,
+  )
   async createItem(dto: CreateInventoryItemDto): Promise<InventoryItemResponseDto> {
     const minQuantity = new Prisma.Decimal(dto.minQuantity ?? '0');
     StockPolicy.assertQuantityFitsUnit(dto.unit, minQuantity, 'minQuantity');
-    try {
-      const item = await this.repo.createItem({
+    const item = await this.repo.createItem({
+      name: dto.name,
+      category: dto.category,
+      unit: dto.unit,
+      minQuantity,
+    });
+    return toItemResponse(item);
+  }
+
+  @ConflictOnUnique(
+    (_id: string, dto: UpdateInventoryItemDto) =>
+      `An inventory item named "${dto.name}" already exists`,
+  )
+  async updateItem(id: string, dto: UpdateInventoryItemDto): Promise<InventoryItemResponseDto> {
+    const item = await this.prisma.$transaction(async (tx) => {
+      const current = await this.repo.lockItem(tx, id);
+      if (!current) throw new NotFoundException('Inventory item not found');
+
+      const unitChanges = dto.unit !== undefined && dto.unit !== current.unit;
+      StockPolicy.assertUnitChangeAllowed(
+        current.unit,
+        dto.unit,
+        unitChanges && (await this.repo.hasMovements(tx, id)),
+      );
+      const unit = dto.unit ?? current.unit;
+      const minQuantity =
+        dto.minQuantity !== undefined ? new Prisma.Decimal(dto.minQuantity) : current.minQuantity;
+      StockPolicy.assertQuantityFitsUnit(unit, minQuantity, 'minQuantity');
+
+      return this.repo.updateItem(tx, id, {
         name: dto.name,
         category: dto.category,
         unit: dto.unit,
-        minQuantity,
+        minQuantity: dto.minQuantity !== undefined ? minQuantity : undefined,
       });
-      return toItemResponse(item);
-    } catch (e) {
-      rethrowUnique(e, `An inventory item named "${dto.name}" already exists`);
-    }
-  }
-
-  async updateItem(id: string, dto: UpdateInventoryItemDto): Promise<InventoryItemResponseDto> {
-    try {
-      const item = await this.prisma.$transaction(async (tx) => {
-        const current = await this.repo.lockItem(tx, id);
-        if (!current) throw new NotFoundException('Inventory item not found');
-
-        const unitChanges = dto.unit !== undefined && dto.unit !== current.unit;
-        StockPolicy.assertUnitChangeAllowed(
-          current.unit,
-          dto.unit,
-          unitChanges && (await this.repo.hasMovements(tx, id)),
-        );
-        const unit = dto.unit ?? current.unit;
-        const minQuantity =
-          dto.minQuantity !== undefined ? new Prisma.Decimal(dto.minQuantity) : current.minQuantity;
-        StockPolicy.assertQuantityFitsUnit(unit, minQuantity, 'minQuantity');
-
-        return this.repo.updateItem(tx, id, {
-          name: dto.name,
-          category: dto.category,
-          unit: dto.unit,
-          minQuantity: dto.minQuantity !== undefined ? minQuantity : undefined,
-        });
-      });
-      return toItemResponse(item);
-    } catch (e) {
-      rethrowUnique(e, `An inventory item named "${dto.name}" already exists`);
-    }
+    });
+    return toItemResponse(item);
   }
 
   /**

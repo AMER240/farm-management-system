@@ -49,11 +49,11 @@ For task reassignment, compare [status](sequence/sd-08a-status-lock.svg) with [c
 
 | SVG | Editable source | Renderer |
 |---|---|---|
-| [01-production-strategy](patterns/01-production-strategy.svg) | [patterns.md#L28](../../design-patterns/patterns.md#L28) | PlantUML |
-| [02-task-transition-strategy](patterns/02-task-transition-strategy.svg) | [patterns.md#L65](../../design-patterns/patterns.md#L65) | PlantUML |
-| [03-template-method](patterns/03-template-method.svg) | [patterns.md#L126](../../design-patterns/patterns.md#L126) | PlantUML |
-| [04-repository](patterns/04-repository.svg) | [patterns.md#L159](../../design-patterns/patterns.md#L159) | PlantUML |
-| [05-report-ports](patterns/05-report-ports.svg) | [patterns.md#L183](../../design-patterns/patterns.md#L183) | PlantUML |
+| [01-production-strategy](patterns/01-production-strategy.svg) | [patterns.md#L32](../../design-patterns/patterns.md#L32) | PlantUML |
+| [02-task-transition-strategy](patterns/02-task-transition-strategy.svg) | [patterns.md#L69](../../design-patterns/patterns.md#L69) | PlantUML |
+| [03-template-method](patterns/03-template-method.svg) | [patterns.md#L130](../../design-patterns/patterns.md#L130) | PlantUML |
+| [04-repository](patterns/04-repository.svg) | [patterns.md#L163](../../design-patterns/patterns.md#L163) | PlantUML |
+| [05-report-ports](patterns/05-report-ports.svg) | [patterns.md#L187](../../design-patterns/patterns.md#L187) | PlantUML |
 
 ## Sequence
 

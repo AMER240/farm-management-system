@@ -26,9 +26,9 @@ Evidence: backend/src/crops/domain/planting-policy.ts, inventory/domain/stock-po
 
 ### OCP — Open/Closed Principle
 
-**Assessment: demonstrated locally.** Product behavior can be extended through ProductionStrategy implementations, without adding product-specific branches to ProductionService's validation calls. Task transitions vary behind TaskTransitionStrategy. Registry and role map still need registration; a new product also requires schema enums, database checks, API types, UI and tests. A new role changes authorization and role definitions. Therefore local algorithm extension is supported, not system-wide closure to modification.
+**Assessment: demonstrated locally.** Product behavior can be extended through ProductionStrategy implementations, without adding product-specific branches to ProductionService's validation calls. Task transitions vary behind TaskTransitionStrategy. Report formats extend ReportExporter, and slow-query logging was added around ProductionReportSource without editing the source or ReportsService. Registry and role map still need registration; a new product also requires schema enums, database checks, API types, UI and tests. A new role changes authorization and role definitions. Therefore local algorithm extension is supported, not system-wide closure to modification.
 
-Evidence: production/domain/production-strategy.ts, production-strategy.registry.ts, production/production.service.ts, tasks/domain/task-transition.strategy.ts.
+Evidence: production/domain/production-strategy.ts, production-strategy.registry.ts, production/production.service.ts, tasks/domain/task-transition.strategy.ts, reports/export/report-exporter.ts, reports/ports/production-report-source.decorator.ts.
 
 ### LSP — Liskov Substitution Principle
 
@@ -52,7 +52,7 @@ Evidence: animals/animals.module.ts, animals/animals.service.ts, animals/health-
 
 | Principle | Strength | Limitation / trade-off |
 |---|---|---|
-| DRY | BaseProductionStrategy centralizes common validation; date/decimal/pagination/error helpers and archivedWhere/toArchiveState are reused | Overdue criteria appear in task policy, task filters and report SQL; stock low-state criteria appear in several paths. SQL predicates and domain checks can legitimately repeat for integrity/performance but need consistency tests. |
+| DRY | BaseProductionStrategy centralizes common validation; date/decimal/pagination/error helpers and archivedWhere/toArchiveState are reused; `@Auth` and `@ConflictOnUnique` replace repeated route metadata and try/catch blocks | Overdue criteria appear in task policy, task filters and report SQL; stock low-state criteria appear in several paths. SQL predicates and domain checks can legitimately repeat for integrity/performance but need consistency tests. |
 | KISS | Single NestJS backend, one relational database, concrete repositories where sufficient | Strategy/ports add indirection; retain them only where variation or testing justifies it. |
 | YAGNI | No multi-tenancy, generic rules engine, event broker or unsupported product types | Avoid speculative abstractions and pattern additions before requirements justify them. |
 | Low Coupling | DI tokens, narrow report ports and exported providers | Shared schema, direct Prisma access, AnimalsService dependency from production, reports cross-table reads and shared enum imports. |

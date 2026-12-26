@@ -1,7 +1,7 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { ArchivePolicy } from '../common/archive/archive';
-import { isUniqueViolation } from '../common/errors/prisma-errors';
+import { ConflictOnUnique } from '../common/errors/conflict-on-unique.decorator';
 import {
   paginated,
   Paginated,
@@ -64,43 +64,39 @@ export class PlantingsService {
     return toPlantingResponse(planting, totals.get(id) ?? null);
   }
 
+  // The partial unique index backs up the active-planting check under concurrent requests.
+  @ConflictOnUnique(ACTIVE_CONFLICT)
   async create(dto: CreatePlantingDto): Promise<PlantingResponseDto> {
     const plantingDate = parseDateOnly(dto.plantingDate);
-    try {
-      const created = await this.prisma.$transaction(async (tx) => {
-        const field = await this.fields.lockForUpdate(tx, dto.fieldId);
-        if (!field) throw new NotFoundException('Field not found');
-        ArchivePolicy.assertActive(field.archivedAt, 'Field');
-        const cropType = await this.cropTypes.lock(tx, dto.cropTypeId, 'share');
-        if (!cropType) throw new NotFoundException('Crop type not found');
-        ArchivePolicy.assertActive(cropType.archivedAt, 'Crop type');
+    const created = await this.prisma.$transaction(async (tx) => {
+      const field = await this.fields.lockForUpdate(tx, dto.fieldId);
+      if (!field) throw new NotFoundException('Field not found');
+      ArchivePolicy.assertActive(field.archivedAt, 'Field');
+      const cropType = await this.cropTypes.lock(tx, dto.cropTypeId, 'share');
+      if (!cropType) throw new NotFoundException('Crop type not found');
+      ArchivePolicy.assertActive(cropType.archivedAt, 'Crop type');
 
-        const expectedHarvestDate = PlantingPolicy.resolveExpectedHarvestDate(
-          plantingDate,
-          cropType.expectedGrowthDays,
-          dto.expectedHarvestDate ? parseDateOnly(dto.expectedHarvestDate) : undefined,
-        );
-        if (await this.plantings.findActiveOnField(tx, dto.fieldId)) {
-          throw new ConflictException(ACTIVE_CONFLICT);
-        }
-        PlantingPolicy.assertStartsAfterPreviousCycle(
-          plantingDate,
-          await this.plantings.previousCycleBound(tx, dto.fieldId),
-        );
-        return this.plantings.create(tx, {
-          fieldId: dto.fieldId,
-          cropTypeId: dto.cropTypeId,
-          plantingDate,
-          expectedHarvestDate,
-          notes: dto.notes || null,
-        });
+      const expectedHarvestDate = PlantingPolicy.resolveExpectedHarvestDate(
+        plantingDate,
+        cropType.expectedGrowthDays,
+        dto.expectedHarvestDate ? parseDateOnly(dto.expectedHarvestDate) : undefined,
+      );
+      if (await this.plantings.findActiveOnField(tx, dto.fieldId)) {
+        throw new ConflictException(ACTIVE_CONFLICT);
+      }
+      PlantingPolicy.assertStartsAfterPreviousCycle(
+        plantingDate,
+        await this.plantings.previousCycleBound(tx, dto.fieldId),
+      );
+      return this.plantings.create(tx, {
+        fieldId: dto.fieldId,
+        cropTypeId: dto.cropTypeId,
+        plantingDate,
+        expectedHarvestDate,
+        notes: dto.notes || null,
       });
-      return toPlantingResponse(created, null);
-    } catch (e) {
-      // Partial unique index backs up the check under concurrent requests.
-      if (isUniqueViolation(e)) throw new ConflictException(ACTIVE_CONFLICT);
-      throw e;
-    }
+    });
+    return toPlantingResponse(created, null);
   }
 
   private async lockPlanting(tx: Prisma.TransactionClient, id: string) {

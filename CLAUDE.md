@@ -74,11 +74,12 @@ Controllers delegate to services. Services coordinate domain rules, repositories
 - **Mappers** (`*.mapper.ts`) convert Prisma rows to response DTOs; never return rows directly. API names can differ from columns, e.g. `User.fullName`/`isActive` are exposed as `name`/`active`.
 - **Task status changes** use role-keyed strategies in `tasks/domain/task-transition.strategy.ts`. Add a strategy rather than role conditionals.
 - **Production** selects milk and egg strategies through `ProductionStrategyRegistry`. Keep unit, species and quantity checks in the domain layer.
-- **Reports** use the interfaces in `reports/ports/`. `ReportsModule` reuses `PrismaAnimalReportSource` and `ProductionModule` exports `PRODUCTION_REPORT_SOURCE` backed by `PrismaProductionReportSource`. Employee task counts reflect current assignments and statuses independently of the production date range.
+- **Report exports** use a Factory Method in `reports/export/`: add a format as a `ReportWriter` plus a `ReportExporter` subclass.
+- **Reports** use the interfaces in `reports/ports/`. `ReportsModule` reuses `PrismaAnimalReportSource` and `ProductionModule` exports `PRODUCTION_REPORT_SOURCE` backed by `PrismaProductionReportSource`, wrapped in a GoF decorator that logs slow queries. Employee task counts reflect current assignments and statuses independently of the production date range.
 
 ### Auth
 
-`JwtAuthGuard` and `RolesGuard` are global (`common/auth/auth-guards.module.ts`): every route needs a token unless marked `@Public()`, and a route without `@Roles(...)` is open to any active user. The guard reloads the user on each request, so the database role applies, not the one in the token. Row-level rules, such as workers seeing only their own tasks, belong in the service/policy.
+`JwtAuthGuard` and `RolesGuard` are global (`common/auth/auth-guards.module.ts`): every route needs a token unless marked `@Public()`, and a route without roles is open to any active user. Declare access with `@Auth(...roles)`, which sets `@Roles` and the Swagger security and 401/403 responses. The guard reloads the user on each request, so the database role applies, not the one in the token. Row-level rules, such as workers seeing only their own tasks, belong in the service/policy.
 
 ### Concurrency and integrity
 
@@ -99,6 +100,6 @@ The full contract is in `docs/api/`, which the frontend works from; update it al
 - Calendar dates are `YYYY-MM-DD` in UTC; use the helpers in `common/validation/date-only.ts`.
 - Lists return `{ items, total, page, limit }` via `PaginationQueryDto`, `toSkipTake`, `paginated` and `@ApiPaginatedResponse`.
 - Unknown request properties are rejected with 400, so every accepted field needs a validated DTO property.
-- Business conflicts (duplicates, insufficient stock, invalid transitions) return 409; use `rethrowUnique` for unique violations.
+- Business conflicts (duplicates, insufficient stock, invalid transitions) return 409; put `@ConflictOnUnique(message)` on the service method for unique violations.
 - Fields, crop types, inventory items and health records are never physically deleted: they have `archivedAt` and `POST …/archive` / `…/restore`. Use `common/archive/archive.ts` (`ArchivableListQueryDto`, `archivedWhere`, `toArchiveState`, `ArchivePolicy.assertActive`) and check the archive state under the same row lock as the write it blocks. See `docs/api/archiving.md`.
 - App-wide HTTP setup goes in `app.setup.ts`, which `main.ts` and the integration tests share.
