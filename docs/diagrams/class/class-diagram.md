@@ -2,6 +2,7 @@
 
 > Status: reviewed backend source baseline; owner review pending.
 > Source: develop at [c378744](https://github.com/AMER240/farm-management-system/tree/c378744bb3bcdbbb8d0fdd075223365a4447f95c/backend/src), 2026-12-16.
+> The crops, inventory and reports views also include the pattern classes added on 2026-12-26.
 > Related: [System Analysis #27](https://github.com/AMER240/farm-management-system/pull/27), [Architecture #35](https://github.com/AMER240/farm-management-system/pull/35), [Database ERD #36](https://github.com/AMER240/farm-management-system/pull/36), [Use cases #37](https://github.com/AMER240/farm-management-system/pull/37). All referenced drafts are separate from this change.
 
 ## 1. Scope and diagram index
@@ -13,10 +14,10 @@ These are code-oriented UML class diagrams, not a conceptual redesign or databas
 | Overview | [overview.puml](overview.puml) | FR-01–10 | Module/service dependencies |
 | Livestock | [livestock.puml](livestock.puml) | FR-03/04 | Animal, repositories, health archival |
 | Production | [production.puml](production.puml) | FR-05 | Strategy, Template Method, registry |
-| Crops | [crops.puml](crops.puml) | FR-06/07 | PlantingPolicy, transaction coordination |
-| Inventory | [inventory.puml](inventory.puml) | FR-08 | StockPolicy, movement repository |
+| Crops | [crops.puml](crops.puml) | FR-06/07 | PlantingPolicy, PlantingCycle (State), transaction coordination |
+| Inventory | [inventory.puml](inventory.puml) | FR-08 | StockPolicy, movement repository, StockChangeSubject (Observer) |
 | Tasks | [tasks.puml](tasks.puml) | FR-09 | Access policy and role strategies |
-| Reports | [reports.puml](reports.puml) | FR-10 | ReportRange, source ports/adapters |
+| Reports | [reports.puml](reports.puml) | FR-10 | ReportRange, source ports/adapters, Decorator, Factory Method |
 | Auth and users | [auth-users.puml](auth-users.puml) | FR-01/02 | Guards, account services, Prisma lifecycle |
 
 ## 2. UML notation and relationship decisions
@@ -50,7 +51,11 @@ All source paths below are relative to backend/src.
 | FieldsService / CropTypesService | Catalogue operations and archive/restore | crops/fields.service.ts; crops/crop-types.service.ts |
 | PlantingsService | Planting and harvest workflows with shared transaction | crops/plantings.service.ts |
 | FieldsRepository / CropTypesRepository / PlantingsRepository | Catalogue/cycle data access and locking | crops/*repository.ts |
-| PlantingPolicy | Date constraints, lifecycle, active-field archive protection | crops/domain/planting-policy.ts |
+| PlantingPolicy | Date constraints, active-field archive protection | crops/domain/planting-policy.ts |
+| PlantingCycle / PlantingState and subclasses | Rules that depend on the planting status | crops/domain/planting-state.ts |
+| StockChangeSubject / StockObserver / LowStockObserver | Reactions to stock movements after commit | inventory/domain/stock-observer.ts; inventory/domain/low-stock.observer.ts |
+| ReportExporter / ReportWriter and subclasses | Report files, writer chosen by the format subclass | reports/export/report-exporter.ts; reports/export/report-writer.ts |
+| ProductionReportSourceDecorator / SlowQueryLoggingProductionReportSource | Slow-query logging around the production source | reports/ports/production-report-source.decorator.ts |
 | InventoryService / InventoryRepository | Stock use cases, atomic movement and balance | inventory/inventory.service.ts; inventory/inventory.repository.ts |
 | StockPolicy / ArchivePolicy | Quantity/unit checks and archived-state restriction | inventory/domain/stock-policy.ts; common/archive/archive.ts |
 | TasksService / TasksRepository | Assignment, comments, status changes and persistence | tasks/tasks.service.ts; tasks/tasks.repository.ts |
@@ -85,7 +90,7 @@ All source paths below are relative to backend/src.
 - ProductionService.summary is the real method name. Animal writes and health/production writes share parent locking.
 - ReportsService.employeeTasks and ReportsRepository.tasksByEmployee represent the employee report; no separate report entity.
 - Workers' task scope is enforced by TaskAccessPolicy; role transition rules by TaskTransitionPolicy.
-- No fabricated Animal subclasses (Cow/Chicken/etc.), separate Role class hierarchy, generic repository base class, Observer, GoF Factory Method or unsupported persistence entities.
+- No fabricated Animal subclasses (Cow/Chicken/etc.), separate Role class hierarchy, generic repository base class or unsupported persistence entities.
 
 ## 6. Verification and limitations
 

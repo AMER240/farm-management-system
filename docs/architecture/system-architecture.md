@@ -133,11 +133,15 @@ NestJS creates and wires providers through constructors and module metadata. Exa
 | Repository | animals/animals.repository.ts; inventory/inventory.repository.ts | Query ownership and test seams |
 | Strategy | production/domain/production-strategy.ts; tasks/domain/task-transition.strategy.ts | Product rules and role transitions vary independently |
 | Template Method | BaseProductionStrategy.validate; egg-specific quantity hook | Shared validation order, specialized quantity check |
+| Factory Method | reports/export/report-exporter.ts | One export procedure, writer chosen by the format subclass |
+| State | crops/domain/planting-state.ts | Each planting status owns its rules and next state |
+| Observer | inventory/domain/stock-observer.ts | Reactions to stock changes stay out of the stock transaction |
+| Decorator (GoF) | reports/ports/production-report-source.decorator.ts | Slow-query logging without changing the source or its client |
 | Ports and adapters | reports/ports; animal-report.source.ts; production-report.source.ts | Narrow report contracts |
 | Data Mapper | module mapper files | Separate API representations from persistence rows |
 | DI | module metadata and constructor injection | Central composition and replaceable implementations |
 
-DI is a technique, not itself a GoF pattern. A Nest factory provider alone does not establish GoF Factory Method. Detailed pattern UML and SOLID analysis belong to the later design-pattern deliverable. Existing [oop-solid.md](oop-solid.md) is useful but its universal repository/independence claims must be qualified as above.
+DI is a technique, not itself a GoF pattern. A Nest factory provider alone does not establish GoF Factory Method, and a TypeScript `@decorator` is not the GoF Decorator. Detailed pattern UML and SOLID analysis belong to the later design-pattern deliverable. Existing [oop-solid.md](oop-solid.md) is useful but its universal repository/independence claims must be qualified as above.
 
 ## 6. Frontend architecture
 

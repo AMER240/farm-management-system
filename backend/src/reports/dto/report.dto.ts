@@ -1,7 +1,8 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, PickType } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
-import { IsOptional } from 'class-validator';
+import { IsEnum, IsOptional } from 'class-validator';
 import { IsDateOnly } from '../../common/validation/date-only';
+import { ExportFormat } from '../export/report-exporter';
 
 export class ReportRangeQueryDto {
   @ApiPropertyOptional({
@@ -20,6 +21,15 @@ export class ReportRangeQueryDto {
   @IsOptional()
   to?: string;
 }
+
+export class ReportExportQueryDto extends ReportRangeQueryDto {
+  @ApiProperty({ enum: ExportFormat, example: ExportFormat.CSV })
+  @IsEnum(ExportFormat)
+  format: ExportFormat;
+}
+
+/** The employee task report is current state, so its export takes no range. */
+export class TaskReportExportQueryDto extends PickType(ReportExportQueryDto, ['format']) {}
 
 export class RangeDto {
   @ApiProperty({ example: '2026-11-07' }) from: string;

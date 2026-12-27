@@ -1,5 +1,5 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { rethrowUnique } from '../common/errors/prisma-errors';
+import { ConflictOnUnique } from '../common/errors/conflict-on-unique.decorator';
 import { paginated, Paginated, toSkipTake } from '../common/pagination/pagination-query.dto';
 import { parseDateOnly, todayUtc } from '../common/validation/date-only';
 import { toAnimalResponse } from './animals.mapper';
@@ -56,24 +56,22 @@ export class AnimalsService {
     return this.repo.withAnimalLock(id, async (tx) => work(await this.getDomainAnimal(id, tx), tx));
   }
 
+  @ConflictOnUnique(DUPLICATE_TAG)
   async create(dto: CreateAnimalDto): Promise<AnimalResponseDto> {
     const birthDate = parseDateOnly(dto.birthDate);
     Animal.assertValidBirthDate(birthDate, todayUtc(this.now()));
-    try {
-      const row = await this.repo.create({
-        tagNumber: dto.tagNumber,
-        name: dto.name || null,
-        type: dto.type,
-        birthDate,
-        gender: dto.gender,
-      });
-      return toAnimalResponse(Animal.fromPersistence(row));
-    } catch (e) {
-      rethrowUnique(e, DUPLICATE_TAG);
-    }
+    const row = await this.repo.create({
+      tagNumber: dto.tagNumber,
+      name: dto.name || null,
+      type: dto.type,
+      birthDate,
+      gender: dto.gender,
+    });
+    return toAnimalResponse(Animal.fromPersistence(row));
   }
 
   /** Edits details and/or changes status. Archived animals are read-only. */
+  @ConflictOnUnique(DUPLICATE_TAG)
   async update(id: string, dto: UpdateAnimalDto): Promise<AnimalResponseDto> {
     return this.withLockedAnimal(id, async (animal, tx) => {
       const expectedStatus = animal.status;
@@ -108,24 +106,18 @@ export class AnimalsService {
       if (statusChanges) animal.changeStatus(dto.status!);
 
       const s = animal.toSnapshot();
-      try {
-        const row = await this.repo.updateIfStatus(tx, id, expectedStatus, {
-          tagNumber: s.tagNumber,
-          name: s.name,
-          type: s.type,
-          birthDate: s.birthDate,
-          gender: s.gender,
-          status: s.status,
-        });
-        if (!row) {
-          throw new ConflictException(
-            'Animal status was changed by someone else; reload and retry',
-          );
-        }
-        return toAnimalResponse(Animal.fromPersistence(row));
-      } catch (e) {
-        rethrowUnique(e, DUPLICATE_TAG);
+      const row = await this.repo.updateIfStatus(tx, id, expectedStatus, {
+        tagNumber: s.tagNumber,
+        name: s.name,
+        type: s.type,
+        birthDate: s.birthDate,
+        gender: s.gender,
+        status: s.status,
+      });
+      if (!row) {
+        throw new ConflictException('Animal status was changed by someone else; reload and retry');
       }
+      return toAnimalResponse(Animal.fromPersistence(row));
     });
   }
 }

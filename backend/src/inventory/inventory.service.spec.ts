@@ -8,6 +8,7 @@ import {
   StockMovementType,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { StockChangeSubject } from './domain/stock-observer';
 import { StockPolicy } from './domain/stock-policy';
 import { InventoryRepository } from './inventory.repository';
 import { InventoryService } from './inventory.service';
@@ -62,6 +63,7 @@ describe('StockPolicy', () => {
 describe('InventoryService', () => {
   let service: InventoryService;
   let repo: jest.Mocked<InventoryRepository>;
+  let stockChanges: jest.Mocked<StockChangeSubject>;
   const tx = {} as Prisma.TransactionClient;
 
   beforeEach(() => {
@@ -84,7 +86,8 @@ describe('InventoryService', () => {
       updateItem: jest.fn().mockResolvedValue(item()),
       createItem: jest.fn((data) => Promise.resolve(item(data))),
     } as unknown as jest.Mocked<InventoryRepository>;
-    service = new InventoryService(prisma, repo);
+    stockChanges = { notify: jest.fn() } as unknown as jest.Mocked<StockChangeSubject>;
+    service = new InventoryService(prisma, repo, stockChanges);
   });
 
   it('records an IN movement with the resulting balance', async () => {
@@ -95,6 +98,9 @@ describe('InventoryService', () => {
     );
     expect(res.balanceAfter).toBe('75.5');
     expect(res.createdBy.id).toBe(user.id);
+    expect(stockChanges.notify).toHaveBeenCalledWith(
+      expect.objectContaining({ previousQuantity: D(50), currentQuantity: D('75.5') }),
+    );
   });
 
   it('returns 409 on insufficient stock and does not write a movement', async () => {
@@ -138,6 +144,7 @@ describe('InventoryService', () => {
         user,
       ),
     ).rejects.toThrow('insert failed');
+    expect(stockChanges.notify).not.toHaveBeenCalled();
   });
 
   it('refuses to change the unit after movements', async () => {

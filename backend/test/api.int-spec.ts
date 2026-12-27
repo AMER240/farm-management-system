@@ -559,6 +559,46 @@ describe('Farm API (integration)', () => {
       await api().get('/api/v1/reports/harvest?from=yesterday').set(as('manager')).expect(400);
     });
 
+    it('downloads a report as CSV or HTML', async () => {
+      const range = `from=${daysAgo(2)}&to=${daysAgo(1)}`;
+      const csv = await api()
+        .get(`/api/v1/reports/harvest/export?${range}&format=csv`)
+        .set(as('manager'))
+        .expect(200)
+        .expect('Content-Type', 'text/csv; charset=utf-8')
+        .expect(
+          'Content-Disposition',
+          `attachment; filename="harvest_${daysAgo(2)}_${daysAgo(1)}.csv"`,
+        );
+      expect(csv.text).toBe(
+        `\uFEFFDate,Quantity (KG)\r\n${daysAgo(2)},1000.25\r\n${daysAgo(1)},200\r\n`,
+      );
+
+      const html = await api()
+        .get('/api/v1/reports/tasks/export?format=html')
+        .set(as('admin'))
+        .expect(200)
+        .expect('Content-Type', 'text/html; charset=utf-8');
+      expect(html.text).toContain('<td>worker@test.local</td>');
+
+      await api()
+        .get(`/api/v1/reports/production/export?${range}&format=csv`)
+        .set(as('manager'))
+        .expect(200);
+    });
+
+    it('protects and validates report exports', async () => {
+      const url = '/api/v1/reports/harvest/export';
+      await api().get(`${url}?format=csv`).expect(401);
+      await api().get(`${url}?format=csv`).set(as('worker')).expect(403);
+      await api().get(url).set(as('manager')).expect(400);
+      await api().get(`${url}?format=pdf`).set(as('manager')).expect(400);
+      await api()
+        .get(`/api/v1/reports/tasks/export?format=csv&from=${daysAgo(1)}`)
+        .set(as('manager'))
+        .expect(400);
+    });
+
     it('reports zeros for an empty database', async () => {
       await truncateAll();
       await createUsers();

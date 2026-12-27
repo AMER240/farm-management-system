@@ -40,12 +40,14 @@ package "Crops" {
  class CropTypesRepository
  class PlantingsRepository
  class PlantingPolicy
+ class PlantingCycle
 }
 package "Inventory" {
  class InventoryController
  class InventoryService
  class InventoryRepository
  class StockPolicy
+ class StockChangeSubject
 }
 package "Tasks" {
  class TasksController
@@ -91,9 +93,11 @@ PlantingsService --> CropTypesRepository
 PlantingsService --> PlantingsRepository
 PlantingsService ..> PlantingPolicy
 FieldsService ..> PlantingPolicy
+PlantingsService ..> PlantingCycle
 InventoryController --> InventoryService
 InventoryService --> InventoryRepository
 InventoryService ..> StockPolicy
+InventoryService --> StockChangeSubject
 TasksController --> TasksService
 TasksService --> TasksRepository
 TasksService ..> TaskAccessPolicy

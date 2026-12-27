@@ -74,13 +74,30 @@ class PlantingPolicy {
   {static} + resolveExpectedHarvestDate(...)
   {static} + assertExpectedNotBeforePlanting(plantingDate, expected)
   {static} + assertStartsAfterPreviousCycle(plantingDate, previousCycleBound)
-  {static} + assertStatusTransition(from, to)
-  {static} + assertEditable(status, changesOtherThanNotes)
   {static} + assertHarvestDate(harvestDate, plantingDate, today)
-  {static} + assertCanRecordHarvest(status, hasNextPlanting)
   {static} + assertFieldCanBeArchived(hasActivePlanting)
-  {static} + statusAfterHarvest() : PlantingStatus
 }
+class PlantingCycle {
+  - state : PlantingState
+  + status : PlantingStatus <<get>>
+  + isActive : boolean <<get>>
+  + changeStatus(target)
+  + assertDetailsEditable()
+  + recordHarvest(hasNextPlanting)
+}
+abstract class PlantingState {
+  {abstract} + status : PlantingStatus
+  + isActive : boolean
+  # manualTargets : PlantingStatus[]
+  + changeTo(target) : PlantingState
+  + assertDetailsEditable()
+  {abstract} + recordHarvest(hasNextPlanting) : PlantingState
+}
+abstract class ActivePlantingState
+class PlantedState
+class GrowingState
+class HarvestedState
+class CancelledState
 class ArchivePolicy {
   {static} + assertActive(archivedAt, what)
 }
@@ -100,6 +117,13 @@ PlantingsService --> CropTypesRepository
 PlantingsService --> PrismaService
 PlantingsService ..> PlantingPolicy
 PlantingsService ..> ArchivePolicy
+PlantingsService ..> PlantingCycle
+PlantingCycle --> PlantingState : current state
+ActivePlantingState --|> PlantingState
+PlantedState --|> ActivePlantingState
+GrowingState --|> ActivePlantingState
+HarvestedState --|> PlantingState
+CancelledState --|> PlantingState
 FieldsRepository --> PrismaService
 CropTypesRepository --> PrismaService
 PlantingsRepository --> PrismaService

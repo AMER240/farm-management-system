@@ -7,6 +7,7 @@ class InventoryController
 class InventoryService {
   - prisma : PrismaService
   - repo : InventoryRepository
+  - stockChanges : StockChangeSubject
   + listItems(query)
   + listAlerts(query)
   + getItem(id)
@@ -39,11 +40,25 @@ class StockPolicy {
 class ArchivePolicy {
   {static} + assertActive(archivedAt, what) : void
 }
+class StockChangeSubject {
+  - observers : Set<StockObserver>
+  + subscribe(observer)
+  + unsubscribe(observer)
+  + notify(change)
+}
+interface StockObserver {
+  + onStockChanged(change)
+}
+class LowStockObserver
 class PrismaService <<infrastructure>>
 InventoryController --> InventoryService
 InventoryService --> InventoryRepository
 InventoryService --> PrismaService : coordinates transaction
 InventoryService ..> StockPolicy
 InventoryService ..> ArchivePolicy
+InventoryService --> StockChangeSubject : notify after commit
+StockChangeSubject --> StockObserver
+LowStockObserver ..|> StockObserver
+LowStockObserver ..> StockPolicy
 InventoryRepository --> PrismaService
 @enduml

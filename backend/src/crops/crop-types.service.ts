@@ -2,7 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { archivedWhere } from '../common/archive/archive';
 import { paginated, Paginated, toSkipTake } from '../common/pagination/pagination-query.dto';
-import { rethrowUnique } from '../common/errors/prisma-errors';
+import { ConflictOnUnique } from '../common/errors/conflict-on-unique.decorator';
 import { PrismaService } from '../prisma/prisma.service';
 import { CropTypesRepository } from './crop-types.repository';
 import { toCropTypeResponse } from './crops.mapper';
@@ -33,22 +33,18 @@ export class CropTypesService {
     return paginated(rows.map(toCropTypeResponse), total, query);
   }
 
+  @ConflictOnUnique((dto: CreateCropTypeDto) => `A crop type named "${dto.name}" already exists`)
   async create(dto: CreateCropTypeDto): Promise<CropTypeResponseDto> {
-    try {
-      return toCropTypeResponse(await this.cropTypes.create(dto));
-    } catch (e) {
-      rethrowUnique(e, `A crop type named "${dto.name}" already exists`);
-    }
+    return toCropTypeResponse(await this.cropTypes.create(dto));
   }
 
   /** Changing growth days does not rewrite expected dates of existing plantings. */
+  @ConflictOnUnique(
+    (_id: string, dto: UpdateCropTypeDto) => `A crop type named "${dto.name}" already exists`,
+  )
   async update(id: string, dto: UpdateCropTypeDto): Promise<CropTypeResponseDto> {
     if (!(await this.cropTypes.findById(id))) throw new NotFoundException('Crop type not found');
-    try {
-      return toCropTypeResponse(await this.cropTypes.update(id, dto));
-    } catch (e) {
-      rethrowUnique(e, `A crop type named "${dto.name}" already exists`);
-    }
+    return toCropTypeResponse(await this.cropTypes.update(id, dto));
   }
 
   async get(id: string): Promise<CropTypeResponseDto> {
