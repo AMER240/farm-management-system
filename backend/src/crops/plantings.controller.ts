@@ -1,15 +1,14 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
-  ApiBearerAuth,
   ApiConflictResponse,
   ApiCreatedResponse,
-  ApiForbiddenResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import { ALL_ROLES, MANAGE_ROLES, Roles } from '../common/auth/roles.decorator';
+import { Auth } from '../common/auth/auth.decorator';
+import { ALL_ROLES, MANAGE_ROLES } from '../common/auth/roles.decorator';
 import { Paginated, PaginationQueryDto } from '../common/pagination/pagination-query.dto';
 import { ApiPaginatedResponse } from '../common/swagger/api-paginated-response';
 import { CreateHarvestDto, HarvestResponseDto } from './dto/harvest.dto';
@@ -22,21 +21,19 @@ import {
 import { PlantingsService } from './plantings.service';
 
 @ApiTags('plantings')
-@ApiBearerAuth()
-@ApiForbiddenResponse({ description: 'Role not allowed' })
 @Controller('plantings')
 export class PlantingsController {
   constructor(private readonly plantings: PlantingsService) {}
 
   @Get()
-  @Roles(...ALL_ROLES)
+  @Auth(...ALL_ROLES)
   @ApiPaginatedResponse(PlantingResponseDto)
   list(@Query() query: ListPlantingsQueryDto): Promise<Paginated<PlantingResponseDto>> {
     return this.plantings.list(query);
   }
 
   @Post()
-  @Roles(...MANAGE_ROLES)
+  @Auth(...MANAGE_ROLES)
   @ApiCreatedResponse({ type: PlantingResponseDto })
   @ApiNotFoundResponse({ description: 'Field or crop type not found' })
   @ApiConflictResponse({
@@ -50,7 +47,7 @@ export class PlantingsController {
   }
 
   @Get(':id')
-  @Roles(...ALL_ROLES)
+  @Auth(...ALL_ROLES)
   @ApiOkResponse({ type: PlantingResponseDto })
   @ApiNotFoundResponse()
   get(@Param('id', ParseUUIDPipe) id: string): Promise<PlantingResponseDto> {
@@ -58,7 +55,7 @@ export class PlantingsController {
   }
 
   @Patch(':id')
-  @Roles(...MANAGE_ROLES)
+  @Auth(...MANAGE_ROLES)
   @ApiOkResponse({ type: PlantingResponseDto })
   @ApiNotFoundResponse()
   @ApiConflictResponse({ description: 'Invalid status transition or closed planting' })
@@ -70,7 +67,7 @@ export class PlantingsController {
   }
 
   @Get(':id/harvests')
-  @Roles(...ALL_ROLES)
+  @Auth(...ALL_ROLES)
   @ApiPaginatedResponse(HarvestResponseDto)
   @ApiNotFoundResponse()
   listHarvests(
@@ -81,7 +78,7 @@ export class PlantingsController {
   }
 
   @Post(':id/harvests')
-  @Roles(...MANAGE_ROLES)
+  @Auth(...MANAGE_ROLES)
   @ApiCreatedResponse({ type: HarvestResponseDto })
   @ApiNotFoundResponse()
   @ApiBadRequestResponse({ description: 'harvestDate before planting or in the future' })

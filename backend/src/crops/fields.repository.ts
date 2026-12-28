@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { ACTIVE_PLANTING_STATUSES } from './domain/planting-policy';
+import { ACTIVE_PLANTING_STATUSES } from './domain/planting-state';
 import { FieldWithActive } from './crops.mapper';
 
 const withActivePlanting = {

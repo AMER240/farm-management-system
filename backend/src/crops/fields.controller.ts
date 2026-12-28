@@ -11,16 +11,15 @@ import {
   Query,
 } from '@nestjs/common';
 import {
-  ApiBearerAuth,
   ApiConflictResponse,
   ApiCreatedResponse,
-  ApiForbiddenResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { ALL_ROLES, MANAGE_ROLES, Roles } from '../common/auth/roles.decorator';
+import { Auth } from '../common/auth/auth.decorator';
+import { ALL_ROLES, MANAGE_ROLES } from '../common/auth/roles.decorator';
 import { Paginated } from '../common/pagination/pagination-query.dto';
 import { ApiPaginatedResponse } from '../common/swagger/api-paginated-response';
 import {
@@ -32,21 +31,19 @@ import {
 import { FieldsService } from './fields.service';
 
 @ApiTags('fields')
-@ApiBearerAuth()
-@ApiForbiddenResponse({ description: 'Role not allowed' })
 @Controller('fields')
 export class FieldsController {
   constructor(private readonly fields: FieldsService) {}
 
   @Get()
-  @Roles(...ALL_ROLES)
+  @Auth(...ALL_ROLES)
   @ApiPaginatedResponse(FieldResponseDto)
   list(@Query() query: ListFieldsQueryDto): Promise<Paginated<FieldResponseDto>> {
     return this.fields.list(query);
   }
 
   @Post()
-  @Roles(...MANAGE_ROLES)
+  @Auth(...MANAGE_ROLES)
   @ApiCreatedResponse({ type: FieldResponseDto })
   @ApiConflictResponse({ description: 'Field name already exists' })
   create(@Body() dto: CreateFieldDto): Promise<FieldResponseDto> {
@@ -54,7 +51,7 @@ export class FieldsController {
   }
 
   @Get(':id')
-  @Roles(...ALL_ROLES)
+  @Auth(...ALL_ROLES)
   @ApiOkResponse({ type: FieldResponseDto })
   @ApiNotFoundResponse()
   get(@Param('id', ParseUUIDPipe) id: string): Promise<FieldResponseDto> {
@@ -62,7 +59,7 @@ export class FieldsController {
   }
 
   @Patch(':id')
-  @Roles(...MANAGE_ROLES)
+  @Auth(...MANAGE_ROLES)
   @ApiOkResponse({ type: FieldResponseDto })
   @ApiNotFoundResponse()
   @ApiConflictResponse({ description: 'Field name already exists' })
@@ -74,7 +71,7 @@ export class FieldsController {
   }
 
   @Post(':id/archive')
-  @Roles(...MANAGE_ROLES)
+  @Auth(...MANAGE_ROLES)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Archive (soft delete) a field',
@@ -91,7 +88,7 @@ export class FieldsController {
   }
 
   @Post(':id/restore')
-  @Roles(...MANAGE_ROLES)
+  @Auth(...MANAGE_ROLES)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Restore an archived field. Idempotent.' })
   @ApiOkResponse({ type: FieldResponseDto })

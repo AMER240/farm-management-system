@@ -34,6 +34,23 @@ interface ProductionReportSource {
 class PrismaAnimalReportSource
 class PrismaProductionReportSource
 class ProductionRepository
+abstract class ProductionReportSourceDecorator {
+  # inner : ProductionReportSource
+}
+class SlowQueryLoggingProductionReportSource
+abstract class ReportExporter {
+  + export(table) : ExportedReport
+  {abstract} # createWriter() : ReportWriter
+}
+class CsvReportExporter
+class HtmlReportExporter
+interface ReportWriter {
+  + begin(title, columns)
+  + row(cells)
+  + end() : string
+}
+class CsvReportWriter
+class HtmlReportWriter
 class EmptyAnimalReportSource
 class EmptyProductionReportSource
 class ReportRange {
@@ -55,6 +72,17 @@ PrismaAnimalReportSource ..|> AnimalReportSource
 EmptyAnimalReportSource ..|> AnimalReportSource
 PrismaProductionReportSource ..|> ProductionReportSource
 EmptyProductionReportSource ..|> ProductionReportSource
+ProductionReportSourceDecorator ..|> ProductionReportSource
+ProductionReportSourceDecorator --> ProductionReportSource : inner
+SlowQueryLoggingProductionReportSource --|> ProductionReportSourceDecorator
+ReportsController ..> ReportExporter
+CsvReportExporter --|> ReportExporter
+HtmlReportExporter --|> ReportExporter
+ReportExporter ..> ReportWriter
+CsvReportWriter ..|> ReportWriter
+HtmlReportWriter ..|> ReportWriter
+CsvReportExporter ..> CsvReportWriter : creates
+HtmlReportExporter ..> HtmlReportWriter : creates
 PrismaAnimalReportSource --> PrismaService
 PrismaProductionReportSource --> ProductionRepository
 ProductionRepository --> PrismaService

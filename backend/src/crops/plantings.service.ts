@@ -1,7 +1,7 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { ArchivePolicy } from '../common/archive/archive';
-import { isUniqueViolation } from '../common/errors/prisma-errors';
+import { ConflictOnUnique } from '../common/errors/conflict-on-unique.decorator';
 import {
   paginated,
   Paginated,
@@ -12,7 +12,8 @@ import { parseDateOnly, todayUtc } from '../common/validation/date-only';
 import { PrismaService } from '../prisma/prisma.service';
 import { CropTypesRepository } from './crop-types.repository';
 import { toHarvestResponse, toPlantingResponse } from './crops.mapper';
-import { isActivePlanting, PlantingPolicy } from './domain/planting-policy';
+import { PlantingPolicy } from './domain/planting-policy';
+import { PlantingCycle } from './domain/planting-state';
 import { CreateHarvestDto, HarvestResponseDto } from './dto/harvest.dto';
 import {
   CreatePlantingDto,
@@ -64,43 +65,39 @@ export class PlantingsService {
     return toPlantingResponse(planting, totals.get(id) ?? null);
   }
 
+  // The partial unique index backs up the active-planting check under concurrent requests.
+  @ConflictOnUnique(ACTIVE_CONFLICT)
   async create(dto: CreatePlantingDto): Promise<PlantingResponseDto> {
     const plantingDate = parseDateOnly(dto.plantingDate);
-    try {
-      const created = await this.prisma.$transaction(async (tx) => {
-        const field = await this.fields.lockForUpdate(tx, dto.fieldId);
-        if (!field) throw new NotFoundException('Field not found');
-        ArchivePolicy.assertActive(field.archivedAt, 'Field');
-        const cropType = await this.cropTypes.lock(tx, dto.cropTypeId, 'share');
-        if (!cropType) throw new NotFoundException('Crop type not found');
-        ArchivePolicy.assertActive(cropType.archivedAt, 'Crop type');
+    const created = await this.prisma.$transaction(async (tx) => {
+      const field = await this.fields.lockForUpdate(tx, dto.fieldId);
+      if (!field) throw new NotFoundException('Field not found');
+      ArchivePolicy.assertActive(field.archivedAt, 'Field');
+      const cropType = await this.cropTypes.lock(tx, dto.cropTypeId, 'share');
+      if (!cropType) throw new NotFoundException('Crop type not found');
+      ArchivePolicy.assertActive(cropType.archivedAt, 'Crop type');
 
-        const expectedHarvestDate = PlantingPolicy.resolveExpectedHarvestDate(
-          plantingDate,
-          cropType.expectedGrowthDays,
-          dto.expectedHarvestDate ? parseDateOnly(dto.expectedHarvestDate) : undefined,
-        );
-        if (await this.plantings.findActiveOnField(tx, dto.fieldId)) {
-          throw new ConflictException(ACTIVE_CONFLICT);
-        }
-        PlantingPolicy.assertStartsAfterPreviousCycle(
-          plantingDate,
-          await this.plantings.previousCycleBound(tx, dto.fieldId),
-        );
-        return this.plantings.create(tx, {
-          fieldId: dto.fieldId,
-          cropTypeId: dto.cropTypeId,
-          plantingDate,
-          expectedHarvestDate,
-          notes: dto.notes || null,
-        });
+      const expectedHarvestDate = PlantingPolicy.resolveExpectedHarvestDate(
+        plantingDate,
+        cropType.expectedGrowthDays,
+        dto.expectedHarvestDate ? parseDateOnly(dto.expectedHarvestDate) : undefined,
+      );
+      if (await this.plantings.findActiveOnField(tx, dto.fieldId)) {
+        throw new ConflictException(ACTIVE_CONFLICT);
+      }
+      PlantingPolicy.assertStartsAfterPreviousCycle(
+        plantingDate,
+        await this.plantings.previousCycleBound(tx, dto.fieldId),
+      );
+      return this.plantings.create(tx, {
+        fieldId: dto.fieldId,
+        cropTypeId: dto.cropTypeId,
+        plantingDate,
+        expectedHarvestDate,
+        notes: dto.notes || null,
       });
-      return toPlantingResponse(created, null);
-    } catch (e) {
-      // Partial unique index backs up the check under concurrent requests.
-      if (isUniqueViolation(e)) throw new ConflictException(ACTIVE_CONFLICT);
-      throw e;
-    }
+    });
+    return toPlantingResponse(created, null);
   }
 
   private async lockPlanting(tx: Prisma.TransactionClient, id: string) {
@@ -123,8 +120,10 @@ export class PlantingsService {
       const { planting: current } = await this.lockPlanting(tx, id);
 
       const isNoop = dto.status === current.status && !dto.plantingDate && !dto.expectedHarvestDate;
-      PlantingPolicy.assertEditable(current.status, changesOtherThanNotes && !isNoop);
-      if (dto.status) PlantingPolicy.assertStatusTransition(current.status, dto.status);
+      const cycle = new PlantingCycle(current.status);
+      const wasActive = cycle.isActive;
+      if (changesOtherThanNotes && !isNoop) cycle.assertDetailsEditable();
+      if (dto.status) cycle.changeStatus(dto.status);
 
       const plantingDate = dto.plantingDate
         ? parseDateOnly(dto.plantingDate)
@@ -134,7 +133,7 @@ export class PlantingsService {
         : current.expectedHarvestDate;
       PlantingPolicy.assertExpectedNotBeforePlanting(plantingDate, expected);
 
-      if (dto.plantingDate && isActivePlanting(current.status)) {
+      if (dto.plantingDate && wasActive) {
         PlantingPolicy.assertStartsAfterPreviousCycle(
           plantingDate,
           await this.plantings.previousCycleBound(tx, current.fieldId, id),
@@ -174,16 +173,12 @@ export class PlantingsService {
       // Archived fields keep their history but take no new harvests.
       ArchivePolicy.assertActive(fieldArchivedAt, 'Field');
 
-      PlantingPolicy.assertCanRecordHarvest(
-        planting.status,
-        await this.plantings.hasNextPlanting(tx, planting),
-      );
+      const cycle = new PlantingCycle(planting.status);
+      cycle.recordHarvest(await this.plantings.hasNextPlanting(tx, planting));
       PlantingPolicy.assertHarvestDate(harvestDate, planting.plantingDate, todayUtc(now));
 
-      if (isActivePlanting(planting.status)) {
-        await this.plantings.update(tx, planting.id, {
-          status: PlantingPolicy.statusAfterHarvest(),
-        });
+      if (cycle.status !== planting.status) {
+        await this.plantings.update(tx, planting.id, { status: cycle.status });
       }
       return this.plantings.createHarvest(tx, {
         plantingId,

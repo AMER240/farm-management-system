@@ -155,6 +155,16 @@ Full mapping of concepts, patterns and SOLID principles to code:
 - **Strategy pattern** – `production/domain/production-strategy.ts`: `MilkProductionStrategy` and
   `EggProductionStrategy` (sharing the abstract `BaseProductionStrategy` template) validate and
   aggregate each product; `ProductionStrategyRegistry` picks one by product type.
+- **Factory Method** – `reports/export/report-exporter.ts`: `CsvReportExporter` and
+  `HtmlReportExporter` override `createWriter()`; `ReportExporter.export()` is shared.
+- **State** – `crops/domain/planting-state.ts`: `PlantingCycle` delegates to `PlantedState`,
+  `GrowingState`, `HarvestedState` or `CancelledState`.
+- **Observer** – `inventory/domain/stock-observer.ts`: `StockChangeSubject` tells its observers
+  about a committed movement; `LowStockObserver` logs when an item reaches its minimum.
+- **Decorator (GoF)** – `reports/ports/production-report-source.decorator.ts`: wraps the production
+  report source and logs slow queries.
+- **NestJS decorators** – `@Auth(...roles)` (roles + Swagger security) and
+  `@ConflictOnUnique(message)` (unique violation → 409).
 - **Dependency inversion** – `reports/ports/*`: reports depend on `AnimalReportSource` and
   `ProductionReportSource` interfaces, not on the animals schema. BE-03 provides
   `PrismaAnimalReportSource`; BE-04 provides `PrismaProductionReportSource` via `ProductionModule`.
